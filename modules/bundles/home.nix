@@ -15,6 +15,7 @@
 
     desktop.imports = with inputs.self.modules.homeManager; [
       graphical
+      desktop-theme
       dms
       dux-files
       gaming

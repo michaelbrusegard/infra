@@ -39,19 +39,9 @@
       home = {
         sessionVariables = {
           ELECTRON_OZONE_PLATFORM_HINT = "auto";
-          GTK_THEME = "Catppuccin-GTK-Dark";
           # Send GTK 3/4 file dialogs through the portal, i.e. Dux Files.
           GTK_USE_PORTAL = "1";
           GDK_DEBUG = "portals";
-        };
-
-        pointerCursor = {
-          package = pkgs.bibata-cursors;
-          name = "Bibata-Modern-Classic";
-          size = 24;
-          gtk.enable = true;
-          x11.enable = true;
-          hyprcursor.enable = true;
         };
       }
       // lib.optionalAttrs (homePersistenceRoot != null) {
@@ -59,54 +49,6 @@
           ".local/state/dms"
           ".cache/dms"
         ];
-      };
-
-      qt = {
-        enable = true;
-        style.name = "kvantum";
-      }
-      // (lib.genAttrs [ "qt5ctSettings" "qt6ctSettings" ] (_: {
-        Appearance = {
-          style = "kvantum";
-          icon_theme = "Papirus-Dark";
-          standard_dialogs = "xdgdesktopportal";
-        };
-
-        Fonts = {
-          general = "Inter,11";
-          fixed = "GeistMono Nerd Font,11";
-        };
-      }));
-
-      gtk = {
-        enable = true;
-        colorScheme = "dark";
-
-        theme = {
-          name = "Catppuccin-GTK-Dark";
-          package = pkgs.magnetic-catppuccin-gtk;
-        };
-
-        # Keep applying the GTK3 theme to GTK4 apps (26.05 default flips to null).
-        gtk4.theme = {
-          name = "Catppuccin-GTK-Dark";
-          package = pkgs.magnetic-catppuccin-gtk;
-        };
-
-        iconTheme = {
-          name = "Papirus-Dark";
-          package = lib.mkForce (
-            pkgs.catppuccin-papirus-folders.override {
-              inherit (config.catppuccin) accent flavor;
-            }
-          );
-        };
-
-        font = {
-          name = "Inter";
-          size = 11;
-          package = pkgs.inter;
-        };
       };
 
       xdg.configFile = {

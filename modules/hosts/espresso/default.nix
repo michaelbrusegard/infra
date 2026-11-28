@@ -17,7 +17,7 @@
   flake.modules.nixos.espresso = {
     imports = with inputs.self.modules.nixos; [
       server
-      catppuccin
+      theme
       disko
       home-manager
       k3s

@@ -14,7 +14,7 @@
       server
       blocky
       blocky-prometheus
-      catppuccin
+      theme
       home-assistant
       home-manager
       openthread-border-router

@@ -162,26 +162,6 @@
         "type": "github"
       }
     },
-    "catppuccin": {
-      "inputs": {
-        "nixpkgs": [
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1780154910,
-        "narHash": "sha256-aaGjVFEAJQWB69kok/AthcXpT/9yA5Ag2uYDwdbbj5c=",
-        "owner": "catppuccin",
-        "repo": "nix",
-        "rev": "cf8ccac24e24a2a78fe6f36de9c5d5e9860299a4",
-        "type": "github"
-      },
-      "original": {
-        "owner": "catppuccin",
-        "repo": "nix",
-        "type": "github"
-      }
-    },
     "crane": {
       "locked": {
         "lastModified": 1793836618,
@@ -1366,7 +1346,6 @@
         "asus-dialpad-driver": "asus-dialpad-driver",
         "brew-api": "brew-api",
         "brew-nix": "brew-nix",
-        "catppuccin": "catppuccin",
         "disko": "disko",
         "dms": "dms",
         "dms-greeter": "dms-greeter",

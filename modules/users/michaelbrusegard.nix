@@ -50,7 +50,7 @@
 
   flake.modules.homeManager.michaelbrusegard = {
     imports = with inputs.self.modules.homeManager; [
-      catppuccin
+      theme
       ai
       cli-core
       cli-extras

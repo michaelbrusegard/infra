@@ -18,7 +18,7 @@
 
   flake.modules.homeManager.admin = {
     imports = with inputs.self.modules.homeManager; [
-      catppuccin
+      theme
       cli-core
       git
       k8s

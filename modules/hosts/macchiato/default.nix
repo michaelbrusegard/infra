@@ -27,7 +27,7 @@
       imports = with inputs.self.modules.nixos; [
         router
         alloy
-        catppuccin
+        theme
         homebridge
         home-manager
         wake-on-lan
