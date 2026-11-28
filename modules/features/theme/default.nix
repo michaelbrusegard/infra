@@ -114,8 +114,8 @@ in
         package = pkgs.inter;
       };
       iconTheme = {
-        name = "Colloid-Catppuccin-Dark";
-        package = pkgs.colloid-icon-theme.override { schemeVariants = [ "catppuccin" ]; };
+        name = "Papirus-Dark";
+        package = pkgs.catppuccin-papirus-folders.override { inherit flavor accent; };
       };
       kdeColors = pkgs.catppuccin-kde.override {
         flavour = [ flavor ];
