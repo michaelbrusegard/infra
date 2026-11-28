@@ -10,7 +10,7 @@
         enable = true;
         xdgOpenUsePortal = true;
         extraPortals = lib.mkForce [
-          pkgs.dux-files
+          pkgs.folio
           pkgs.xdg-desktop-portal-gtk
           pkgs.xdg-desktop-portal-hyprland
         ];
@@ -20,7 +20,7 @@
             "gtk"
           ];
           "org.freedesktop.impl.portal.FileChooser" = [
-            "dfiles"
+            "folio"
             "gtk"
           ];
           "org.freedesktop.impl.portal.ScreenCast" = [ "hyprland" ];

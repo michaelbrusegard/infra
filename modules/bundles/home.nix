@@ -17,7 +17,7 @@
       graphical
       desktop-shell
       desktop-theme
-      dux-files
+      folio
       gaming
       gnome-keyring
       groupware

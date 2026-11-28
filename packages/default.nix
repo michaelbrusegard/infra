@@ -2,6 +2,7 @@
 pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
   ardia = pkgs.callPackage ./ardia { };
   chromium-seccomp-profile = pkgs.callPackage ./chromium-seccomp-profile { };
+  folio = pkgs.callPackage ./folio { };
   plymouth-nixos-connect = pkgs.callPackage ./plymouth-nixos-connect { };
   rustdesk-flutter = pkgs.callPackage ./rustdesk { };
   stalwart-native-scim = pkgs.callPackage ./stalwart-oss { };

@@ -4,8 +4,6 @@ let
 in
 {
   inherit (inputs.hyprland.packages.${system}) hyprland xdg-desktop-portal-hyprland;
-
-  dux-files = inputs.dux-files.packages.${system}.default;
   inherit (inputs.llm-agents.packages.${system}) antigravity-cli claude-code codex;
   opencode = inputs.llm-agents.packages.${system}.opencode2;
   pi-coding-agent = inputs.llm-agents.packages.${system}.pi;
