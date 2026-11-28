@@ -1,3 +1,6 @@
+let
+  palette = import ../theme/_palette.nix;
+in
 {
   flake.modules.homeManager.ai =
     {
@@ -188,6 +191,39 @@
           }
         ];
       }) claudeGatewayModels;
+      # T3 has no Catppuccin theme of its own. It derives the rest of the
+      # palette from canvas and accent.
+      t3Theme = {
+        id = "catppuccin-${palette.flavor}";
+        file = pkgs.writeText "t3-theme.json" (
+          builtins.toJSON (
+            with palette.colors;
+            {
+              version = 1;
+              name = "Catppuccin ${lib.toSentenceCase palette.flavor}";
+              appearance = "dark";
+              canvas = base;
+              accent = palette.colors.${palette.accent};
+              colors = {
+                chrome = mantle;
+                sidebar = mantle;
+                surfaceRaised = surface0;
+                inherit text;
+                textMuted = subtext0;
+                border = surface0;
+                accentForeground = base;
+                error = red;
+                warning = yellow;
+                codeBackground = mantle;
+                terminalBackground = base;
+                terminalForeground = text;
+                terminalCursor = rosewater;
+                terminalSelection = surface2;
+              };
+            }
+          )
+        );
+      };
       direnvWrapped =
         package: executable:
         (pkgs.writeShellApplication {
@@ -470,15 +506,24 @@
         '';
 
         # T3 owns its settings file, so replace only the gateway models and keep
-        # any custom models added in the app.
+        # any custom models added in the app. T3 applies a default theme once
+        # each time it is set, so one picked in the app stays until it changes here.
         activation.t3codeConfig = lib.mkIf (!isWsl) (
           lib.hm.dag.entryAfter [ "writeBoundary" ] ''
             config_file="$HOME/.t3/userdata/settings.json"
             config_dir=$(dirname "$config_file")
             temp_file=$(mktemp)
 
+            # T3 skips symlinked theme files, so this is a copy.
+            theme_file="$config_dir/themes/${t3Theme.id}.json"
+            if ! cmp -s ${t3Theme.file} "$theme_file"; then
+              $DRY_RUN_CMD install -D -m 0644 ${t3Theme.file} "$theme_file"
+            fi
+
             { [ -f "$config_file" ] && cat "$config_file" || echo '{}'; } | ${lib.getExe pkgs.jq} \
-              --argjson models '${builtins.toJSON t3ClaudeCustomModels}' '
+              --argjson models '${builtins.toJSON t3ClaudeCustomModels}' \
+              --arg theme ${t3Theme.id} \
+              --arg now "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '
               ($models | map(.slug)) as $slugs
               | .providerInstances.claudeAgent = (
                   (.providerInstances.claudeAgent // {driver: "claudeAgent"})
@@ -489,6 +534,9 @@
                       + $models
                     )
                 )
+              | if .defaultTheme == $theme then . else
+                  .defaultTheme = $theme | .defaultThemeSetAt = $now
+                end
             ' > "$temp_file"
 
             if [ ! -f "$config_file" ] || ! cmp -s "$temp_file" "$config_file"; then
