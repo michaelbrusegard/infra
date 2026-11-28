@@ -114,8 +114,8 @@ in
         package = pkgs.inter;
       };
       iconTheme = {
-        name = "Papirus-Dark";
-        package = pkgs.catppuccin-papirus-folders.override { inherit flavor accent; };
+        name = "Colloid-Catppuccin-Dark";
+        package = pkgs.colloid-icon-theme.override { schemeVariants = [ "catppuccin" ]; };
       };
       kdeColors = pkgs.catppuccin-kde.override {
         flavour = [ flavor ];
@@ -174,8 +174,8 @@ in
     in
     {
       home.pointerCursor = {
-        package = pkgs.bibata-cursors;
-        name = "Bibata-Modern-Classic";
+        package = pkgs.simp1e-cursors;
+        name = "Simp1e-Catppuccin-${lib.toSentenceCase flavor}";
         size = 24;
         gtk.enable = true;
         x11.enable = true;

@@ -14,6 +14,16 @@ let
     }:
     let
       str = value: builtins.toJSON "${value}";
+      sysinfo = pkgs.writeShellScript "sysinfo" ''
+        PATH=${
+          lib.makeBinPath [
+            pkgs.coreutils
+            pkgs.gawk
+            pkgs.gnused
+          ]
+        }
+        ${builtins.readFile ./sysinfo.sh}
+      '';
       colors = palette.colors // {
         accent = palette.colors.${palette.accent};
       };
@@ -35,6 +45,8 @@ let
             readonly property string brightnessctl: ${str (lib.getExe pkgs.brightnessctl)}
             readonly property string systemdInhibit: ${str (lib.getExe' pkgs.systemd "systemd-inhibit")}
             readonly property string coreutils: ${str "${pkgs.coreutils}/bin"}
+            readonly property string sysinfo: ${str sysinfo}
+            readonly property string systemctl: ${str (lib.getExe' pkgs.systemd "systemctl")}
             readonly property string gdbus: ${str (lib.getExe' pkgs.glib.bin "gdbus")}
         }
       '';
@@ -77,7 +89,7 @@ in
       # Hyprland only hosts the greeter, so it exits once Quickshell has handed
       # the login to greetd.
       greeterConfig = pkgs.writeText "greeter.lua" ''
-        hl.env("XCURSOR_THEME", "Bibata-Modern-Classic")
+        hl.env("XCURSOR_THEME", "Simp1e-Catppuccin-${lib.toSentenceCase palette.flavor}")
         hl.env("XCURSOR_SIZE", "24")
         ${lib.concatMapStrings (
           m: "hl.monitor(${lib.generators.toLua { } m})\n"
@@ -103,7 +115,7 @@ in
       '';
     in
     {
-      environment.systemPackages = [ pkgs.bibata-cursors ];
+      environment.systemPackages = [ pkgs.simp1e-cursors ];
 
       security.polkit.enable = true;
       security.pam.services.desktop-shell = { };

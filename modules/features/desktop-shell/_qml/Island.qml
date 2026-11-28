@@ -9,6 +9,7 @@ Item {
     required property bool focusedScreen
 
     property bool osdVisible: false
+    property bool peeking: false
     readonly property var flow: Session.polkit.flow
     readonly property bool wantsKeyboard: mode === "polkit"
     readonly property string mode: {
@@ -18,18 +19,21 @@ Item {
             return "osd";
         if (focusedScreen && Notifs.current)
             return "notification";
-        if (Media.active && hover.hovered)
-            return "media";
+        if (hover.hovered)
+            return "dashboard";
+        if (Media.active && peeking)
+            return "peek";
         if (Media.active)
             return "playing";
         return "idle";
     }
     readonly property var sizes: ({
-            idle: Qt.size(124, Theme.pill),
-            playing: Qt.size(228, Theme.pill),
+            idle: Qt.size(96, Theme.pill),
+            playing: Qt.size(176, Theme.pill),
+            peek: Qt.size(320, 60),
             osd: Qt.size(272, Theme.pill),
             notification: Qt.size(392, Math.max(68, notificationBody.implicitHeight + 28)),
-            media: Qt.size(392, 124),
+            dashboard: Qt.size(424, dashboard.implicitHeight + 32),
             polkit: Qt.size(392, 156)
         })
 
@@ -52,11 +56,25 @@ Item {
         }
     }
 
+    readonly property string track: (Media.player?.trackTitle ?? "") + "\n" + (Media.player?.trackArtist ?? "")
+
+    onTrackChanged: if (Media.player?.trackTitle) {
+        root.peeking = true;
+        peekTimer.restart();
+    }
+
     Timer {
         id: osdTimer
 
         interval: 1500
         onTriggered: root.osdVisible = false
+    }
+
+    Timer {
+        id: peekTimer
+
+        interval: 3500
+        onTriggered: root.peeking = false
     }
 
     Timer {
@@ -68,6 +86,19 @@ Item {
         }
         running: root.mode === "notification" && Notifs.current?.urgency !== NotificationUrgency.Critical && !hover.hovered
         onTriggered: Notifs.current?.expire()
+    }
+
+    Timer {
+        interval: 1000
+        repeat: true
+        running: root.mode === "dashboard" && (Media.player?.isPlaying ?? false)
+        onTriggered: Media.player?.positionChanged()
+    }
+
+    SystemClock {
+        id: clock
+
+        precision: SystemClock.Minutes
     }
 
     component Fade: Item {
@@ -98,6 +129,74 @@ Item {
         font.family: Theme.font
         font.pixelSize: 13
         elide: Text.ElideRight
+    }
+
+    component Clock: Label {
+        font.weight: Font.DemiBold
+        font.features: {
+            "tnum": 1
+        }
+        text: Qt.formatTime(clock.date, "HH:mm")
+    }
+
+    component Art: ClippingRectangle {
+        color: Theme.raised
+
+        Image {
+            anchors.fill: parent
+            sourceSize.width: parent.width * 2
+            sourceSize.height: parent.height * 2
+            fillMode: Image.PreserveAspectCrop
+            source: Media.player?.trackArtUrl ?? ""
+        }
+    }
+
+    component Tile: Column {
+        property string label
+        property string value
+        property real level: -1
+        property color tint: Theme.text
+
+        spacing: 3
+
+        Text {
+            color: Theme.muted
+            font.family: Theme.mono
+            font.pixelSize: 10
+            text: parent.label
+        }
+
+        Label {
+            color: parent.tint
+            font.pixelSize: 17
+            font.weight: Font.DemiBold
+            font.features: {
+                "tnum": 1
+            }
+            text: parent.value
+        }
+
+        Rectangle {
+            width: parent.width
+            height: 3
+            radius: 1.5
+            color: Qt.rgba(1, 1, 1, 0.1)
+            visible: parent.level >= 0
+
+            Rectangle {
+                width: parent.width * Math.max(0, Math.min(1, parent.parent.level))
+                height: parent.height
+                radius: parent.radius
+                color: parent.parent.tint
+
+                Behavior on width {
+                    NumberAnimation {
+                        duration: 600
+                        easing.type: Easing.OutCubic
+                    }
+                }
+            }
+        }
     }
 
     Rectangle {
@@ -142,42 +241,284 @@ Item {
         }
 
         Fade {
+            when: "idle"
+
+            Clock {
+                anchors.centerIn: parent
+            }
+        }
+
+        Fade {
             when: "playing"
+
+            Art {
+                anchors.left: parent.left
+                anchors.leftMargin: 4
+                anchors.verticalCenter: parent.verticalCenter
+                width: 20
+                height: 20
+                radius: 10
+            }
+
+            Clock {
+                anchors.centerIn: parent
+            }
+
+            Bars {
+                anchors.right: parent.right
+                anchors.rightMargin: 12
+                anchors.verticalCenter: parent.verticalCenter
+                playing: Media.player?.isPlaying ?? false
+            }
+        }
+
+        Fade {
+            when: "peek"
 
             Row {
                 anchors.fill: parent
-                anchors.leftMargin: 4
-                anchors.rightMargin: 13
-                spacing: 9
+                anchors.margins: 10
+                spacing: 12
 
-                ClippingRectangle {
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 20
-                    height: 20
+                Art {
+                    width: 40
+                    height: 40
                     radius: 10
-                    color: Theme.raised
+                }
 
-                    Image {
-                        anchors.fill: parent
-                        sourceSize.width: 40
-                        sourceSize.height: 40
-                        fillMode: Image.PreserveAspectCrop
-                        source: Media.player?.trackArtUrl ?? ""
+                Column {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: parent.width - 40 - peekBars.width - parent.spacing * 2
+                    spacing: 1
+
+                    Label {
+                        width: parent.width
+                        font.weight: Font.DemiBold
+                        text: Media.player?.trackTitle ?? ""
+                    }
+
+                    Label {
+                        width: parent.width
+                        color: Theme.subtext
+                        font.pixelSize: 12
+                        text: Media.player?.trackArtist ?? ""
                     }
                 }
 
-                Label {
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width - 20 - bars.width - parent.spacing * 2
-                    font.pixelSize: 12
-                    text: Media.player?.trackTitle ?? ""
-                }
-
                 Bars {
-                    id: bars
+                    id: peekBars
 
                     anchors.verticalCenter: parent.verticalCenter
                     playing: Media.player?.isPlaying ?? false
+                }
+            }
+        }
+
+        Fade {
+            when: "dashboard"
+
+            Column {
+                id: dashboard
+
+                x: 16
+                y: 16
+                width: parent.width - 32
+                spacing: 14
+
+                Row {
+                    width: parent.width
+                    spacing: 14
+                    visible: Media.active
+
+                    Art {
+                        width: 56
+                        height: 56
+                        radius: 12
+                    }
+
+                    Column {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: parent.width - 56 - controls.width - parent.spacing * 2
+                        spacing: 2
+
+                        Label {
+                            width: parent.width
+                            font.weight: Font.DemiBold
+                            text: Media.player?.trackTitle ?? ""
+                        }
+
+                        Label {
+                            width: parent.width
+                            color: Theme.subtext
+                            font.pixelSize: 12
+                            text: Media.player?.trackArtist ?? ""
+                        }
+
+                        Item {
+                            width: parent.width
+                            height: 16
+
+                            Rectangle {
+                                anchors.verticalCenter: parent.verticalCenter
+                                x: elapsed.width + 6
+                                width: parent.width - elapsed.width - remaining.width - 12
+                                height: 3
+                                radius: 1.5
+                                color: Qt.rgba(1, 1, 1, 0.12)
+
+                                Rectangle {
+                                    readonly property real length: Media.player?.length ?? 0
+
+                                    width: length > 0 ? parent.width * Math.min(1, (Media.player?.position ?? 0) / length) : 0
+                                    height: parent.height
+                                    radius: parent.radius
+                                    color: Theme.text
+                                }
+                            }
+
+                            Label {
+                                id: elapsed
+
+                                anchors.verticalCenter: parent.verticalCenter
+                                color: Theme.muted
+                                font.pixelSize: 10
+                                font.features: {
+                                    "tnum": 1
+                                }
+                                text: root.time(Media.player?.position ?? 0)
+                            }
+
+                            Label {
+                                id: remaining
+
+                                anchors.right: parent.right
+                                anchors.verticalCenter: parent.verticalCenter
+                                color: Theme.muted
+                                font.pixelSize: 10
+                                font.features: {
+                                    "tnum": 1
+                                }
+                                text: "-" + root.time(Math.max(0, (Media.player?.length ?? 0) - (Media.player?.position ?? 0)))
+                            }
+                        }
+                    }
+
+                    Row {
+                        id: controls
+
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 16
+
+                        Repeater {
+                            model: [
+                                {
+                                    glyph: 0xF04AE,
+                                    act: () => Media.player?.previous()
+                                },
+                                {
+                                    glyph: Media.player?.isPlaying ? 0xF03E4 : 0xF040A,
+                                    act: () => Media.player?.togglePlaying()
+                                },
+                                {
+                                    glyph: 0xF04AD,
+                                    act: () => Media.player?.next()
+                                }
+                            ]
+
+                            Text {
+                                required property var modelData
+
+                                color: Theme.text
+                                font.family: Theme.iconFont
+                                font.pixelSize: 18
+                                text: Theme.glyph(modelData.glyph)
+
+                                MouseArea {
+                                    anchors.fill: parent
+                                    anchors.margins: -6
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: parent.modelData.act()
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Rectangle {
+                    width: parent.width
+                    height: 1
+                    color: Theme.line
+                    visible: Media.active
+                }
+
+                Row {
+                    id: tiles
+
+                    readonly property real tileWidth: (width - spacing * 3) / 4
+
+                    width: parent.width
+                    spacing: 14
+
+                    Tile {
+                        width: tiles.tileWidth
+                        label: "cpu"
+                        value: Math.round(SysInfo.cpu * 100) + "%"
+                        level: SysInfo.cpu
+                    }
+
+                    Tile {
+                        width: tiles.tileWidth
+                        label: "memory"
+                        value: SysInfo.memoryUsedGb.toFixed(1) + " GB"
+                        level: SysInfo.memory
+                    }
+
+                    Tile {
+                        width: tiles.tileWidth
+                        label: "gpu"
+                        value: SysInfo.gpu >= 0 ? Math.round(SysInfo.gpu * 100) + "%" : "–"
+                        level: SysInfo.gpu
+                    }
+
+                    Tile {
+                        width: tiles.tileWidth
+                        label: "temp"
+                        value: Math.round(SysInfo.temperature) + "°"
+                        level: (SysInfo.temperature - 30) / 70
+                        tint: SysInfo.temperature >= 85 ? Theme.red : SysInfo.temperature >= 75 ? Theme.yellow : Theme.text
+                    }
+                }
+
+                Item {
+                    width: parent.width
+                    height: 16
+
+                    Row {
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 12
+
+                        Text {
+                            color: Theme.subtext
+                            font.family: Theme.mono
+                            font.pixelSize: 11
+                            text: Theme.glyph(0xF0045) + " " + SysInfo.rate(SysInfo.down)
+                        }
+
+                        Text {
+                            color: Theme.subtext
+                            font.family: Theme.mono
+                            font.pixelSize: 11
+                            text: Theme.glyph(0xF005D) + " " + SysInfo.rate(SysInfo.up)
+                        }
+                    }
+
+                    Label {
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        color: Theme.subtext
+                        font.pixelSize: 12
+                        text: Qt.formatDate(clock.date, "dddd d MMMM")
+                    }
                 }
             }
         }
@@ -380,142 +721,6 @@ Item {
                 anchors.fill: parent
                 acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
                 onClicked: mouse => mouse.button === Qt.LeftButton ? Notifs.invokeCurrent() : Notifs.dismissCurrent()
-            }
-        }
-
-        Fade {
-            when: "media"
-
-            Timer {
-                interval: 1000
-                repeat: true
-                running: root.mode === "media" && (Media.player?.isPlaying ?? false)
-                onTriggered: Media.player?.positionChanged()
-            }
-
-            Row {
-                anchors.fill: parent
-                anchors.margins: 16
-                spacing: 16
-
-                ClippingRectangle {
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 92
-                    height: 92
-                    radius: 16
-                    color: Theme.raised
-
-                    Image {
-                        anchors.fill: parent
-                        sourceSize.width: 184
-                        sourceSize.height: 184
-                        fillMode: Image.PreserveAspectCrop
-                        source: Media.player?.trackArtUrl ?? ""
-                    }
-                }
-
-                Column {
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width - 92 - parent.spacing
-                    spacing: 5
-
-                    Label {
-                        width: parent.width
-                        font.weight: Font.DemiBold
-                        text: Media.player?.trackTitle ?? ""
-                    }
-
-                    Label {
-                        width: parent.width
-                        color: Theme.subtext
-                        font.pixelSize: 12
-                        text: Media.player?.trackArtist ?? ""
-                    }
-
-                    Item {
-                        width: 1
-                        height: 2
-                    }
-
-                    Rectangle {
-                        width: parent.width
-                        height: 3
-                        radius: 1.5
-                        color: Qt.rgba(1, 1, 1, 0.12)
-
-                        Rectangle {
-                            readonly property real length: Media.player?.length ?? 0
-
-                            width: length > 0 ? parent.width * Math.min(1, (Media.player?.position ?? 0) / length) : 0
-                            height: parent.height
-                            radius: parent.radius
-                            color: Theme.text
-                        }
-                    }
-
-                    Item {
-                        width: parent.width
-                        height: 14
-
-                        Label {
-                            anchors.left: parent.left
-                            color: Theme.muted
-                            font.pixelSize: 10
-                            font.features: {
-                                "tnum": 1
-                            }
-                            text: root.time(Media.player?.position ?? 0)
-                        }
-
-                        Label {
-                            anchors.right: parent.right
-                            color: Theme.muted
-                            font.pixelSize: 10
-                            font.features: {
-                                "tnum": 1
-                            }
-                            text: "-" + root.time(Math.max(0, (Media.player?.length ?? 0) - (Media.player?.position ?? 0)))
-                        }
-                    }
-
-                    Row {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        spacing: 32
-
-                        Repeater {
-                            model: [
-                                {
-                                    glyph: 0xF04AE,
-                                    act: () => Media.player?.previous()
-                                },
-                                {
-                                    glyph: Media.player?.isPlaying ? 0xF03E4 : 0xF040A,
-                                    act: () => Media.player?.togglePlaying()
-                                },
-                                {
-                                    glyph: 0xF04AD,
-                                    act: () => Media.player?.next()
-                                }
-                            ]
-
-                            Text {
-                                required property var modelData
-
-                                color: Theme.text
-                                font.family: Theme.iconFont
-                                font.pixelSize: 18
-                                text: Theme.glyph(modelData.glyph)
-
-                                MouseArea {
-                                    anchors.fill: parent
-                                    anchors.margins: -6
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: parent.modelData.act()
-                                }
-                            }
-                        }
-                    }
-                }
             }
         }
 

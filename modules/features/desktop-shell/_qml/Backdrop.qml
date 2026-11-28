@@ -1,42 +1,29 @@
 import QtQuick
+import QtQuick.Effects
 
-// The wallpaper, cropped to fill the screen. With `capture` it is also drawn
-// into a mipmapped texture for Glass to bend; with `shown` off it is only
-// drawn there, which is how the bar gets the wallpaper under its pills.
 Item {
     id: root
 
-    property bool shown: true
-    property bool capture: false
-    property real screenHeight: height
-    readonly property alias texture: captured
+    property bool blurred: false
 
-    clip: true
+    Image {
+        id: wallpaper
 
-    Item {
-        id: content
-
-        width: root.width
-        height: root.height
-        clip: true
-
-        Image {
-            width: root.width
-            height: root.screenHeight
-            source: "file://" + Config.wallpaper
-            fillMode: Image.PreserveAspectCrop
-            asynchronous: true
-            cache: true
-        }
+        anchors.fill: parent
+        source: "file://" + Config.wallpaper
+        fillMode: Image.PreserveAspectCrop
+        asynchronous: true
+        cache: true
+        visible: !root.blurred
     }
 
-    ShaderEffectSource {
-        id: captured
-
-        anchors.fill: content
-        sourceItem: root.capture ? content : null
-        hideSource: !root.shown
-        mipmap: true
-        visible: false
+    MultiEffect {
+        anchors.fill: wallpaper
+        source: wallpaper
+        visible: root.blurred
+        blurEnabled: true
+        blur: 1
+        blurMax: 48
+        autoPaddingEnabled: false
     }
 }

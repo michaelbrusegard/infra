@@ -27,6 +27,67 @@ Row {
         font.pixelSize: 14
     }
 
+    component Meter: Row {
+        property int glyph
+        property string value
+        property color tint: Theme.text
+
+        anchors.verticalCenter: parent?.verticalCenter
+        spacing: 4
+
+        Text {
+            anchors.verticalCenter: parent.verticalCenter
+            color: Theme.subtext
+            font.family: Theme.iconFont
+            font.pixelSize: 13
+            text: Theme.glyph(parent.glyph)
+        }
+
+        Text {
+            anchors.verticalCenter: parent.verticalCenter
+            width: Math.max(implicitWidth, 26)
+            color: parent.tint
+            font.family: Theme.font
+            font.pixelSize: 12
+            font.weight: Font.Medium
+            font.features: {
+                "tnum": 1
+            }
+            text: parent.value
+        }
+    }
+
+    Row {
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: 8
+
+        Meter {
+            glyph: 0xF061A
+            value: Math.round(SysInfo.cpu * 100) + "%"
+            tint: SysInfo.cpu >= 0.9 ? Theme.yellow : Theme.text
+        }
+
+        Meter {
+            glyph: 0xF035B
+            value: Math.round(SysInfo.memory * 100) + "%"
+            tint: SysInfo.memory >= 0.9 ? Theme.yellow : Theme.text
+        }
+
+        Meter {
+            visible: SysInfo.temperature >= 75
+            glyph: 0xF050F
+            value: Math.round(SysInfo.temperature) + "°"
+            tint: SysInfo.temperature >= 85 ? Theme.red : Theme.yellow
+        }
+    }
+
+    Rectangle {
+        anchors.verticalCenter: parent.verticalCenter
+        width: 1
+        height: 12
+        color: Qt.rgba(1, 1, 1, 0.14)
+    }
+
     Row {
         anchors.verticalCenter: parent.verticalCenter
         spacing: 10
@@ -142,29 +203,13 @@ Row {
         }
     }
 
-    Row {
+    Text {
         anchors.verticalCenter: parent.verticalCenter
-        spacing: 7
-
-        Text {
-            anchors.verticalCenter: parent.verticalCenter
-            color: Theme.subtext
-            font.family: Theme.font
-            font.pixelSize: 12
-            text: Qt.formatDateTime(clock.date, "ddd d MMM")
-        }
-
-        Text {
-            anchors.verticalCenter: parent.verticalCenter
-            color: Theme.text
-            font.family: Theme.font
-            font.pixelSize: 13
-            font.weight: Font.DemiBold
-            font.features: {
-                "tnum": 1
-            }
-            text: Qt.formatDateTime(clock.date, "HH:mm")
-        }
+        color: Theme.text
+        font.family: Theme.font
+        font.pixelSize: 12
+        font.weight: Font.Medium
+        text: Qt.formatDateTime(clock.date, "ddd d MMM")
     }
 
     SystemClock {

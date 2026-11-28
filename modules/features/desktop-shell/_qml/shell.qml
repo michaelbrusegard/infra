@@ -1,4 +1,4 @@
-//@ pragma IconTheme Papirus-Dark
+//@ pragma IconTheme Colloid-Catppuccin-Dark
 
 import QtQuick
 import Quickshell
@@ -6,7 +6,7 @@ import Quickshell
 ShellRoot {
     // Singletons are created on first use; touching them here starts the
     // notification server and registers every IPC target at launch.
-    readonly property var services: [Audio, Brightness, Media, Notifs, Session]
+    readonly property var services: [Audio, Brightness, Media, Notifs, Session, SysInfo]
 
     // A reload would recreate the lock unlocked; the service restarts instead.
     settings.watchFiles: false

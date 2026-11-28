@@ -42,24 +42,11 @@ PanelWindow {
         enabled: Session.keepAwake
     }
 
-    // Only the wallpaper sits under the pills, inside the exclusive zone, so
-    // the glass bends this copy of it.
-    Backdrop {
-        id: backdrop
-
-        width: bar.width
-        height: Theme.barHeight + 24
-        screenHeight: bar.modelData.height
-        shown: false
-        capture: true
-    }
-
     Pill {
         id: left
 
         x: Theme.gap
         y: Theme.gap
-        backdrop: backdrop
         padding: 4
 
         Workspaces {
@@ -98,7 +85,6 @@ PanelWindow {
 
         x: bar.width - width - Theme.gap
         y: Theme.gap
-        backdrop: backdrop
 
         Status {
             bar: bar
