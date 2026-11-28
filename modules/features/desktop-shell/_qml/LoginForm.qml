@@ -4,10 +4,10 @@ import Quickshell.Io
 import Quickshell.Services.UPower
 
 // The lock screen and the greeter, laid out like DMS's: the date top left,
-// status top right, a stacked two-tone clock top centre, the password in the
-// middle and power actions bottom left. "boot" picks up where the boot splash
-// left off: the snowflake starts centred on black and settles into the
-// profile circle as the wallpaper comes up.
+// status top right, the password beside the profile circle in the middle, a
+// two-tone clock bottom right and power actions bottom left. "boot" picks up
+// where the boot splash left off: the snowflake starts centred on black and
+// settles into the profile circle as the wallpaper comes up.
 Item {
     id: root
 
@@ -19,7 +19,8 @@ Item {
 
     readonly property real settled: Math.max(0, Math.min(1, progress))
     readonly property real inset: 48
-    readonly property real digitSize: Math.round(Math.min(height * 0.17, width * 0.12))
+    readonly property real digitSize: Math.round(Math.min(height * 0.145, width * 0.09))
+    property bool powerOpen: false
 
     signal submitted(string secret)
 
@@ -59,19 +60,70 @@ Item {
         }
     }
 
+    component Divider: Rectangle {
+        anchors.verticalCenter: parent?.verticalCenter
+        width: 1
+        height: 14
+        color: Qt.rgba(1, 1, 1, 0.2)
+    }
+
+    component Glyph: Text {
+        anchors.verticalCenter: parent?.verticalCenter
+        color: Theme.text
+        font.family: Theme.iconFont
+        font.pixelSize: 16
+    }
+
     component Digits: Text {
-        anchors.horizontalCenter: parent?.horizontalCenter
         font.family: Theme.font
         font.pixelSize: root.digitSize
-        font.weight: Font.Black
-        font.letterSpacing: -root.digitSize * 0.03
+        font.weight: Font.Normal
+        font.letterSpacing: -root.digitSize * 0.02
         font.features: {
             "tnum": 1
         }
     }
 
+    component Round: Rectangle {
+        id: round
+
+        property int glyph
+        signal activated
+
+        width: 48
+        height: 48
+        radius: 24
+        color: tap.hovered ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(0, 0, 0, 0.45)
+        border.width: 1
+        border.color: Qt.rgba(1, 1, 1, 0.12)
+
+        Behavior on color {
+            ColorAnimation {
+                duration: Theme.fast
+            }
+        }
+
+        Text {
+            anchors.centerIn: parent
+            color: Theme.text
+            font.family: Theme.iconFont
+            font.pixelSize: 18
+            text: Theme.glyph(round.glyph)
+        }
+
+        HoverHandler {
+            id: tap
+
+            cursorShape: Qt.PointingHandCursor
+        }
+
+        TapHandler {
+            onTapped: round.activated()
+        }
+    }
+
     component Small: Text {
-        color: Theme.text
+        color: "white"
         font.family: Theme.font
         font.pixelSize: 15
         font.weight: Font.Medium
@@ -94,7 +146,7 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        color: Qt.rgba(0, 0, 0, 0.38)
+        color: Qt.rgba(0, 0, 0, 0.3)
     }
 
     Item {
@@ -114,50 +166,75 @@ Item {
 
         Text {
             x: root.inset
-            y: root.inset - 6
-            color: Theme.text
+            y: root.inset - 4
+            color: "white"
             font.family: Theme.font
-            font.pixelSize: 26
-            font.weight: Font.DemiBold
+            font.pixelSize: 21
+            font.weight: Font.Medium
             text: Qt.formatDate(now.date, "ddd, d MMM")
         }
 
         Row {
             anchors.right: parent.right
-            anchors.rightMargin: root.inset
-            y: root.inset
-            spacing: 18
+            anchors.rightMargin: root.inset - 8
+            y: root.inset - 22
+            spacing: 14
 
             Row {
-                spacing: 8
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 6
+                visible: Weather.ready
+
+                Glyph {
+                    text: Theme.glyph(Weather.glyph)
+                }
+
+                Small {
+                    anchors.verticalCenter: parent.verticalCenter
+                    font.features: {
+                        "tnum": 1
+                    }
+                    text: Weather.temperature + "°"
+                }
+            }
+
+            Divider {
+                visible: Weather.ready
+            }
+
+            Row {
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 6
                 visible: Media.active
 
-                Text {
-                    color: Theme.subtext
-                    font.family: Theme.iconFont
+                Glyph {
                     font.pixelSize: 15
                     text: Theme.glyph(0xF075A)
                 }
 
                 Small {
-                    width: Math.min(implicitWidth, 320)
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.min(implicitWidth, 300)
                     elide: Text.ElideRight
-                    text: (Media.player?.trackTitle ?? "") + (Media.player?.trackArtist ? "  ·  " + Media.player.trackArtist : "")
+                    text: Media.player?.trackTitle ?? ""
                 }
             }
 
+            Divider {
+                visible: Media.active
+            }
+
             Row {
+                anchors.verticalCenter: parent.verticalCenter
                 spacing: 6
                 visible: UPower.displayDevice?.isLaptopBattery ?? false
 
-                Text {
-                    color: Theme.text
-                    font.family: Theme.iconFont
-                    font.pixelSize: 15
+                Glyph {
                     text: Theme.glyph(UPower.displayDevice?.state === UPowerDeviceState.Charging ? 0xF0084 : 0xF0079)
                 }
 
                 Small {
+                    anchors.verticalCenter: parent.verticalCenter
                     font.features: {
                         "tnum": 1
                     }
@@ -166,37 +243,22 @@ Item {
             }
         }
 
-        Column {
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: root.inset - root.digitSize * 0.12 + 16 * (1 - root.settled)
-            spacing: -root.digitSize * 0.2
-
-            Digits {
-                color: Theme.text
-                text: Qt.formatTime(now.date, "HH")
-            }
-
-            Digits {
-                color: Theme.accent
-                text: Qt.formatTime(now.date, "mm")
-            }
-        }
-
-        Column {
+        Row {
             id: auth
 
             anchors.horizontalCenter: parent.horizontalCenter
-            y: root.height * 0.56 - avatar.height
-            spacing: 18
+            anchors.horizontalCenterOffset: field.shake
+            y: (root.height - height) / 2
+            spacing: 12
 
             Rectangle {
                 id: avatar
 
-                anchors.horizontalCenter: parent.horizontalCenter
-                width: 92
-                height: 92
-                radius: width / 2
-                color: Qt.rgba(0, 0, 0, 0.55)
+                anchors.verticalCenter: parent.verticalCenter
+                width: 56
+                height: 56
+                radius: 28
+                color: Qt.rgba(0, 0, 0, 0.45)
                 border.width: 1
                 border.color: Qt.rgba(1, 1, 1, 0.12)
             }
@@ -206,14 +268,13 @@ Item {
 
                 property real shake: 0
 
-                anchors.horizontalCenter: parent.horizontalCenter
-                anchors.horizontalCenterOffset: shake
-                width: 320
-                height: 52
+                anchors.verticalCenter: parent.verticalCenter
+                width: 310
+                height: 56
                 radius: 18
-                color: Qt.rgba(0, 0, 0, 0.5)
+                color: Qt.rgba(0, 0, 0, 0.45)
                 border.width: 1
-                border.color: root.message !== "" ? Theme.red : input.activeFocus ? Qt.rgba(1, 1, 1, 0.28) : Qt.rgba(1, 1, 1, 0.12)
+                border.color: root.message !== "" ? Theme.red : input.activeFocus ? Qt.rgba(1, 1, 1, 0.24) : Qt.rgba(1, 1, 1, 0.12)
 
                 Behavior on border.color {
                     ColorAnimation {
@@ -221,9 +282,31 @@ Item {
                     }
                 }
 
+                Rectangle {
+                    id: badge
+
+                    anchors.left: parent.left
+                    anchors.leftMargin: 10
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 34
+                    height: 34
+                    radius: 10
+                    color: Qt.alpha(root.message !== "" ? Theme.red : Theme.accent, 0.2)
+
+                    Text {
+                        anchors.centerIn: parent
+                        color: root.message !== "" ? Theme.red : Theme.accent
+                        font.family: Theme.iconFont
+                        font.pixelSize: 16
+                        text: Theme.glyph(0xF033E)
+                    }
+                }
+
                 Row {
-                    anchors.centerIn: parent
-                    spacing: 7
+                    anchors.left: badge.right
+                    anchors.leftMargin: 14
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 6
 
                     SequentialAnimation on opacity {
                         running: root.busy
@@ -244,18 +327,18 @@ Item {
                     }
 
                     Repeater {
-                        model: Math.min(input.length, 18)
+                        model: Math.min(input.length, 20)
 
                         Rectangle {
-                            width: 8
-                            height: 8
-                            radius: 4
+                            width: 7
+                            height: 7
+                            radius: 3.5
                             color: Theme.text
 
                             NumberAnimation on scale {
                                 from: 0
                                 to: 1
-                                duration: 220
+                                duration: 200
                                 easing.type: Easing.OutBack
                                 easing.overshoot: 2.2
                             }
@@ -264,23 +347,25 @@ Item {
                 }
 
                 Text {
-                    anchors.centerIn: parent
+                    anchors.left: badge.right
+                    anchors.leftMargin: 14
+                    anchors.verticalCenter: parent.verticalCenter
                     visible: input.length === 0 && !root.busy
-                    color: Qt.rgba(1, 1, 1, 0.5)
+                    color: root.message !== "" ? Theme.red : Qt.rgba(1, 1, 1, 0.5)
                     font.family: Theme.font
                     font.pixelSize: 15
-                    text: "Password"
+                    text: root.message !== "" ? root.message : "Password"
                 }
 
                 Text {
                     anchors.right: parent.right
-                    anchors.rightMargin: 18
+                    anchors.rightMargin: 20
                     anchors.verticalCenter: parent.verticalCenter
                     color: Theme.text
                     font.family: Theme.iconFont
                     font.pixelSize: 16
-                    opacity: input.length > 0 && !root.busy ? 0.8 : 0
-                    text: Theme.glyph(0xF0054)
+                    opacity: input.length > 0 && !root.busy ? 0.75 : 0.3
+                    text: Theme.glyph(0xF0311)
 
                     Behavior on opacity {
                         NumberAnimation {
@@ -307,19 +392,22 @@ Item {
                     Keys.onEscapePressed: text = ""
                 }
             }
+        }
 
-            Text {
-                anchors.horizontalCenter: parent.horizontalCenter
-                color: root.message !== "" ? Theme.red : Qt.rgba(1, 1, 1, 0.6)
-                font.family: Theme.mono
-                font.pixelSize: 13
-                text: root.message !== "" ? root.message.toLowerCase() : Config.user + "@" + Config.host
+        Row {
+            anchors.right: parent.right
+            anchors.rightMargin: root.inset + 24
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: root.inset + 12
 
-                Behavior on color {
-                    ColorAnimation {
-                        duration: Theme.fast
-                    }
-                }
+            Digits {
+                color: "white"
+                text: Qt.formatTime(now.date, "HH") + ":"
+            }
+
+            Digits {
+                color: Theme.accent
+                text: Qt.formatTime(now.date, "mm")
             }
         }
 
@@ -327,7 +415,12 @@ Item {
             x: root.inset
             anchors.bottom: parent.bottom
             anchors.bottomMargin: root.inset
-            spacing: 12
+            spacing: 10
+
+            Round {
+                glyph: root.powerOpen ? 0xF0156 : 0xF0425
+                onActivated: root.powerOpen = !root.powerOpen
+            }
 
             Repeater {
                 model: [
@@ -345,40 +438,27 @@ Item {
                     }
                 ]
 
-                Rectangle {
-                    id: button
-
+                Round {
                     required property var modelData
+                    required property int index
 
-                    width: 46
-                    height: 46
-                    radius: 23
-                    color: press.hovered ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(0, 0, 0, 0.5)
-                    border.width: 1
-                    border.color: Qt.rgba(1, 1, 1, 0.12)
+                    glyph: modelData.glyph
+                    opacity: root.powerOpen ? 1 : 0
+                    visible: opacity > 0
+                    scale: root.powerOpen ? 1 : 0.6
+                    onActivated: power.exec([Config.systemctl, modelData.action])
 
-                    Behavior on color {
-                        ColorAnimation {
-                            duration: Theme.fast
+                    Behavior on opacity {
+                        NumberAnimation {
+                            duration: 180 + index * 40
                         }
                     }
 
-                    Text {
-                        anchors.centerIn: parent
-                        color: Theme.text
-                        font.family: Theme.iconFont
-                        font.pixelSize: 18
-                        text: Theme.glyph(button.modelData.glyph)
-                    }
-
-                    HoverHandler {
-                        id: press
-
-                        cursorShape: Qt.PointingHandCursor
-                    }
-
-                    TapHandler {
-                        onTapped: power.exec([Config.systemctl, button.modelData.action])
+                    Behavior on scale {
+                        NumberAnimation {
+                            duration: 220 + index * 40
+                            easing.type: Easing.OutBack
+                        }
                     }
                 }
             }
@@ -403,7 +483,7 @@ Item {
         }
         readonly property real t: root.intro === "boot" ? root.settled : 1
 
-        width: 260 + (62 - 260) * t
+        width: 260 + (38 - 260) * t
         height: width
         x: centre.x + (target.x - centre.x) * t - width / 2
         y: centre.y + (target.y - centre.y) * t - height / 2

@@ -517,7 +517,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         color: Theme.subtext
                         font.pixelSize: 12
-                        text: Qt.formatDate(clock.date, "dddd d MMMM")
+                        text: (Weather.ready ? Weather.description + "  " + Weather.low + "° / " + Weather.high + "°   " : "") + Qt.formatDate(clock.date, "dddd d MMMM")
                     }
                 }
             }

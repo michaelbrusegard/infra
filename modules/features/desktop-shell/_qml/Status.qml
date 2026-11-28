@@ -203,6 +203,28 @@ Row {
         }
     }
 
+    Row {
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: 5
+        visible: Weather.ready
+
+        Glyph {
+            text: Theme.glyph(Weather.glyph)
+        }
+
+        Text {
+            anchors.verticalCenter: parent.verticalCenter
+            color: Theme.text
+            font.family: Theme.font
+            font.pixelSize: 12
+            font.weight: Font.Medium
+            font.features: {
+                "tnum": 1
+            }
+            text: Weather.temperature + "°"
+        }
+    }
+
     Text {
         anchors.verticalCenter: parent.verticalCenter
         color: Theme.text
