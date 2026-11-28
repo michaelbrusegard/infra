@@ -3,23 +3,25 @@
     console = {
       enable = true;
       keyMap = "us";
+      # OLED black: a true black background and grey shades in place of hues,
+      # brightest for the text.
       colors = [
-        "11111b"
-        "f38ba8"
-        "a6e3a1"
-        "f9e2af"
-        "89b4fa"
-        "cba6f7"
-        "94e2d5"
-        "a6adc8"
-        "313244"
-        "fab387"
-        "74c7ec"
-        "f5e0dc"
-        "b4befe"
-        "f5c2e7"
-        "89dceb"
-        "cdd6f4"
+        "000000"
+        "a4a4a4"
+        "b6b6b6"
+        "cecece"
+        "8d8d8d"
+        "9b9b9b"
+        "b0b0b0"
+        "ececec"
+        "505050"
+        "a4a4a4"
+        "b6b6b6"
+        "cecece"
+        "8d8d8d"
+        "9b9b9b"
+        "b0b0b0"
+        "ffffff"
       ];
     };
   };
