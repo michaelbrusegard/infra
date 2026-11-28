@@ -2,6 +2,7 @@ import struct
 import sys
 import unicodedata
 
+from fontTools.ttLib import TTFont
 from PIL import Image, ImageDraw, ImageFont
 
 source, output, width, height, size = sys.argv[1], sys.argv[2], *map(int, sys.argv[3:6])
@@ -137,10 +138,14 @@ def block(codepoint):
     return None
 
 
+characters_in_font = TTFont(source).getBestCmap()
+
+
 def covered(codepoint):
-    return font.getmask(chr(codepoint)).getbbox() is not None or codepoint in (
-        0x20,
-        0xA0,
+    return (
+        codepoint in characters_in_font
+        or lines(codepoint) is not None
+        or block(codepoint) is not None
     )
 
 

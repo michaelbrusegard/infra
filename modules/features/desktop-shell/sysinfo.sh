@@ -7,7 +7,7 @@ temperature() {
   for hwmon in /sys/class/hwmon/hwmon*; do
     case "$(cat "$hwmon/name" 2>/dev/null)" in
     k10temp | coretemp | zenpower)
-      cat "$hwmon/temp1_input"
+      cat "$hwmon/temp1_input" 2>/dev/null || echo 0
       return
       ;;
     esac
@@ -18,7 +18,8 @@ temperature() {
 gpu() {
   for busy in /sys/class/drm/card*/device/gpu_busy_percent; do
     if [ -r "$busy" ]; then
-      cat "$busy"
+      # Reading it fails while the GPU is runtime-suspended.
+      cat "$busy" 2>/dev/null || echo -1
       return
     fi
   done

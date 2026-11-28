@@ -34,17 +34,37 @@ Scope {
             from.fail("Could not check the password");
     }
 
-    // Fades the lock background in over the desktop, then locks.
+    // Fades the lock background in over the desktop, then locks. The marker
+    // goes down first, so a shell that restarts mid-fade still locks.
     function requestLock() {
+        if (root.unlocking) {
+            root.cancelUnlock();
+            return;
+        }
         if (root.locked || fadeIn.running)
             return;
+        root.writeMarker(true);
         fadeIn.start();
+    }
+
+    // A lock request or sleep that lands while the form fades out keeps the
+    // session locked and gives the form back.
+    function cancelUnlock() {
+        unlock.stop();
+        root.unlocking = false;
+        root.secret = "";
+        root.form?.reset();
+    }
+
+    function writeMarker(on) {
+        markerWriter.command = on ? [Config.coreutils + "/touch", root.marker] : [Config.coreutils + "/rm", "-f", root.marker];
+        markerWriter.running = true;
     }
 
     function prepareForSleep() {
         root.sleeping = true;
-        unlock.stop();
-        root.unlocking = false;
+        if (root.unlocking)
+            root.cancelUnlock();
         root.locked = true;
         if (pam.active) {
             pam.abort();
@@ -63,8 +83,8 @@ Scope {
         } else {
             fadeOut.start();
         }
-        markerWriter.command = root.locked ? [Config.coreutils + "/touch", root.marker] : [Config.coreutils + "/rm", "-f", root.marker];
-        markerWriter.running = true;
+        lock.locked = root.locked;
+        root.writeMarker(root.locked);
     }
 
     onHoldSleepChanged: inhibitor.running = root.holdSleep
@@ -87,8 +107,6 @@ Scope {
     WlSessionLock {
         id: lock
 
-        locked: root.locked
-
         onSecureChanged: if (secure && root.sleeping)
             root.holdSleep = false
 
@@ -105,11 +123,21 @@ Scope {
         }
     }
 
+    // Hyprland refuses a lock while another locker holds the session; keep
+    // asking, so the shutter never ends up covering an unlocked desktop.
+    Timer {
+        interval: 1000
+        repeat: true
+        running: root.locked && !lock.locked
+        onTriggered: lock.locked = true
+    }
+
     Variants {
         model: Quickshell.screens
 
         Shutter {
             level: root.shutter
+            grabKeys: fadeIn.running
         }
     }
 

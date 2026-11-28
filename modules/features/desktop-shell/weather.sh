@@ -1,8 +1,8 @@
 # shellcheck shell=bash
 # Prints the current weather as one JSON line. The location comes from
-# geoclue and is rounded to about a kilometre before it leaves the machine.
+# geoclue and is rounded to about ten kilometres before it leaves the machine.
 
-location=$(where-am-i -t 20 -a 4 2>/dev/null | awk -F': *' '/^(Latitude|Longitude):/ { gsub(/[^0-9,.-]/, "", $2); gsub(",", ".", $2); printf "%.2f ", $2 }')
+location=$(where-am-i -t 20 -a 4 2>/dev/null | awk -F': *' '/^(Latitude|Longitude):/ { gsub(/[^0-9,.-]/, "", $2); gsub(",", ".", $2); printf "%.1f ", $2 }')
 read -r latitude longitude <<<"$location"
 [ -n "$latitude" ] && [ -n "$longitude" ] || exit 1
 

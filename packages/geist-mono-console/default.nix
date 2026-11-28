@@ -17,7 +17,12 @@ stdenvNoCC.mkDerivation {
     fileset = ./generate.py;
   };
 
-  nativeBuildInputs = [ (python3.withPackages (ps: [ ps.pillow ])) ];
+  nativeBuildInputs = [
+    (python3.withPackages (ps: [
+      ps.fonttools
+      ps.pillow
+    ]))
+  ];
 
   buildPhase = ''
     runHook preBuild

@@ -16,6 +16,8 @@ Singleton {
 
     // History keeps plain copies: a notification object goes away once it closes.
     function archive(notification) {
+        if (notification.transient)
+            return;
         const image = notification.image.startsWith("/") || notification.image.startsWith("file:") ? notification.image : "";
         const entry = {
             key: Date.now() + Math.random(),

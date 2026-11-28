@@ -9,6 +9,7 @@ PanelWindow {
 
     required property ShellScreen modelData
     property real level: 0
+    property bool grabKeys: false
 
     screen: modelData
     anchors {
@@ -23,6 +24,8 @@ PanelWindow {
 
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "desktop-shell-shutter"
+    // Keys typed while it fades in must not reach the windows it is covering.
+    WlrLayershell.keyboardFocus: grabKeys ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
     LockBackground {
         anchors.fill: parent

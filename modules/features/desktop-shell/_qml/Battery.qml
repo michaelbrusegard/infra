@@ -19,7 +19,7 @@ Singleton {
         notify.exec([Config.notifySend, "--urgency=critical", "--app-name=Battery", "--icon=battery-caution", level <= 5 ? "Battery almost empty" : "Battery low", root.percent + "% left. Plug in soon."]);
     }
 
-    onPercentChanged: {
+    function check() {
         if (!root.discharging)
             return;
         if (root.percent <= 5 && root.warned > 5)
@@ -28,8 +28,12 @@ Singleton {
             root.warn(10);
     }
 
-    onDischargingChanged: if (!root.discharging)
-        root.warned = 101
+    onPercentChanged: check()
+    onDischargingChanged: {
+        if (!root.discharging)
+            root.warned = 101;
+        check();
+    }
 
     Process {
         id: notify

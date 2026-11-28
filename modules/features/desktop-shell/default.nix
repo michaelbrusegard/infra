@@ -182,5 +182,21 @@ in
         };
         Install.WantedBy = [ "graphical-session.target" ];
       };
+
+      # BlueZ needs an agent to pair; this one answers for devices that pair
+      # without a code, which the quick settings panel can then connect.
+      systemd.user.services.bluetooth-agent = lib.mkIf osConfig.hardware.bluetooth.enable {
+        Unit = {
+          Description = "Bluetooth pairing agent";
+          PartOf = [ "graphical-session.target" ];
+          After = [ "graphical-session.target" ];
+        };
+        Service = {
+          ExecStart = "${lib.getExe' pkgs.bluez-tools "bt-agent"} --capability=NoInputNoOutput";
+          Restart = "on-failure";
+          RestartSec = 5;
+        };
+        Install.WantedBy = [ "graphical-session.target" ];
+      };
     };
 }

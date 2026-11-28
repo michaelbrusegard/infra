@@ -45,14 +45,28 @@ Column {
         return 0xF00AF;
     }
 
+    readonly property bool searching: open && section === "bluetooth"
+
     function toggleSection(name) {
         root.section = root.section === name ? "" : name;
         root.askPassword = null;
     }
 
+    // BlueZ may report discovery only after the panel has closed, so stop it
+    // whenever it is running without the panel wanting it.
+    function reconcileDiscovery() {
+        if (root.adapter?.enabled && root.adapter.discovering !== root.searching)
+            root.adapter.discovering = root.searching;
+    }
+
     onOpenChanged: if (!open) {
         root.section = "";
         root.askPassword = null;
+    }
+    onSearchingChanged: reconcileDiscovery()
+    onAskPasswordChanged: if (askPassword === null) {
+        psk.text = "";
+        root.forceActiveFocus();
     }
 
     width: 372
@@ -65,11 +79,12 @@ Column {
         when: root.wifi !== null
     }
 
-    Binding {
+    Connections {
         target: root.adapter
-        property: "discovering"
-        value: root.open && root.section === "bluetooth"
-        when: root.adapter !== null && root.adapter.enabled
+
+        function onDiscoveringChanged() {
+            root.reconcileDiscovery();
+        }
     }
 
     component Heading: Text {
@@ -320,11 +335,15 @@ Column {
                 font.family: Theme.font
                 font.pixelSize: 13
                 clip: true
+                enabled: root.askPassword !== null
                 onAccepted: if (text !== "" && root.askPassword) {
                     root.askPassword.connectWithPsk(text);
                     root.askPassword = null;
                 }
-                Keys.onEscapePressed: root.askPassword = null
+                Keys.onEscapePressed: event => {
+                    root.askPassword = null;
+                    event.accepted = true;
+                }
             }
 
             Text {
@@ -368,18 +387,18 @@ Column {
                         modelData.disconnect();
                     else if (modelData.paired)
                         modelData.connect();
-                    else {
-                        modelData.trusted = true;
+                    else
                         modelData.pair();
-                    }
                 }
 
                 Connections {
                     target: device.modelData
 
                     function onPairedChanged() {
-                        if (device.modelData.paired)
-                            device.modelData.connect();
+                        if (!device.modelData.paired)
+                            return;
+                        device.modelData.trusted = true;
+                        device.modelData.connect();
                     }
                 }
             }
