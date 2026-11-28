@@ -9,6 +9,7 @@ let
       pkgs,
       lib,
       user,
+      host,
       session,
     }:
     let
@@ -28,6 +29,8 @@ let
         )}
             readonly property string wallpaper: ${str wallpaper}
             readonly property string user: ${str user}
+            readonly property string host: ${str host}
+            readonly property string snowflake: ${str "${pkgs.plymouth-nixos-connect}/share/plymouth/themes/nixos-connect/2x/progress-80.png"}
             readonly property var session: ${builtins.toJSON session}
             readonly property string brightnessctl: ${str (lib.getExe pkgs.brightnessctl)}
             readonly property string systemdInhibit: ${str (lib.getExe' pkgs.systemd "systemd-inhibit")}
@@ -36,10 +39,13 @@ let
         }
       '';
     in
-    pkgs.runCommand "desktop-shell" { } ''
+    pkgs.runCommand "desktop-shell" { nativeBuildInputs = [ pkgs.qt6.qtshadertools ]; } ''
       cp -r ${./_qml} $out
-      chmod u+w $out
+      chmod -R u+w $out
       cp ${config} $out/Config.qml
+      for shader in $out/shaders/*.frag; do
+        qsb --qt6 -o "$shader.qsb" "$shader"
+      done
     '';
 in
 {
@@ -56,6 +62,7 @@ in
       shellDir = mkShellDir {
         inherit pkgs lib;
         user = builtins.head users;
+        host = config.networking.hostName;
         session = [
           (lib.getExe config.programs.uwsm.package)
           "start"
@@ -118,12 +125,14 @@ in
       config,
       lib,
       pkgs,
+      osConfig,
       ...
     }:
     let
       shellDir = mkShellDir {
         inherit pkgs lib;
         user = config.home.username;
+        host = osConfig.networking.hostName;
         session = [ ];
       };
     in

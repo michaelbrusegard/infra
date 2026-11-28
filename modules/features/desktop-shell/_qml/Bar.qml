@@ -14,7 +14,7 @@ PanelWindow {
         left: true
         right: true
     }
-    implicitHeight: Theme.barHeight + 180
+    implicitHeight: Theme.barHeight + 200
     exclusiveZone: Theme.barHeight
     color: "transparent"
 
@@ -42,24 +42,54 @@ PanelWindow {
         enabled: Session.keepAwake
     }
 
+    // Only the wallpaper sits under the pills, inside the exclusive zone, so
+    // the glass bends this copy of it.
+    Backdrop {
+        id: backdrop
+
+        width: bar.width
+        height: Theme.barHeight + 24
+        screenHeight: bar.modelData.height
+        shown: false
+        capture: true
+    }
+
     Pill {
         id: left
 
         x: Theme.gap
-        y: (Theme.barHeight - height) / 2
+        y: Theme.gap
+        backdrop: backdrop
+        padding: 4
 
         Workspaces {
             screen: bar.modelData
         }
 
-        ActiveApp {}
+        Text {
+            anchors.verticalCenter: parent.verticalCenter
+            visible: Session.gaming
+            color: Theme.accent
+            font.family: Theme.iconFont
+            font.pixelSize: 14
+            text: Theme.glyph(0xF0297)
+        }
+
+        ActiveApp {
+            screen: bar.modelData
+        }
+
+        Item {
+            width: 4
+            height: 1
+        }
     }
 
     Island {
         id: island
 
         anchors.horizontalCenter: parent.horizontalCenter
-        y: (Theme.barHeight - Theme.pill) / 2
+        y: Theme.gap
         focusedScreen: Hyprland.focusedMonitor?.name === bar.modelData.name
     }
 
@@ -67,7 +97,8 @@ PanelWindow {
         id: right
 
         x: bar.width - width - Theme.gap
-        y: (Theme.barHeight - height) / 2
+        y: Theme.gap
+        backdrop: backdrop
 
         Status {
             bar: bar

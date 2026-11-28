@@ -1,35 +1,54 @@
 import QtQuick
 import Quickshell
-import Quickshell.Wayland
+import Quickshell.Hyprland
 
 Row {
     id: root
 
-    readonly property Toplevel window: ToplevelManager.activeToplevel
-    readonly property DesktopEntry entry: window ? DesktopEntries.heuristicLookup(window.appId) : null
+    required property ShellScreen screen
+
+    readonly property HyprlandToplevel window: Hyprland.activeToplevel?.monitor === Hyprland.monitorFor(screen) ? Hyprland.activeToplevel : null
+    readonly property string appId: window?.wayland?.appId || window?.lastIpcObject?.class || ""
+    readonly property DesktopEntry entry: {
+        DesktopEntries.applications.values;
+        return appId !== "" ? DesktopEntries.heuristicLookup(appId) : null;
+    }
+    readonly property string name: {
+        if (entry)
+            return entry.name;
+        const last = appId.split(".").pop();
+        return last.charAt(0).toUpperCase() + last.slice(1);
+    }
+    readonly property string title: (window?.title ?? "") === name ? "" : window?.title ?? ""
 
     anchors.verticalCenter: parent?.verticalCenter
-    spacing: 8
-    visible: window !== null
+    spacing: 7
+    visible: window !== null && appId !== ""
 
-    Image {
+    Rectangle {
         anchors.verticalCenter: parent.verticalCenter
-        width: 16
-        height: 16
-        sourceSize.width: 32
-        sourceSize.height: 32
-        source: root.entry ? Quickshell.iconPath(root.entry.icon, true) : ""
-        visible: status === Image.Ready
+        width: 1
+        height: 12
+        color: Theme.line
     }
 
     Text {
         anchors.verticalCenter: parent.verticalCenter
-        width: Math.min(implicitWidth, 320)
-        elide: Text.ElideRight
         color: Theme.text
         font.family: Theme.font
         font.pixelSize: 13
-        font.weight: Font.Medium
-        text: root.entry?.name ?? root.window?.appId ?? ""
+        font.weight: Font.DemiBold
+        text: root.name
+    }
+
+    Text {
+        anchors.verticalCenter: parent.verticalCenter
+        width: Math.min(implicitWidth, 300)
+        elide: Text.ElideRight
+        color: Theme.subtext
+        font.family: Theme.font
+        font.pixelSize: 12
+        text: root.title
+        visible: text !== ""
     }
 }

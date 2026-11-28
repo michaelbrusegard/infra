@@ -13,6 +13,7 @@ Scope {
     property bool sleeping: false
     property bool holdSleep: true
     property var form: null
+    property bool unlocking: false
 
     readonly property string marker: Quickshell.env("XDG_RUNTIME_DIR") + "/desktop-shell-locked"
     readonly property string sessionPath: {
@@ -34,6 +35,8 @@ Scope {
 
     function prepareForSleep() {
         root.sleeping = true;
+        unlock.stop();
+        root.unlocking = false;
         root.locked = true;
         if (pam.active) {
             pam.abort();
@@ -77,33 +80,24 @@ Scope {
         WlSessionLockSurface {
             color: Theme.black
 
-            Item {
-                id: surface
+            LoginForm {
+                id: loginForm
 
                 anchors.fill: parent
-                opacity: 0
-
-                Component.onCompleted: opacity = 1
-
-                Behavior on opacity {
-                    NumberAnimation {
-                        duration: Theme.smooth
-                        easing.type: Easing.OutCubic
-                    }
-                }
-
-                Backdrop {
-                    anchors.fill: parent
-                    blurred: true
-                }
-
-                LoginForm {
-                    id: loginForm
-
-                    anchors.fill: parent
-                    onSubmitted: secret => root.submit(secret, loginForm)
-                }
+                leaving: root.unlocking
+                onSubmitted: secret => root.submit(secret, loginForm)
             }
+        }
+    }
+
+    // Lets the form fade out before the lock surfaces go away.
+    Timer {
+        id: unlock
+
+        interval: 300
+        onTriggered: {
+            root.locked = false;
+            root.unlocking = false;
         }
     }
 
@@ -123,8 +117,8 @@ Scope {
             if (root.sleeping)
                 root.form?.reset();
             else if (result === PamResult.Success) {
-                root.locked = false;
-                root.form?.reset();
+                root.unlocking = true;
+                unlock.start();
             } else {
                 root.form?.fail("Wrong password");
             }

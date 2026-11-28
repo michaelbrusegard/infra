@@ -66,6 +66,7 @@ Singleton {
 
         function toggleDnd(): void {
             root.dnd = !root.dnd;
+            Osd.show("dnd");
         }
 
         function dismiss(): void {

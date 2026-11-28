@@ -16,11 +16,12 @@ Singleton {
     readonly property color yellow: Config.yellow
 
     readonly property string font: "Inter"
+    readonly property string mono: "GeistMono Nerd Font"
     readonly property string iconFont: "GeistMono Nerd Font"
 
-    readonly property int barHeight: 36
-    readonly property int pill: 26
     readonly property int gap: 6
+    readonly property int pill: 28
+    readonly property int barHeight: gap + pill
 
     readonly property int fast: 160
     readonly property int smooth: 380

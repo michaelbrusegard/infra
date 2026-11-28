@@ -274,11 +274,7 @@
             gaming = not gaming
             hl.config({ input = { touchpad = { disable_while_typing = not gaming } } })
             syncKanata(hl.get_active_window())
-            hl.notification.create({
-              text = gaming and "Gaming mode ON" or "Gaming mode OFF",
-              duration = 2000,
-              color = gaming and "rgb(00ff00)" or "rgb(ff8800)",
-            })
+            hl.exec_cmd("qs ipc call session setGaming " .. tostring(gaming))
           end)
         '';
 

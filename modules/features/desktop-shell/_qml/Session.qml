@@ -9,6 +9,7 @@ Singleton {
     id: root
 
     property bool keepAwake: false
+    property bool gaming: false
 
     readonly property alias polkit: agent
 
@@ -21,6 +22,12 @@ Singleton {
 
         function toggleKeepAwake(): void {
             root.keepAwake = !root.keepAwake;
+            Osd.show("keepAwake");
+        }
+
+        function setGaming(on: bool): void {
+            root.gaming = on;
+            Osd.show("gaming");
         }
     }
 }

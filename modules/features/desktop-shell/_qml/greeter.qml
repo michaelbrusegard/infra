@@ -9,6 +9,7 @@ ShellRoot {
 
     property string secret: ""
     property var form: null
+    property bool launching: false
 
     function submit(text, from) {
         if (Greetd.state !== GreetdState.Inactive) {
@@ -40,8 +41,17 @@ ShellRoot {
         }
 
         function onReadyToLaunch() {
-            Greetd.launch(Config.session, ["XDG_SESSION_TYPE=wayland", "XDG_CURRENT_DESKTOP=Hyprland", "XDG_SESSION_DESKTOP=Hyprland"], true);
+            root.launching = true;
+            launch.start();
         }
+    }
+
+    // Lets the form fade out before the session takes over.
+    Timer {
+        id: launch
+
+        interval: 300
+        onTriggered: Greetd.launch(Config.session, ["XDG_SESSION_TYPE=wayland", "XDG_CURRENT_DESKTOP=Hyprland", "XDG_SESSION_DESKTOP=Hyprland"], true)
     }
 
     Variants {
@@ -67,33 +77,13 @@ ShellRoot {
             WlrLayershell.namespace: "desktop-shell-greeter"
             WlrLayershell.keyboardFocus: focused ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
-            Item {
+            LoginForm {
+                id: loginForm
+
                 anchors.fill: parent
-                opacity: 0
-
-                Component.onCompleted: opacity = 1
-
-                Behavior on opacity {
-                    NumberAnimation {
-                        duration: Theme.smooth
-                        easing.type: Easing.OutCubic
-                    }
-                }
-
-                Backdrop {
-                    anchors.fill: parent
-                    blurred: true
-                }
-
-                LoginForm {
-                    id: loginForm
-
-                    anchors.fill: parent
-                    visible: window.focused
-                    onVisibleChanged: if (visible)
-                        reset()
-                    onSubmitted: secret => root.submit(secret, loginForm)
-                }
+                intro: "boot"
+                leaving: root.launching
+                onSubmitted: secret => root.submit(secret, loginForm)
             }
         }
     }

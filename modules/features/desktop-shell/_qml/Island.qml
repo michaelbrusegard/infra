@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Services.Notifications
+import Quickshell.Widgets
 
 Item {
     id: root
@@ -24,13 +25,18 @@ Item {
         return "idle";
     }
     readonly property var sizes: ({
-            idle: Qt.size(118, Theme.pill),
-            playing: Qt.size(214, Theme.pill),
-            osd: Qt.size(260, Theme.pill),
-            notification: Qt.size(380, 76),
-            media: Qt.size(380, 112),
-            polkit: Qt.size(380, 152)
+            idle: Qt.size(124, Theme.pill),
+            playing: Qt.size(228, Theme.pill),
+            osd: Qt.size(272, Theme.pill),
+            notification: Qt.size(392, Math.max(68, notificationBody.implicitHeight + 28)),
+            media: Qt.size(392, 124),
+            polkit: Qt.size(392, 156)
         })
+
+    function time(seconds) {
+        const s = Math.floor(seconds);
+        return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+    }
 
     implicitWidth: shape.width
     implicitHeight: shape.height
@@ -140,23 +146,29 @@ Item {
 
             Row {
                 anchors.fill: parent
-                anchors.leftMargin: 5
-                anchors.rightMargin: 12
+                anchors.leftMargin: 4
+                anchors.rightMargin: 13
                 spacing: 9
 
-                Image {
+                ClippingRectangle {
                     anchors.verticalCenter: parent.verticalCenter
-                    width: 18
-                    height: 18
-                    sourceSize.width: 36
-                    sourceSize.height: 36
-                    fillMode: Image.PreserveAspectCrop
-                    source: Media.player?.trackArtUrl ?? ""
+                    width: 20
+                    height: 20
+                    radius: 10
+                    color: Theme.raised
+
+                    Image {
+                        anchors.fill: parent
+                        sourceSize.width: 40
+                        sourceSize.height: 40
+                        fillMode: Image.PreserveAspectCrop
+                        source: Media.player?.trackArtUrl ?? ""
+                    }
                 }
 
                 Label {
                     anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width - 18 - bars.width - parent.spacing * 2
+                    width: parent.width - 20 - bars.width - parent.spacing * 2
                     font.pixelSize: 12
                     text: Media.player?.trackTitle ?? ""
                 }
@@ -174,60 +186,117 @@ Item {
             when: "osd"
 
             Row {
+                id: osd
+
+                readonly property var info: {
+                    switch (Osd.kind) {
+                    case "brightness":
+                        return {
+                            glyph: 0xF00E0,
+                            label: "",
+                            level: Brightness.value
+                        };
+                    case "mic":
+                        return {
+                            glyph: Audio.micMuted ? 0xF036D : 0xF036C,
+                            label: "Microphone",
+                            value: Audio.micMuted ? "Off" : "On"
+                        };
+                    case "gaming":
+                        return {
+                            glyph: 0xF0297,
+                            label: "Gaming mode",
+                            value: Session.gaming ? "On" : "Off"
+                        };
+                    case "keepAwake":
+                        return {
+                            glyph: 0xF0176,
+                            label: "Keep awake",
+                            value: Session.keepAwake ? "On" : "Off"
+                        };
+                    case "dnd":
+                        return {
+                            glyph: 0xF009B,
+                            label: "Do not disturb",
+                            value: Notifs.dnd ? "On" : "Off"
+                        };
+                    default:
+                        return {
+                            glyph: Audio.muted ? 0xF0581 : 0xF057E,
+                            label: "",
+                            level: Audio.muted ? 0 : Audio.volume,
+                            value: Audio.muted ? "Muted" : undefined
+                        };
+                    }
+                }
+                readonly property bool meter: info.level !== undefined
+
                 anchors.fill: parent
                 anchors.leftMargin: 14
                 anchors.rightMargin: 14
                 spacing: 12
 
-                readonly property real level: Osd.kind === "brightness" ? Brightness.value : Audio.volume
-                readonly property bool off: (Osd.kind === "volume" && Audio.muted) || (Osd.kind === "mic" && Audio.micMuted)
-
                 Text {
+                    id: osdGlyph
+
                     anchors.verticalCenter: parent.verticalCenter
-                    color: Theme.text
+                    width: 16
+                    horizontalAlignment: Text.AlignHCenter
+                    color: osd.info.value === "Off" || osd.info.value === "Muted" ? Theme.muted : Theme.text
                     font.family: Theme.iconFont
                     font.pixelSize: 15
-                    text: {
-                        if (Osd.kind === "brightness")
-                            return Theme.glyph(0xF00E0);
-                        if (Osd.kind === "mic")
-                            return Theme.glyph(Audio.micMuted ? 0xF036D : 0xF036C);
-                        return Theme.glyph(Audio.muted ? 0xF0581 : 0xF057E);
-                    }
+                    text: Theme.glyph(osd.info.glyph)
                 }
 
-                Rectangle {
+                Item {
                     anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width - 15 - percent.width - parent.spacing * 2
-                    height: 4
-                    radius: 2
-                    color: Qt.rgba(1, 1, 1, 0.12)
-                    visible: Osd.kind !== "mic"
+                    width: parent.width - osdGlyph.width - osdValue.width - parent.spacing * 2
+                    height: parent.height
 
                     Rectangle {
-                        width: parent.width * (parent.parent.off ? 0 : parent.parent.level)
-                        height: parent.height
-                        radius: parent.radius
-                        color: Theme.text
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: parent.width
+                        height: 4
+                        radius: 2
+                        color: Qt.rgba(1, 1, 1, 0.12)
+                        visible: osd.meter
 
-                        Behavior on width {
-                            NumberAnimation {
-                                duration: Theme.fast
-                                easing.type: Easing.OutCubic
+                        Rectangle {
+                            width: parent.width * Math.max(0, Math.min(1, osd.info.level ?? 0))
+                            height: parent.height
+                            radius: parent.radius
+                            color: Theme.text
+
+                            Behavior on width {
+                                NumberAnimation {
+                                    duration: Theme.fast
+                                    easing.type: Easing.OutCubic
+                                }
                             }
                         }
+                    }
+
+                    Label {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: parent.width
+                        visible: !osd.meter
+                        font.weight: Font.Medium
+                        text: osd.info.label
                     }
                 }
 
                 Label {
-                    id: percent
+                    id: osdValue
 
                     anchors.verticalCenter: parent.verticalCenter
-                    width: 34
+                    width: 44
                     horizontalAlignment: Text.AlignRight
                     color: Theme.subtext
                     font.pixelSize: 12
-                    text: Osd.kind === "mic" ? (Audio.micMuted ? "Muted" : "On") : parent.off ? "Muted" : Math.round(parent.level * 100) + "%"
+                    font.features: {
+                        "tnum": 1
+                    }
+                    text: osd.info.value ?? Math.round(osd.info.level * 100) + "%"
                 }
             }
         }
@@ -240,49 +309,67 @@ Item {
                 anchors.margins: 14
                 spacing: 12
 
-                Image {
-                    anchors.verticalCenter: parent.verticalCenter
+                ClippingRectangle {
+                    anchors.top: parent.top
                     width: 40
                     height: 40
-                    sourceSize.width: 80
-                    sourceSize.height: 80
-                    fillMode: Image.PreserveAspectCrop
-                    source: {
-                        const notification = Notifs.current;
-                        if (!notification)
-                            return "";
-                        if (notification.image !== "")
-                            return notification.image;
-                        if (notification.appIcon !== "")
-                            return Quickshell.iconPath(notification.appIcon, true);
-                        const entry = DesktopEntries.heuristicLookup(notification.desktopEntry || notification.appName);
-                        return entry ? Quickshell.iconPath(entry.icon, true) : "";
+                    radius: 11
+                    color: Theme.raised
+
+                    Image {
+                        anchors.fill: parent
+                        sourceSize.width: 80
+                        sourceSize.height: 80
+                        fillMode: Image.PreserveAspectCrop
+                        source: {
+                            const notification = Notifs.current;
+                            if (!notification)
+                                return "";
+                            if (notification.image !== "")
+                                return notification.image;
+                            if (notification.appIcon !== "")
+                                return Quickshell.iconPath(notification.appIcon, true);
+                            DesktopEntries.applications.values;
+                            const entry = DesktopEntries.heuristicLookup(notification.desktopEntry || notification.appName);
+                            return entry ? Quickshell.iconPath(entry.icon, true) : "";
+                        }
                     }
                 }
 
                 Column {
-                    anchors.verticalCenter: parent.verticalCenter
+                    id: notificationBody
+
                     width: parent.width - 40 - parent.spacing
                     spacing: 2
 
-                    Label {
+                    Row {
                         width: parent.width
-                        color: Theme.subtext
-                        font.pixelSize: 11
-                        text: Notifs.current?.appName ?? ""
-                    }
+                        spacing: 6
 
-                    Label {
-                        width: parent.width
-                        font.weight: Font.DemiBold
-                        text: Notifs.current?.summary ?? ""
+                        Label {
+                            id: summary
+
+                            width: Math.min(implicitWidth, parent.width - 40)
+                            font.weight: Font.DemiBold
+                            text: Notifs.current?.summary ?? ""
+                        }
+
+                        Label {
+                            anchors.baseline: summary.baseline
+                            color: Theme.muted
+                            font.pixelSize: 11
+                            text: Notifs.current?.appName ?? ""
+                        }
                     }
 
                     Label {
                         width: parent.width
                         color: Theme.subtext
                         font.pixelSize: 12
+                        lineHeight: 1.1
                         textFormat: Text.PlainText
+                        wrapMode: Text.Wrap
+                        maximumLineCount: 2
                         text: Notifs.current?.body ?? ""
                         visible: text !== ""
                     }
@@ -309,22 +396,28 @@ Item {
             Row {
                 anchors.fill: parent
                 anchors.margins: 16
-                spacing: 14
+                spacing: 16
 
-                Image {
+                ClippingRectangle {
                     anchors.verticalCenter: parent.verticalCenter
-                    width: 80
-                    height: 80
-                    sourceSize.width: 160
-                    sourceSize.height: 160
-                    fillMode: Image.PreserveAspectCrop
-                    source: Media.player?.trackArtUrl ?? ""
+                    width: 92
+                    height: 92
+                    radius: 16
+                    color: Theme.raised
+
+                    Image {
+                        anchors.fill: parent
+                        sourceSize.width: 184
+                        sourceSize.height: 184
+                        fillMode: Image.PreserveAspectCrop
+                        source: Media.player?.trackArtUrl ?? ""
+                    }
                 }
 
                 Column {
                     anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width - 80 - parent.spacing
-                    spacing: 6
+                    width: parent.width - 92 - parent.spacing
+                    spacing: 5
 
                     Label {
                         width: parent.width
@@ -337,6 +430,11 @@ Item {
                         color: Theme.subtext
                         font.pixelSize: 12
                         text: Media.player?.trackArtist ?? ""
+                    }
+
+                    Item {
+                        width: 1
+                        height: 2
                     }
 
                     Rectangle {
@@ -355,9 +453,34 @@ Item {
                         }
                     }
 
+                    Item {
+                        width: parent.width
+                        height: 14
+
+                        Label {
+                            anchors.left: parent.left
+                            color: Theme.muted
+                            font.pixelSize: 10
+                            font.features: {
+                                "tnum": 1
+                            }
+                            text: root.time(Media.player?.position ?? 0)
+                        }
+
+                        Label {
+                            anchors.right: parent.right
+                            color: Theme.muted
+                            font.pixelSize: 10
+                            font.features: {
+                                "tnum": 1
+                            }
+                            text: "-" + root.time(Math.max(0, (Media.player?.length ?? 0) - (Media.player?.position ?? 0)))
+                        }
+                    }
+
                     Row {
                         anchors.horizontalCenter: parent.horizontalCenter
-                        spacing: 28
+                        spacing: 32
 
                         Repeater {
                             model: [

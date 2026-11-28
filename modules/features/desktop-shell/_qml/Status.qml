@@ -18,13 +18,13 @@ Row {
     readonly property var battery: UPower.displayDevice
 
     anchors.verticalCenter: parent?.verticalCenter
-    spacing: 12
+    spacing: 11
 
     component Glyph: Text {
         anchors.verticalCenter: parent?.verticalCenter
         color: Theme.text
         font.family: Theme.iconFont
-        font.pixelSize: 15
+        font.pixelSize: 14
     }
 
     Row {
@@ -40,10 +40,10 @@ Row {
                 required property SystemTrayItem modelData
 
                 anchors.verticalCenter: parent.verticalCenter
-                width: 15
-                height: 15
-                sourceSize.width: 30
-                sourceSize.height: 30
+                width: 14
+                height: 14
+                sourceSize.width: 28
+                sourceSize.height: 28
                 source: modelData.icon
 
                 MouseArea {
@@ -119,7 +119,7 @@ Row {
 
     Row {
         anchors.verticalCenter: parent.verticalCenter
-        spacing: 5
+        spacing: 4
         visible: root.battery?.isLaptopBattery ?? false
 
         Glyph {
@@ -135,17 +135,36 @@ Row {
             color: Theme.subtext
             font.family: Theme.font
             font.pixelSize: 12
+            font.features: {
+                "tnum": 1
+            }
             text: Math.round((root.battery?.percentage ?? 0) * 100) + "%"
         }
     }
 
-    Text {
+    Row {
         anchors.verticalCenter: parent.verticalCenter
-        color: Theme.text
-        font.family: Theme.font
-        font.pixelSize: 13
-        font.weight: Font.Medium
-        text: Qt.formatDateTime(clock.date, "ddd d MMM  HH:mm")
+        spacing: 7
+
+        Text {
+            anchors.verticalCenter: parent.verticalCenter
+            color: Theme.subtext
+            font.family: Theme.font
+            font.pixelSize: 12
+            text: Qt.formatDateTime(clock.date, "ddd d MMM")
+        }
+
+        Text {
+            anchors.verticalCenter: parent.verticalCenter
+            color: Theme.text
+            font.family: Theme.font
+            font.pixelSize: 13
+            font.weight: Font.DemiBold
+            font.features: {
+                "tnum": 1
+            }
+            text: Qt.formatDateTime(clock.date, "HH:mm")
+        }
     }
 
     SystemClock {
