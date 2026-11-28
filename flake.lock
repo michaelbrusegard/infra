@@ -180,38 +180,6 @@
     "dank-qml-common": {
       "flake": false,
       "locked": {
-        "lastModified": 1793720721,
-        "narHash": "sha256-A266EMSFs169/cqH+9elzMX/6N+ycuEBXFw4qXdTD7k=",
-        "owner": "duxlabs-dev",
-        "repo": "dux-qml-common",
-        "rev": "be3e16ca62866a749b34cfefe1aaed81cfe21e94",
-        "type": "github"
-      },
-      "original": {
-        "owner": "duxlabs-dev",
-        "repo": "dux-qml-common",
-        "type": "github"
-      }
-    },
-    "dank-qml-common_2": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1793444058,
-        "narHash": "sha256-YL9pm7n++0r6uXMQDg4CmB0++JGUezXIlgmp87KiUxM=",
-        "owner": "duxlabs-dev",
-        "repo": "dux-qml-common",
-        "rev": "934de22f3e246dff16ab06368582c5ae8cbdc304",
-        "type": "github"
-      },
-      "original": {
-        "owner": "duxlabs-dev",
-        "repo": "dux-qml-common",
-        "type": "github"
-      }
-    },
-    "dank-qml-common_3": {
-      "flake": false,
-      "locked": {
         "lastModified": 1795539633,
         "narHash": "sha256-wP/W13eBoS/2uKAkhJxflCjUfkFT9oAA+Y4K883wYys=",
         "owner": "duxlabs-dev",
@@ -246,74 +214,9 @@
         "type": "github"
       }
     },
-    "dms": {
-      "inputs": {
-        "dank-qml-common": "dank-qml-common",
-        "flake-compat": "flake-compat",
-        "nixpkgs": [
-          "nixpkgs-unstable"
-        ]
-      },
-      "locked": {
-        "lastModified": 1794013816,
-        "narHash": "sha256-euAIVz0UJ9v+w+KknmiH7/BVEeD15TS3hKyba7bAOnc=",
-        "owner": "duxlabs-dev",
-        "repo": "dux-shell",
-        "rev": "5efe8e78a67c69657f3d1cc646310e306064a334",
-        "type": "github"
-      },
-      "original": {
-        "owner": "duxlabs-dev",
-        "ref": "stable-2.0",
-        "repo": "dux-shell",
-        "type": "github"
-      }
-    },
-    "dms-greeter": {
-      "inputs": {
-        "dank-qml-common": "dank-qml-common_2",
-        "nixpkgs": [
-          "nixpkgs-unstable"
-        ]
-      },
-      "locked": {
-        "lastModified": 1793964127,
-        "narHash": "sha256-6ViHne1HP0Qwp5JqhwtAZ5yuGFR0e/zbeh1A2RZI4N4=",
-        "owner": "duxlabs-dev",
-        "repo": "dux-greeter",
-        "rev": "1ab4067a9b4ee45f3223c9c9461c3546b4e161ab",
-        "type": "github"
-      },
-      "original": {
-        "owner": "duxlabs-dev",
-        "ref": "stable-2.0",
-        "repo": "dux-greeter",
-        "type": "github"
-      }
-    },
-    "dsearch": {
-      "inputs": {
-        "nixpkgs": [
-          "nixpkgs-unstable"
-        ]
-      },
-      "locked": {
-        "lastModified": 1794282582,
-        "narHash": "sha256-gZENm8lqgHN4UIg7pceXZEvYRy4UkbnW5cdsz2l1f3E=",
-        "owner": "duxlabs-dev",
-        "repo": "dux-search",
-        "rev": "a25a7be5626ef4776a1600b1013583cff5ed71f9",
-        "type": "github"
-      },
-      "original": {
-        "owner": "duxlabs-dev",
-        "repo": "dux-search",
-        "type": "github"
-      }
-    },
     "dux-files": {
       "inputs": {
-        "dank-qml-common": "dank-qml-common_3",
+        "dank-qml-common": "dank-qml-common",
         "dux-qt-base": "dux-qt-base",
         "nixpkgs": [
           "nixpkgs-unstable"
@@ -387,37 +290,21 @@
       }
     },
     "flake-compat_3": {
-      "flake": false,
       "locked": {
         "lastModified": 1767039857,
         "narHash": "sha256-vNpUSpF5Nuw8xvDLj2KCwwksIbjua2LZCqhV1LNRDns=",
-        "owner": "NixOS",
+        "owner": "edolstra",
         "repo": "flake-compat",
         "rev": "5edf11c44bc78a0d334f6334cdaf7d60d732daab",
         "type": "github"
       },
       "original": {
-        "owner": "NixOS",
+        "owner": "edolstra",
         "repo": "flake-compat",
         "type": "github"
       }
     },
     "flake-compat_4": {
-      "locked": {
-        "lastModified": 1767039857,
-        "narHash": "sha256-vNpUSpF5Nuw8xvDLj2KCwwksIbjua2LZCqhV1LNRDns=",
-        "owner": "edolstra",
-        "repo": "flake-compat",
-        "rev": "5edf11c44bc78a0d334f6334cdaf7d60d732daab",
-        "type": "github"
-      },
-      "original": {
-        "owner": "edolstra",
-        "repo": "flake-compat",
-        "type": "github"
-      }
-    },
-    "flake-compat_5": {
       "flake": false,
       "locked": {
         "lastModified": 1767039857,
@@ -1157,7 +1044,7 @@
     "nixos-raspberrypi": {
       "inputs": {
         "argononed": "argononed",
-        "flake-compat": "flake-compat_4",
+        "flake-compat": "flake-compat_3",
         "nixos-images": "nixos-images",
         "nixpkgs": "nixpkgs_3"
       },
@@ -1177,7 +1064,7 @@
     },
     "nixos-wsl": {
       "inputs": {
-        "flake-compat": "flake-compat_5",
+        "flake-compat": "flake-compat_4",
         "nixpkgs": [
           "nixpkgs"
         ]
@@ -1279,7 +1166,7 @@
     },
     "pre-commit": {
       "inputs": {
-        "flake-compat": "flake-compat_3",
+        "flake-compat": "flake-compat_2",
         "nixpkgs": [
           "lanzaboote",
           "nixpkgs"
@@ -1301,7 +1188,7 @@
     },
     "pre-commit-hooks": {
       "inputs": {
-        "flake-compat": "flake-compat_2",
+        "flake-compat": "flake-compat",
         "nixpkgs": [
           "hyprland",
           "nixpkgs"
@@ -1321,35 +1208,12 @@
         "type": "github"
       }
     },
-    "quickshell": {
-      "inputs": {
-        "nixpkgs": [
-          "nixpkgs-unstable"
-        ]
-      },
-      "locked": {
-        "lastModified": 1792651682,
-        "narHash": "sha256-TiCGqLMpNIy7FERewgfKVluPsLVF96uc6x6xwZnMjdQ=",
-        "ref": "refs/heads/master",
-        "rev": "9b0f339b19057f4731bf3b48293307d7ef241671",
-        "revCount": 879,
-        "type": "git",
-        "url": "https://git.outfoxxed.me/outfoxxed/quickshell"
-      },
-      "original": {
-        "type": "git",
-        "url": "https://git.outfoxxed.me/outfoxxed/quickshell"
-      }
-    },
     "root": {
       "inputs": {
         "asus-dialpad-driver": "asus-dialpad-driver",
         "brew-api": "brew-api",
         "brew-nix": "brew-nix",
         "disko": "disko",
-        "dms": "dms",
-        "dms-greeter": "dms-greeter",
-        "dsearch": "dsearch",
         "dux-files": "dux-files",
         "flake-parts": "flake-parts",
         "hex": "hex",
@@ -1374,7 +1238,6 @@
         "nixos-wsl": "nixos-wsl",
         "nixpkgs": "nixpkgs_4",
         "nixpkgs-unstable": "nixpkgs-unstable",
-        "quickshell": "quickshell",
         "secrets": "secrets",
         "sops-nix": "sops-nix",
         "t3code": "t3code",

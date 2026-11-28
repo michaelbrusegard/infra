@@ -16,6 +16,3 @@ nixos.wsl
 secret.key
 keys
 
-# DMS runtime state markers
-config/dms/.changelog-*
-config/dms/.firstlaunch

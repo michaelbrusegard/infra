@@ -56,12 +56,29 @@
     }:
     let
       inherit (lib.generators) mkLuaInline;
+      inherit ((import ./theme/_palette.nix)) colors;
+      hex = name: "0xff${lib.removePrefix "#" colors.${name}}";
 
       newTerminal = "${lib.getExe pkgs.ghostty} +new-window";
       nc = lib.getExe pkgs.netcat-openbsd;
       kanataPort = toString osConfig.services.kanata.keyboards.default.port;
       systemctl = lib.getExe' pkgs.systemd "systemctl";
       brightnessctl = lib.getExe pkgs.brightnessctl;
+      screenshot = pkgs.writeShellScript "screenshot" ''
+        set -eu
+        dir="$HOME/Pictures/screenshots"
+        mkdir -p "$dir"
+        file="$dir/$(date +%Y-%m-%d_%H-%M-%S).png"
+        if [ "$1" = area ]; then
+          region=$(${lib.getExe pkgs.slurp}) || exit 0
+          ${lib.getExe pkgs.grim} -g "$region" "$file"
+        else
+          output=$(${lib.getExe' osConfig.programs.hyprland.package "hyprctl"} -j activeworkspace | ${lib.getExe pkgs.jq} -r .monitor)
+          ${lib.getExe pkgs.grim} -o "$output" "$file"
+        fi
+        ${lib.getExe' pkgs.wl-clipboard "wl-copy"} --type image/png < "$file"
+        ${lib.getExe pkgs.libnotify} -a Screenshot -i "$file" "Screenshot saved" "$(basename "$file")"
+      '';
       kbdBacklightCycle = pkgs.writeShellScript "kbd-backlight-cycle" ''
         d='asus::kbd_backlight'
         b=$(${brightnessctl} -d "$d" g) || exit 0
@@ -115,7 +132,7 @@
         else
           null;
       lidBinds = lib.optionals (lidSwitch != null && lidMonitor != null) [
-        (bindLocked "switch:on:${lidSwitch.name}" (exec "dms ipc call lock lock"))
+        (bindLocked "switch:on:${lidSwitch.name}" (exec "qs ipc call lock lock"))
       ];
 
       workspaceRules = [
@@ -160,6 +177,13 @@
           workspace = 7;
         }
       ];
+      floatRules = [
+        {
+          match.class = "^(folio-chooser)$";
+          float = true;
+          center = true;
+        }
+      ];
       simulatorRules = [
         {
           match.class = "^(Emulator|Simulator)$";
@@ -170,6 +194,13 @@
     in
     {
       home.packages = [ pkgs.wl-clipboard ];
+
+      home.sessionVariables = {
+        ELECTRON_OZONE_PLATFORM_HINT = "auto";
+        # Send GTK 3/4 file dialogs through the portal's file chooser.
+        GTK_USE_PORTAL = "1";
+        GDK_DEBUG = "portals";
+      };
 
       systemd.user.services = {
         netbird-ui = {
@@ -266,8 +297,8 @@
               gaps_out = 6;
               resize_on_border = true;
               no_focus_fallback = true;
-              "col.active_border" = "0xff89b4fa";
-              "col.inactive_border" = "0xff45475a";
+              "col.active_border" = hex "blue";
+              "col.inactive_border" = hex "surface1";
             };
 
             decoration = {
@@ -340,35 +371,35 @@
             (bind "ALT + 0" togglefloating)
 
             (bind "ALT + RETURN" (exec newTerminal))
-            (bind "ALT + SHIFT + RETURN" (exec "dfiles open"))
-            (bind "CTRL + SPACE" (exec "dms ipc call spotlight toggle"))
-            (bind "CTRL + SHIFT + V" (exec "dms ipc call clipboard toggle"))
+            (bind "ALT + SHIFT + RETURN" (exec "folio"))
+            (bind "CTRL + SPACE" (exec "vicinae toggle"))
+            (bind "CTRL + SHIFT + V" (execRaw ''vicinae deeplink "vicinae://launch/clipboard/history"''))
             (bind "CTRL + Q" closewindow)
             (bind "CTRL + SHIFT + Q" killwindow)
-            (bind "CTRL + SUPER + Q" (exec "dms ipc call lock lock"))
-            (bind "CTRL + SUPER + S" (exec "dms ipc call lock lock && ${systemctl} suspend"))
+            (bind "CTRL + SUPER + Q" (exec "qs ipc call lock lock"))
+            (bind "CTRL + SUPER + S" (exec "${systemctl} suspend"))
             (bind "CTRL + SUPER + F" fullscreenToggle)
             (bindUninhibited "ALT + ESCAPE" toggleShortcutsInhibit)
-            (bind "CTRL + SHIFT + 3" (exec "dms screenshot full -d ~/Pictures/screenshots"))
-            (bind "CTRL + SHIFT + 4" (exec "dms screenshot -d ~/Pictures/screenshots"))
+            (bind "CTRL + SHIFT + 3" (exec "${screenshot} output"))
+            (bind "CTRL + SHIFT + 4" (exec "${screenshot} area"))
             # T3 Code snapshot on both Shift keys. A key is not yet a modifier
             # when its own press is matched, so these fire only when the other
             # Shift is already held.
             (bind "SHIFT + Shift_L" (global "com.t3tools.T3Code:capture-window"))
             (bind "SHIFT + Shift_R" (global "com.t3tools.T3Code:capture-window"))
 
-            (bindLockedRepeat "XF86AudioRaiseVolume" (exec "dms ipc call audio increment 3"))
-            (bindLockedRepeat "XF86AudioLowerVolume" (exec "dms ipc call audio decrement 3"))
-            (bindLockedRepeat "XF86MonBrightnessUp" (execRaw ''dms ipc call brightness increment 5 ""''))
-            (bindLockedRepeat "XF86MonBrightnessDown" (execRaw ''dms ipc call brightness decrement 5 ""''))
+            (bindLockedRepeat "XF86AudioRaiseVolume" (exec "qs ipc call audio up"))
+            (bindLockedRepeat "XF86AudioLowerVolume" (exec "qs ipc call audio down"))
+            (bindLockedRepeat "XF86MonBrightnessUp" (exec "qs ipc call brightness up"))
+            (bindLockedRepeat "XF86MonBrightnessDown" (exec "qs ipc call brightness down"))
             (bindLocked "XF86KbdLightOnOff" (exec "${kbdBacklightCycle}"))
-            (bindLocked "XF86Launch1" (exec "dms ipc call color-picker toggle"))
-            (bindLocked "XF86AudioMute" (exec "dms ipc call audio mute"))
-            (bindLocked "XF86AudioMicMute" (exec "dms ipc call audio micmute"))
-            (bindLocked "XF86AudioPlay" (exec "dms ipc call mpris playPause"))
-            (bindLocked "XF86AudioPause" (exec "dms ipc call mpris playPause"))
-            (bindLocked "XF86AudioNext" (exec "dms ipc call mpris next"))
-            (bindLocked "XF86AudioPrev" (exec "dms ipc call mpris previous"))
+            (bindLocked "XF86Launch1" (exec "${lib.getExe pkgs.hyprpicker} -a"))
+            (bindLocked "XF86AudioMute" (exec "qs ipc call audio mute"))
+            (bindLocked "XF86AudioMicMute" (exec "qs ipc call audio micmute"))
+            (bindLocked "XF86AudioPlay" (exec "qs ipc call media playPause"))
+            (bindLocked "XF86AudioPause" (exec "qs ipc call media playPause"))
+            (bindLocked "XF86AudioNext" (exec "qs ipc call media next"))
+            (bindLocked "XF86AudioPrev" (exec "qs ipc call media previous"))
 
             (bindMouse "ALT + mouse:272" drag)
             (bindMouse "ALT + mouse:273" resizeMouse)
@@ -380,6 +411,7 @@
               match = removeAttrs r [ "workspace" ];
               inherit (r) workspace;
             }) workspaceRules)
+            ++ floatRules
             ++ simulatorRules;
         };
       };

@@ -20,6 +20,7 @@ in
     signal-desktop
     netbird-ui
     netbird
+    quickshell
     ;
 
   # The wrapper script this patches only exists in the Linux build.

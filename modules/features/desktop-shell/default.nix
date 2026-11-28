@@ -1,0 +1,152 @@
+let
+  palette = import ../theme/_palette.nix;
+  wallpaper = ../../../wallpapers/golden-gate.png;
+
+  # The QML reads palette colours, tool paths and the session through a
+  # generated Config singleton, so the same files serve the shell and greeter.
+  mkShellDir =
+    {
+      pkgs,
+      lib,
+      user,
+      session,
+    }:
+    let
+      str = value: builtins.toJSON "${value}";
+      colors = palette.colors // {
+        accent = palette.colors.${palette.accent};
+      };
+      config = pkgs.writeText "Config.qml" ''
+        pragma Singleton
+
+        import QtQuick
+        import Quickshell
+
+        Singleton {
+        ${lib.concatStrings (
+          lib.mapAttrsToList (name: hex: "    readonly property color ${name}: ${str hex}\n") colors
+        )}
+            readonly property string wallpaper: ${str wallpaper}
+            readonly property string user: ${str user}
+            readonly property var session: ${builtins.toJSON session}
+            readonly property string brightnessctl: ${str (lib.getExe pkgs.brightnessctl)}
+            readonly property string systemdInhibit: ${str (lib.getExe' pkgs.systemd "systemd-inhibit")}
+            readonly property string sleep: ${str (lib.getExe' pkgs.coreutils "sleep")}
+            readonly property string gdbus: ${str (lib.getExe' pkgs.glib.bin "gdbus")}
+        }
+      '';
+    in
+    pkgs.runCommand "desktop-shell" { } ''
+      cp -r ${./_qml} $out
+      chmod u+w $out
+      cp ${config} $out/Config.qml
+    '';
+in
+{
+  flake.modules.nixos.desktop-shell =
+    {
+      config,
+      lib,
+      pkgs,
+      users,
+      ...
+    }:
+    let
+      hyprland = config.programs.hyprland.package;
+      shellDir = mkShellDir {
+        inherit pkgs lib;
+        user = builtins.head users;
+        session = [
+          (lib.getExe config.programs.uwsm.package)
+          "start"
+          "-e"
+          "-D"
+          "Hyprland"
+          "hyprland.desktop"
+        ];
+      };
+      cacheDir = "/var/cache/desktop-shell-greeter";
+
+      # Hyprland only hosts the greeter, so it exits once Quickshell has handed
+      # the login to greetd.
+      greeterConfig = pkgs.writeText "greeter.lua" ''
+        hl.env("XCURSOR_THEME", "Bibata-Modern-Classic")
+        hl.env("XCURSOR_SIZE", "24")
+        ${lib.concatMapStrings (
+          m: "hl.monitor(${lib.generators.toLua { } m})\n"
+        ) config.local.hyprland.monitors}
+        hl.config({
+          ecosystem = { no_update_news = true, no_donation_nag = true },
+          animations = { enabled = false },
+          input = { kb_variant = "mac", repeat_rate = 65, repeat_delay = 150 },
+          misc = {
+            disable_hyprland_logo = true,
+            disable_splash_rendering = true,
+            disable_watchdog_warning = true,
+          },
+        })
+        hl.on("hyprland.start", function()
+          hl.exec_cmd([[${lib.getExe pkgs.quickshell} -p ${shellDir}/greeter.qml; ${hyprland}/bin/hyprctl dispatch 'hl.dsp.exit()']])
+        end)
+      '';
+      greeter = pkgs.writeShellScript "desktop-shell-greeter" ''
+        export XDG_CACHE_HOME=${cacheDir}
+        export XDG_STATE_HOME=${cacheDir}/state
+        exec ${hyprland}/bin/Hyprland --config ${greeterConfig}
+      '';
+    in
+    {
+      environment.systemPackages = [ pkgs.bibata-cursors ];
+
+      security.polkit.enable = true;
+      security.pam.services.desktop-shell = { };
+
+      services.greetd = {
+        enable = true;
+        settings.default_session.command = toString greeter;
+      };
+
+      systemd.tmpfiles.settings.desktop-shell-greeter.${cacheDir}.d = {
+        user = "greeter";
+        group = "greeter";
+        mode = "0750";
+      };
+    };
+
+  flake.modules.homeManager.desktop-shell =
+    {
+      config,
+      lib,
+      pkgs,
+      ...
+    }:
+    let
+      shellDir = mkShellDir {
+        inherit pkgs lib;
+        user = config.home.username;
+        session = [ ];
+      };
+    in
+    {
+      home.packages = [ pkgs.quickshell ];
+
+      # As the default config, `qs ipc call <target> <function>` reaches the
+      # running shell without naming its path.
+      xdg.configFile.quickshell.source = shellDir;
+
+      systemd.user.services.desktop-shell = {
+        Unit = {
+          Description = "Desktop shell";
+          PartOf = [ "graphical-session.target" ];
+          After = [ "graphical-session.target" ];
+          X-Restart-Triggers = [ "${shellDir}" ];
+        };
+        Service = {
+          ExecStart = lib.getExe pkgs.quickshell;
+          Restart = "on-failure";
+          RestartSec = 1;
+        };
+        Install.WantedBy = [ "graphical-session.target" ];
+      };
+    };
+}

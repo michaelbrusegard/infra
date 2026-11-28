@@ -1,0 +1,156 @@
+import QtQuick
+import Quickshell
+import Quickshell.Bluetooth
+import Quickshell.Networking
+import Quickshell.Services.SystemTray
+import Quickshell.Services.UPower
+
+Row {
+    id: root
+
+    required property var bar
+
+    readonly property var wifi: Networking.devices.values.find(d => d.type === DeviceType.Wifi) ?? null
+    readonly property var wired: Networking.devices.values.find(d => d.type === DeviceType.Wired && d.connected) ?? null
+    readonly property var network: wifi?.networks.values.find(n => n.connected) ?? null
+    readonly property var adapter: Bluetooth.defaultAdapter
+    readonly property bool bluetoothConnected: adapter?.devices.values.some(d => d.connected) ?? false
+    readonly property var battery: UPower.displayDevice
+
+    anchors.verticalCenter: parent?.verticalCenter
+    spacing: 12
+
+    component Glyph: Text {
+        anchors.verticalCenter: parent?.verticalCenter
+        color: Theme.text
+        font.family: Theme.iconFont
+        font.pixelSize: 15
+    }
+
+    Row {
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: 10
+
+        Repeater {
+            model: SystemTray.items.values
+
+            Image {
+                id: trayIcon
+
+                required property SystemTrayItem modelData
+
+                anchors.verticalCenter: parent.verticalCenter
+                width: 15
+                height: 15
+                sourceSize.width: 30
+                sourceSize.height: 30
+                source: modelData.icon
+
+                MouseArea {
+                    anchors.fill: parent
+                    acceptedButtons: Qt.LeftButton | Qt.RightButton
+                    onClicked: mouse => {
+                        const item = trayIcon.modelData;
+                        if (mouse.button === Qt.LeftButton && !item.onlyMenu) {
+                            item.activate();
+                        } else if (item.hasMenu) {
+                            const point = trayIcon.mapToItem(null, 0, trayIcon.height);
+                            item.display(root.bar, point.x, point.y + 8);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    Glyph {
+        visible: Session.keepAwake
+        text: Theme.glyph(0xF0176)
+    }
+
+    Glyph {
+        visible: Notifs.dnd
+        color: Theme.subtext
+        text: Theme.glyph(0xF009B)
+    }
+
+    Glyph {
+        text: {
+            if (root.wired)
+                return Theme.glyph(0xF0200);
+            if (!root.network)
+                return Theme.glyph(0xF05AA);
+            const strength = root.network.signalStrength;
+            if (strength > 0.75)
+                return Theme.glyph(0xF0928);
+            if (strength > 0.5)
+                return Theme.glyph(0xF0925);
+            if (strength > 0.25)
+                return Theme.glyph(0xF0922);
+            return Theme.glyph(0xF091F);
+        }
+        color: root.wired || root.network ? Theme.text : Theme.muted
+    }
+
+    Glyph {
+        visible: root.adapter?.enabled ?? false
+        text: Theme.glyph(root.bluetoothConnected ? 0xF00B1 : 0xF00AF)
+        color: root.bluetoothConnected ? Theme.text : Theme.subtext
+    }
+
+    Glyph {
+        text: {
+            if (Audio.muted)
+                return Theme.glyph(0xF0581);
+            if (Audio.volume > 0.66)
+                return Theme.glyph(0xF057E);
+            if (Audio.volume > 0.33)
+                return Theme.glyph(0xF0580);
+            return Theme.glyph(0xF057F);
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            anchors.margins: -4
+            onClicked: Audio.toggleMute()
+            onWheel: wheel => Audio.step(wheel.angleDelta.y > 0 ? 0.03 : -0.03)
+        }
+    }
+
+    Row {
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: 5
+        visible: root.battery?.isLaptopBattery ?? false
+
+        Glyph {
+            readonly property real level: root.battery?.percentage ?? 0
+            readonly property bool charging: root.battery?.state === UPowerDeviceState.Charging || root.battery?.state === UPowerDeviceState.FullyCharged
+
+            text: charging ? Theme.glyph(0xF0084) : Theme.glyph(level >= 0.95 ? 0xF0079 : 0xF007A + Math.max(0, Math.min(8, Math.floor(level * 10) - 1)))
+            color: !charging && level <= 0.15 ? Theme.red : Theme.text
+        }
+
+        Text {
+            anchors.verticalCenter: parent.verticalCenter
+            color: Theme.subtext
+            font.family: Theme.font
+            font.pixelSize: 12
+            text: Math.round((root.battery?.percentage ?? 0) * 100) + "%"
+        }
+    }
+
+    Text {
+        anchors.verticalCenter: parent.verticalCenter
+        color: Theme.text
+        font.family: Theme.font
+        font.pixelSize: 13
+        font.weight: Font.Medium
+        text: Qt.formatDateTime(clock.date, "ddd d MMM  HH:mm")
+    }
+
+    SystemClock {
+        id: clock
+
+        precision: SystemClock.Minutes
+    }
+}

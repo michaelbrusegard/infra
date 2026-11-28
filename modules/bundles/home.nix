@@ -15,8 +15,8 @@
 
     desktop.imports = with inputs.self.modules.homeManager; [
       graphical
+      desktop-shell
       desktop-theme
-      dms
       dux-files
       gaming
       gnome-keyring

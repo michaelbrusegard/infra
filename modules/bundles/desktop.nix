@@ -10,8 +10,7 @@
     binfmt
     console
     disko
-    dms-greeter
-    dms-shell
+    desktop-shell
     fonts
     gaming
     gtk
