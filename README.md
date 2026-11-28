@@ -64,6 +64,37 @@ A new machine needs three things: a folder under `modules/hosts/`, a folder
 with the same name in `../infra-secrets/hosts/`, and its host key in
 `../infra-secrets/.sops.yaml`.
 
+## Keyboard firmware
+
+| Board and keymap | Build target | Hold while plugging in USB |
+| --- | --- | --- |
+| [Corne v4.1](keyboards/foostan-corne-v4-1/keymap.c) | `.#qmk-firmware` | Q on the left half or P on the right |
+| [Lulu RP2040](keyboards/boardsource-lulu-rp2040/keymap.c) | `.#qmk-firmware` | Top outer key on the USB half (`=` left, `-` right) |
+| [Wooting 60HE v2](keyboards/wooting-60he-v2/keymaps/default/keymap.c) | `.#wooting-60he-v2` | Top-right Backspace and outer bottom-right Fn together |
+
+Run `nix build` with the board's target to write the firmware to `result/`.
+Run `nix build --no-link .#keyboard-tests` to test all three keymaps.
+
+**Corne and Lulu.** Flash each half separately. Leave the halves linked, plug USB
+into the half you're flashing, and copy its UF2 to the `RPI-RP2` drive. Wait
+for the drive to disappear before moving USB. Use `foostan-corne-v4-1.uf2`
+on both Corne halves. On a new Lulu or after erasing EEPROM, use
+`boardsource-lulu-rp2040-left.uf2` on the left and
+`boardsource-lulu-rp2040-right.uf2` on the right. For later updates use
+`boardsource-lulu-rp2040.uf2` on both.
+
+**Wooting.** The factory bootloader appears as `Wooting Restore (60HE v2)`
+(`31e3:134f`). To check the scan rate, run
+`nix develop -c python3 keyboards/wooting-60he-v2/host/scan-stats.py`.
+If the scanner fails at startup, run the same command with `fault` before
+reconnecting to capture the error. Set actuation, Rapid Trigger and A/D
+behavior in the [Wooting config](keyboards/wooting-60he-v2/keymaps/default/config.h).
+
+In Hyprland, Ctrl+Super+G toggles gaming mode. On the Corne, hold Fn+Tab
+for Ctrl, hold the outer left thumb for Super in gaming mode, then press G
+to leave it. All three use the same [lighting effect](keyboards/common/lighting.c).
+LED output is capped at 140/255 on the Wooting and 110/255 on the splits.
+
 ## Installing a NixOS machine
 
 Ristretto, Forte, Macchiato, Cortado and the Espresso nodes all install the

@@ -1,4 +1,8 @@
 { pkgs }:
+let
+  qmk-firmware = import ./qmk-firmware { inherit pkgs; };
+  wooting-60he-v2 = import ../keyboards/wooting-60he-v2 { inherit pkgs qmk-firmware; };
+in
 pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
   ardia = pkgs.callPackage ./ardia { };
   chromium-seccomp-profile = pkgs.callPackage ./chromium-seccomp-profile { };
@@ -9,6 +13,8 @@ pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
   ai-images = pkgs.callPackage ./ai-images { };
   blender-mcp = pkgs.callPackage ./blender-mcp { };
   bulwark-desktop = pkgs.callPackage ./bulwark-desktop { };
+  inherit qmk-firmware wooting-60he-v2;
+  keyboard-tests = import ./keyboard-tests { inherit pkgs qmk-firmware wooting-60he-v2; };
   slack-cli = pkgs.callPackage ./slack-cli { };
   vite-plus = import ./vite-plus { inherit pkgs; };
 }

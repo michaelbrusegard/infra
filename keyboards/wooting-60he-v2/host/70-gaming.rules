@@ -1,0 +1,8 @@
+# Lets the logged-in user reach the QMK firmware's gaming interface (interface
+# 1) and resends the session's gaming mode whenever the keyboard enumerates,
+# since the firmware starts with it off.
+ACTION=="remove", GOTO="wooting_60he_v2_gaming_end"
+SUBSYSTEM!="hidraw", GOTO="wooting_60he_v2_gaming_end"
+ATTRS{idVendor}=="feed", ATTRS{idProduct}=="60e2", ATTRS{product}=="60HE v2 (QMK)", ENV{WOOTING_60HE_V2_QMK}="1", IMPORT{builtin}="usb_id"
+ENV{WOOTING_60HE_V2_QMK}=="1", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess", TAG+="systemd", ENV{SYSTEMD_USER_WANTS}+="wooting-60he-v2-gaming.service"
+LABEL="wooting_60he_v2_gaming_end"

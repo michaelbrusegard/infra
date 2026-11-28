@@ -31,6 +31,12 @@
       };
 
       config = {
+        services.udev.packages = [
+          (pkgs.writeTextDir "lib/udev/rules.d/70-wooting-60he-v2-gaming.rules" (
+            lib.readFile ../../keyboards/wooting-60he-v2/host/70-gaming.rules
+          ))
+        ];
+
         programs.hyprland = {
           enable = true;
           withUWSM = true;
@@ -60,6 +66,16 @@
       newTerminal = "${lib.getExe pkgs.ghostty} +new-window";
       nc = lib.getExe pkgs.netcat-openbsd;
       kanataPort = toString osConfig.services.kanata.keyboards.default.port;
+      wootingGaming = lib.getExe (
+        pkgs.writeShellApplication {
+          name = "wooting-60he-v2-gaming";
+          runtimeInputs = [
+            pkgs.coreutils
+            pkgs.gnugrep
+          ];
+          text = lib.readFile ../../keyboards/wooting-60he-v2/host/gaming.sh;
+        }
+      );
       systemctl = lib.getExe' pkgs.systemd "systemctl";
       brightnessctl = lib.getExe pkgs.brightnessctl;
       kbdBacklightCycle = pkgs.writeShellScript "kbd-backlight-cycle" ''
@@ -172,6 +188,15 @@
       home.packages = [ pkgs.wl-clipboard ];
 
       systemd.user.services = {
+        # Started by the keyboard's udev rule each time it enumerates.
+        wooting-60he-v2-gaming = {
+          Unit.Description = "Resend gaming mode to the Wooting 60HE v2";
+          Service = {
+            Type = "oneshot";
+            ExecStart = "${wootingGaming} sync";
+          };
+        };
+
         netbird-ui = {
           Unit = {
             Description = "NetBird tray UI";
@@ -211,12 +236,18 @@
         configType = "lua";
 
         # Kanata's layer follows gaming mode and the focused window. Gaming mode
-        # drops the home-row mods and lets the touchpad work while keys are held,
-        # so holding WASD works in games. Ghostty gets a layer without the Mac
-        # text shortcuts because the shell does its own line editing.
+        # drops the home-row mods, lets the touchpad work while keys are held so
+        # holding WASD works in games, and turns on the Wooting's Rappy Snappy.
+        # Ghostty gets a layer without the Mac text shortcuts because the shell
+        # does its own line editing. Gaming mode starts off with every config
+        # load, so the keyboard is told on each of them.
         extraConfig = ''
           local gaming = false
           local kanataLayer
+
+          local function syncWooting()
+            hl.exec_cmd("${wootingGaming} " .. (gaming and "on" or "off"))
+          end
 
           local function syncKanata(window)
             local layer = "base"
@@ -236,13 +267,21 @@
           end
 
           hl.on("window.active", syncKanata)
-          hl.on("hyprland.start", function() syncKanata(hl.get_active_window()) end)
-          hl.on("config.reloaded", function() syncKanata(hl.get_active_window()) end)
+          hl.on("hyprland.start", function()
+            syncKanata(hl.get_active_window())
+            syncWooting()
+          end)
+          hl.on("config.reloaded", function()
+            syncKanata(hl.get_active_window())
+            syncWooting()
+          end)
+          hl.on("hyprland.shutdown", function() hl.exec_cmd("${wootingGaming} off") end)
 
           hl.bind("CTRL + SUPER + G", function()
             gaming = not gaming
             hl.config({ input = { touchpad = { disable_while_typing = not gaming } } })
             syncKanata(hl.get_active_window())
+            syncWooting()
             hl.notification.create({
               text = gaming and "Gaming mode ON" or "Gaming mode OFF",
               duration = 2000,

@@ -27,7 +27,6 @@
     rustdesk
     tailscale
     udisks2
-    wooting
     xdg-portal
   ];
 }
