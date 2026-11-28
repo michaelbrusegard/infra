@@ -14,6 +14,7 @@ Scope {
     property bool holdSleep: true
     property var form: null
     property bool unlocking: false
+    property real shutter: 0
 
     readonly property string marker: Quickshell.env("XDG_RUNTIME_DIR") + "/desktop-shell-locked"
     readonly property string sessionPath: {
@@ -33,6 +34,13 @@ Scope {
             from.fail("Could not check the password");
     }
 
+    // Fades the lock background in over the desktop, then locks.
+    function requestLock() {
+        if (root.locked || fadeIn.running)
+            return;
+        fadeIn.start();
+    }
+
     function prepareForSleep() {
         root.sleeping = true;
         unlock.stop();
@@ -48,6 +56,13 @@ Scope {
     }
 
     onLockedChanged: {
+        if (root.locked) {
+            fadeIn.stop();
+            fadeOut.stop();
+            root.shutter = 1;
+        } else {
+            fadeOut.start();
+        }
         markerWriter.command = root.locked ? [Config.coreutils + "/touch", root.marker] : [Config.coreutils + "/rm", "-f", root.marker];
         markerWriter.running = true;
     }
@@ -88,6 +103,35 @@ Scope {
                 onSubmitted: secret => root.submit(secret, loginForm)
             }
         }
+    }
+
+    Variants {
+        model: Quickshell.screens
+
+        Shutter {
+            level: root.shutter
+        }
+    }
+
+    NumberAnimation {
+        id: fadeIn
+
+        target: root
+        property: "shutter"
+        to: 1
+        duration: 420
+        easing.type: Easing.OutCubic
+        onFinished: root.locked = true
+    }
+
+    NumberAnimation {
+        id: fadeOut
+
+        target: root
+        property: "shutter"
+        to: 0
+        duration: 460
+        easing.type: Easing.InOutCubic
     }
 
     // Lets the form fade out before the lock surfaces go away.
@@ -131,7 +175,7 @@ Scope {
         timeout: 300
         respectInhibitors: true
         onIsIdleChanged: if (isIdle)
-            root.locked = true
+            root.requestLock()
     }
 
     IdleMonitor {
@@ -165,7 +209,7 @@ Scope {
                     root.sleeping = false;
                     root.holdSleep = true;
                 } else if (line.startsWith(root.sessionPath + ": org.freedesktop.login1.Session.Lock ")) {
-                    root.locked = true;
+                    root.requestLock();
                 }
             }
         }
@@ -186,7 +230,7 @@ Scope {
         target: "lock"
 
         function lock(): void {
-            root.locked = true;
+            root.requestLock();
         }
     }
 }

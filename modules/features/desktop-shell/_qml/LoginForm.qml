@@ -69,34 +69,9 @@ Item {
         }
     }
 
-    Backdrop {
+    LockBackground {
         anchors.fill: parent
         opacity: root.intro === "boot" ? root.settled : 1
-    }
-
-    Rectangle {
-        anchors.fill: parent
-        gradient: Gradient {
-            GradientStop {
-                position: 0
-                color: Qt.rgba(0, 0, 0, 0.15)
-            }
-
-            GradientStop {
-                position: 0.4
-                color: Qt.rgba(0, 0, 0, 0.25)
-            }
-
-            GradientStop {
-                position: 0.78
-                color: Qt.rgba(0, 0, 0, 0.92)
-            }
-
-            GradientStop {
-                position: 1
-                color: Theme.black
-            }
-        }
     }
 
     Item {
