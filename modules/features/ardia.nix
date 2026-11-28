@@ -1,3 +1,6 @@
+let
+  palette = import ./theme/_palette.nix;
+in
 {
   flake.modules.nixos.ardia =
     { pkgs, ... }:
@@ -89,6 +92,55 @@
         jumpToSelection = "⌘J";
         clearBrowsingData = "";
       };
+
+      # Only the solid roles: the white overlays Ardia draws hovers and plates
+      # with sit as well on Catppuccin as on its own greys. Both machines run
+      # dark, so the light appearance stays Ardia's.
+      themeName = "catppuccin-${palette.flavor}";
+      theme = with palette.colors; {
+        dark = {
+          card = "${base}80";
+          cardEdge = "${crust}59";
+          textPrimary = text;
+          textTab = "${text}C7";
+          textSecondary = subtext0;
+          textTertiary = overlay1;
+          icon = subtext1;
+          iconDisabled = overlay0;
+          mark = text;
+          tabSelected = "${surface0}80";
+          tabSelectedText = text;
+          panel = base;
+          panelBorder = surface0;
+          selection = "${surface2}B3";
+          placeholder = overlay1;
+          goButton = accent;
+          goButtonHover = lavender;
+          goButtonPressed = sapphire;
+          onPrimary = crust;
+          ntpBarSolid = surface0;
+          ntpBarBorder = surface1;
+          inherit accent;
+          popoverFill = "${mantle}F0";
+          popoverTint = "${mantle}B8";
+          popoverBorder = surface0;
+          tooltipFill = crust;
+          tooltipText = text;
+          ringRadioOn = accent;
+          field = "${crust}40";
+          formAccent = accent;
+          formAccentPressed = sapphire;
+          onAccent = base;
+          destructive = red;
+          warning = peach;
+          success = green;
+          searchFlash = "${accent}38";
+          progressTrack = overlay0;
+          toastFill = "${mantle}E6";
+        };
+      };
+      accent = palette.colors.${palette.accent};
+      configDir = if isDarwin then "ardia" else "ardia/config";
     in
     {
       # home.persistence only exists on hosts with impermanence, so it is left out
@@ -99,9 +151,13 @@
             # The Mac gets Ardia from its Homebrew cask.
             home.packages = lib.optional (!isDarwin) ardia;
 
-            xdg.configFile.${if isDarwin then "ardia/config.json" else "ardia/config/config.json"}.text =
-              builtins.toJSON
-                { settings = { inherit shortcuts; }; };
+            xdg.configFile = {
+              "${configDir}/config.json".text = builtins.toJSON {
+                settings = { inherit shortcuts; };
+                theme = themeName;
+              };
+              "${configDir}/themes/${themeName}.json".text = builtins.toJSON theme;
+            };
           }
 
           (lib.mkIf (!isDarwin) {
