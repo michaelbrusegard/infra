@@ -10,6 +10,7 @@ Item {
 
     property bool osdVisible: false
     property bool peeking: false
+    property bool hoverOpen: false
     readonly property var flow: Session.polkit.flow
     readonly property bool wantsKeyboard: mode === "polkit"
     readonly property string mode: {
@@ -19,7 +20,7 @@ Item {
             return "osd";
         if (focusedScreen && Notifs.current)
             return "notification";
-        if (hover.hovered)
+        if (hoverOpen)
             return "dashboard";
         if (Media.active && peeking)
             return "peek";
@@ -85,7 +86,7 @@ Item {
             return notification.expireTimeout > 0 ? notification.expireTimeout : 5000;
         }
         running: root.mode === "notification" && Notifs.current?.urgency !== NotificationUrgency.Critical && !hover.hovered
-        onTriggered: Notifs.current?.expire()
+        onTriggered: Notifs.expireCurrent()
     }
 
     Timer {
@@ -238,6 +239,24 @@ Item {
 
         HoverHandler {
             id: hover
+
+            onHoveredChanged: {
+                if (hovered)
+                    hoverDelay.restart();
+                else {
+                    hoverDelay.stop();
+                    root.hoverOpen = false;
+                }
+            }
+        }
+
+        // A short delay keeps the dashboard from opening as the pointer
+        // passes over the island.
+        Timer {
+            id: hoverDelay
+
+            interval: 150
+            onTriggered: root.hoverOpen = true
         }
 
         Fade {
@@ -536,6 +555,12 @@ Item {
                             glyph: 0xF00E0,
                             label: "",
                             level: Brightness.value
+                        };
+                    case "keyboard":
+                        return {
+                            glyph: 0xF030C,
+                            label: "",
+                            level: Brightness.keyboard
                         };
                     case "mic":
                         return {

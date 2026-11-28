@@ -11,6 +11,42 @@ Singleton {
     property bool dnd: false
     property var queue: []
     property Notification current: null
+    property var history: []
+    property int unseen: 0
+
+    // History keeps plain copies: a notification object goes away once it closes.
+    function archive(notification) {
+        const image = notification.image.startsWith("/") || notification.image.startsWith("file:") ? notification.image : "";
+        const entry = {
+            key: Date.now() + Math.random(),
+            appName: notification.appName,
+            appIcon: notification.appIcon,
+            desktopEntry: notification.desktopEntry,
+            image: image,
+            summary: notification.summary,
+            body: notification.body,
+            time: new Date()
+        };
+        root.history = [entry, ...root.history].slice(0, 50);
+        root.unseen += 1;
+    }
+
+    function remove(key) {
+        root.history = root.history.filter(e => e.key !== key);
+    }
+
+    function clear() {
+        root.history = [];
+        root.unseen = 0;
+    }
+
+    function expireCurrent() {
+        const notification = root.current;
+        if (notification === null)
+            return;
+        root.archive(notification);
+        notification.expire();
+    }
 
     function push(notification) {
         notification.closed.connect(() => root.forget(notification));
@@ -54,9 +90,11 @@ Singleton {
         persistenceSupported: true
 
         onNotification: notification => {
-            notification.tracked = true;
-            if (root.dnd && notification.urgency !== NotificationUrgency.Critical)
+            if (root.dnd && notification.urgency !== NotificationUrgency.Critical) {
+                root.archive(notification);
                 return;
+            }
+            notification.tracked = true;
             root.push(notification);
         }
     }

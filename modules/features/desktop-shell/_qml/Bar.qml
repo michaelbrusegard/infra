@@ -14,14 +14,16 @@ PanelWindow {
         left: true
         right: true
     }
-    implicitHeight: Theme.barHeight + 200
+    implicitHeight: Theme.barHeight + 720
+
+    property string panel: ""
     exclusiveZone: Theme.barHeight
     color: "transparent"
 
     // Overlay while a polkit prompt is up, so a fullscreen window cannot hide it.
     WlrLayershell.layer: island.wantsKeyboard ? WlrLayer.Overlay : WlrLayer.Top
     WlrLayershell.namespace: "desktop-shell-bar"
-    WlrLayershell.keyboardFocus: island.wantsKeyboard ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: island.wantsKeyboard ? WlrKeyboardFocus.Exclusive : panel !== "" ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
     mask: Region {
         Region {
@@ -35,6 +37,21 @@ PanelWindow {
         Region {
             item: right
         }
+
+        Region {
+            item: settings.visible ? settings : null
+        }
+
+        Region {
+            item: center.visible ? center : null
+        }
+    }
+
+    // Clicking anywhere outside the bar closes an open panel.
+    HyprlandFocusGrab {
+        windows: [bar]
+        active: bar.panel !== ""
+        onCleared: bar.panel = ""
     }
 
     IdleInhibitor {
@@ -80,6 +97,16 @@ PanelWindow {
         focusedScreen: Hyprland.focusedMonitor?.name === bar.modelData.name
     }
 
+    // Clicks on the status pill that no icon takes open quick settings.
+    MouseArea {
+        x: right.x
+        y: right.y
+        width: right.width
+        height: right.height
+        cursorShape: Qt.PointingHandCursor
+        onClicked: bar.panel = bar.panel === "settings" ? "" : "settings"
+    }
+
     Pill {
         id: right
 
@@ -88,6 +115,37 @@ PanelWindow {
 
         Status {
             bar: bar
+            onDateClicked: bar.panel = bar.panel === "center" ? "" : "center"
+        }
+    }
+
+    FocusScope {
+        anchors.fill: parent
+        focus: bar.panel !== ""
+        Keys.onEscapePressed: bar.panel = ""
+
+        Panel {
+            id: settings
+
+            x: bar.width - width - Theme.gap
+            y: Theme.barHeight + Theme.gap
+            open: bar.panel === "settings"
+
+            QuickSettings {
+                open: settings.open
+            }
+        }
+
+        Panel {
+            id: center
+
+            x: bar.width - width - Theme.gap
+            y: Theme.barHeight + Theme.gap
+            open: bar.panel === "center"
+
+            Center {
+                open: center.open
+            }
         }
     }
 }

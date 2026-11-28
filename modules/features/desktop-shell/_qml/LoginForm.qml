@@ -15,6 +15,9 @@ Item {
     property string message: ""
     property real progress: 0
     property bool powerOpen: false
+    property string armed: ""
+
+    onPowerOpenChanged: root.armed = ""
 
     readonly property real settled: Math.max(0, Math.min(1, progress))
 
@@ -279,15 +282,22 @@ Item {
                         id: button
 
                         required property var modelData
+                        readonly property bool armed: root.armed !== "" && root.armed === modelData.action
 
                         width: 28
                         height: 28
                         radius: 14
-                        color: hover.hovered ? Qt.rgba(1, 1, 1, 0.12) : "transparent"
+                        color: armed ? Qt.alpha(Theme.red, 0.25) : hover.hovered ? Qt.rgba(1, 1, 1, 0.12) : "transparent"
+
+                        Behavior on color {
+                            ColorAnimation {
+                                duration: Theme.fast
+                            }
+                        }
 
                         Text {
                             anchors.centerIn: parent
-                            color: Theme.subtext
+                            color: button.armed ? Theme.red : Theme.subtext
                             font.family: Theme.iconFont
                             font.pixelSize: 15
                             text: Theme.glyph(button.modelData.glyph)
@@ -301,10 +311,15 @@ Item {
 
                         TapHandler {
                             onTapped: {
-                                if (button.modelData.action !== "")
-                                    runner.exec([Config.systemctl, button.modelData.action]);
-                                else
+                                const action = button.modelData.action;
+                                if (action === "")
                                     root.powerOpen = !root.powerOpen;
+                                else if (action === "suspend" || button.armed)
+                                    runner.exec([Config.systemctl, action]);
+                                else {
+                                    root.armed = action;
+                                    disarm.restart();
+                                }
                             }
                         }
                     }
@@ -331,6 +346,14 @@ Item {
 
     Process {
         id: runner
+    }
+
+    // Restart and power off need a second click within three seconds.
+    Timer {
+        id: disarm
+
+        interval: 3000
+        onTriggered: root.armed = ""
     }
 
     SequentialAnimation {

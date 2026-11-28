@@ -63,7 +63,6 @@
       nc = lib.getExe pkgs.netcat-openbsd;
       kanataPort = toString osConfig.services.kanata.keyboards.default.port;
       systemctl = lib.getExe' pkgs.systemd "systemctl";
-      brightnessctl = lib.getExe pkgs.brightnessctl;
       screenshot = pkgs.writeShellScript "screenshot" ''
         set -eu
         dir="$HOME/Pictures/screenshots"
@@ -78,12 +77,6 @@
         fi
         ${lib.getExe' pkgs.wl-clipboard "wl-copy"} --type image/png < "$file"
         ${lib.getExe pkgs.libnotify} -a Screenshot -i "$file" "Screenshot saved" "$(basename "$file")"
-      '';
-      kbdBacklightCycle = pkgs.writeShellScript "kbd-backlight-cycle" ''
-        d='asus::kbd_backlight'
-        b=$(${brightnessctl} -d "$d" g) || exit 0
-        m=$(${brightnessctl} -d "$d" m)
-        ${brightnessctl} -d "$d" s $(((b + 1) % (m + 1)))
       '';
 
       exec = cmd: mkLuaInline ''hl.dsp.exec_cmd("${cmd}")'';
@@ -390,7 +383,7 @@
             (bindLockedRepeat "XF86AudioLowerVolume" (exec "qs ipc call audio down"))
             (bindLockedRepeat "XF86MonBrightnessUp" (exec "qs ipc call brightness up"))
             (bindLockedRepeat "XF86MonBrightnessDown" (exec "qs ipc call brightness down"))
-            (bindLocked "XF86KbdLightOnOff" (exec "${kbdBacklightCycle}"))
+            (bindLocked "XF86KbdLightOnOff" (exec "qs ipc call brightness keyboard"))
             (bindLocked "XF86Launch1" (exec "${lib.getExe pkgs.hyprpicker} -a"))
             (bindLocked "XF86AudioMute" (exec "qs ipc call audio mute"))
             (bindLocked "XF86AudioMicMute" (exec "qs ipc call audio micmute"))

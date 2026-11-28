@@ -22,6 +22,13 @@ Singleton {
         Osd.show("volume");
     }
 
+    function setVolume(level) {
+        if (!sink?.audio)
+            return;
+        sink.audio.muted = false;
+        sink.audio.volume = Math.max(0, Math.min(1, level));
+    }
+
     function toggleMute() {
         if (!sink?.audio)
             return;

@@ -10,6 +10,8 @@ Row {
 
     required property var bar
 
+    signal dateClicked
+
     readonly property var wifi: Networking.devices.values.find(d => d.type === DeviceType.Wifi) ?? null
     readonly property var wired: Networking.devices.values.find(d => d.type === DeviceType.Wired && d.connected) ?? null
     readonly property var network: wifi?.networks.values.find(n => n.connected) ?? null
@@ -173,7 +175,7 @@ Row {
         MouseArea {
             anchors.fill: parent
             anchors.margins: -4
-            onClicked: Audio.toggleMute()
+            acceptedButtons: Qt.NoButton
             onWheel: wheel => Audio.step(wheel.angleDelta.y > 0 ? 0.03 : -0.03)
         }
     }
@@ -225,13 +227,34 @@ Row {
         }
     }
 
-    Text {
+    Row {
         anchors.verticalCenter: parent.verticalCenter
-        color: Theme.text
-        font.family: Theme.font
-        font.pixelSize: 12
-        font.weight: Font.Medium
-        text: Qt.formatDateTime(clock.date, "ddd d MMM")
+        spacing: 6
+
+        Rectangle {
+            anchors.verticalCenter: parent.verticalCenter
+            width: 6
+            height: 6
+            radius: 3
+            color: Theme.accent
+            visible: Notifs.unseen > 0
+        }
+
+        Text {
+            anchors.verticalCenter: parent.verticalCenter
+            color: Theme.text
+            font.family: Theme.font
+            font.pixelSize: 12
+            font.weight: Font.Medium
+            text: Qt.formatDateTime(clock.date, "ddd d MMM")
+
+            MouseArea {
+                anchors.fill: parent
+                anchors.margins: -6
+                cursorShape: Qt.PointingHandCursor
+                onClicked: root.dateClicked()
+            }
+        }
     }
 
     SystemClock {

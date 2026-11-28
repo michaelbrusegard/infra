@@ -58,6 +58,7 @@ let
             readonly property string coreutils: ${str "${pkgs.coreutils}/bin"}
             readonly property string sysinfo: ${str sysinfo}
             readonly property string weather: ${str weather}
+            readonly property string notifySend: ${str (lib.getExe pkgs.libnotify)}
             readonly property string systemctl: ${str (lib.getExe' pkgs.systemd "systemctl")}
             readonly property string gdbus: ${str (lib.getExe' pkgs.glib.bin "gdbus")}
         }
