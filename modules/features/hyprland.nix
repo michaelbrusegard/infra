@@ -348,6 +348,8 @@
               key_press_enables_dpms = true;
               middle_click_paste = false;
               focus_on_activate = true;
+              # The shell takes the lock back if it restarts while locked.
+              allow_session_lock_restore = true;
             };
 
             cursor.no_warps = true;

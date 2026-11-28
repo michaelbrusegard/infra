@@ -6,6 +6,9 @@ ShellRoot {
     // notification server and registers every IPC target at launch.
     readonly property var services: [Audio, Brightness, Media, Notifs, Session]
 
+    // A reload would recreate the lock unlocked; the service restarts instead.
+    settings.watchFiles: false
+
     Variants {
         model: Quickshell.screens
 

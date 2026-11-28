@@ -42,7 +42,8 @@ Singleton {
             return;
         const action = notification.actions.find(a => a.identifier === "default") ?? notification.actions[0];
         action?.invoke();
-        root.dismissCurrent();
+        if (root.current === notification)
+            root.dismissCurrent();
     }
 
     NotificationServer {

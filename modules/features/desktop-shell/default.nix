@@ -31,7 +31,7 @@ let
             readonly property var session: ${builtins.toJSON session}
             readonly property string brightnessctl: ${str (lib.getExe pkgs.brightnessctl)}
             readonly property string systemdInhibit: ${str (lib.getExe' pkgs.systemd "systemd-inhibit")}
-            readonly property string sleep: ${str (lib.getExe' pkgs.coreutils "sleep")}
+            readonly property string coreutils: ${str "${pkgs.coreutils}/bin"}
             readonly property string gdbus: ${str (lib.getExe' pkgs.glib.bin "gdbus")}
         }
       '';

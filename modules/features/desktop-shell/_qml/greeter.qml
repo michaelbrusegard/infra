@@ -11,6 +11,10 @@ ShellRoot {
     property var form: null
 
     function submit(text, from) {
+        if (Greetd.state !== GreetdState.Inactive) {
+            from.reset();
+            return;
+        }
         root.form = from;
         root.secret = text;
         Greetd.createSession(Config.user);
@@ -36,7 +40,7 @@ ShellRoot {
         }
 
         function onReadyToLaunch() {
-            Greetd.launch(Config.session, [], true);
+            Greetd.launch(Config.session, ["XDG_SESSION_TYPE=wayland", "XDG_CURRENT_DESKTOP=Hyprland", "XDG_SESSION_DESKTOP=Hyprland"], true);
         }
     }
 

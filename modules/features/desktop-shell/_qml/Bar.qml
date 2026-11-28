@@ -18,7 +18,8 @@ PanelWindow {
     exclusiveZone: Theme.barHeight
     color: "transparent"
 
-    WlrLayershell.layer: WlrLayer.Top
+    // Overlay while a polkit prompt is up, so a fullscreen window cannot hide it.
+    WlrLayershell.layer: island.wantsKeyboard ? WlrLayer.Overlay : WlrLayer.Top
     WlrLayershell.namespace: "desktop-shell-bar"
     WlrLayershell.keyboardFocus: island.wantsKeyboard ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
