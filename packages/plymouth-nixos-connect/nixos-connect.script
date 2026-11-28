@@ -1,0 +1,67 @@
+// The NixOS snowflake drawn in and out lambda by lambda on true black.
+// Frames come at 30 per second; Plymouth refreshes 50 times a second.
+
+Window.SetBackgroundTopColor(0, 0, 0);
+Window.SetBackgroundBottomColor(0, 0, 0);
+
+screen.w = Window.GetWidth(0);
+screen.h = Window.GetHeight(0);
+
+if (screen.h > 1600) {
+    set = "2x/";
+    font = "Inter 22";
+} else {
+    set = "1x/";
+    font = "Inter 11";
+}
+
+for (i = 0; i < @frames@; i++)
+    logo.frames[i] = Image(set + "progress-" + i + ".png");
+
+logo.sprite = Sprite();
+logo.sprite.SetX(Window.GetX() + screen.w / 2 - logo.frames[0].GetWidth() / 2);
+logo.sprite.SetY(Window.GetY() + screen.h / 2 - logo.frames[0].GetHeight() / 2);
+logo.bottom = Window.GetY() + screen.h / 2 + logo.frames[0].GetHeight() / 2;
+
+tick = 0;
+
+fun refresh_callback() {
+    logo.sprite.SetImage(logo.frames[Math.Int(tick * 3 / 5) % @frames@]);
+    tick++;
+}
+Plymouth.SetRefreshFunction(refresh_callback);
+
+bullet.image = Image.Text("•", 1, 1, 1, 1, font);
+prompt = null;
+bullets = null;
+message = null;
+
+fun password_callback(text, count) {
+    prompt.image = Image.Text("Passphrase", 0.55, 0.55, 0.55, 1, font);
+    prompt.sprite = Sprite(prompt.image);
+    prompt.sprite.SetX(Window.GetX() + screen.w / 2 - prompt.image.GetWidth() / 2);
+    prompt.sprite.SetY(logo.bottom + prompt.image.GetHeight());
+
+    bullets = null;
+    width = count * bullet.image.GetWidth();
+    for (i = 0; i < count; i++) {
+        bullets[i].sprite = Sprite(bullet.image);
+        bullets[i].sprite.SetX(Window.GetX() + screen.w / 2 - width / 2 + i * bullet.image.GetWidth());
+        bullets[i].sprite.SetY(logo.bottom + 3 * prompt.image.GetHeight());
+    }
+}
+Plymouth.SetDisplayPasswordFunction(password_callback);
+
+fun normal_callback() {
+    prompt = null;
+    bullets = null;
+}
+Plymouth.SetDisplayNormalFunction(normal_callback);
+
+fun message_callback(text) {
+    message.image = Image.Text(text, 0.55, 0.55, 0.55, 1, font);
+    message.sprite = Sprite(message.image);
+    message.sprite.SetX(Window.GetX() + screen.w / 2 - message.image.GetWidth() / 2);
+    message.sprite.SetY(Window.GetY() + screen.h - 3 * message.image.GetHeight());
+}
+Plymouth.SetMessageFunction(message_callback);

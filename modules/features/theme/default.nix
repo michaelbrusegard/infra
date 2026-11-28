@@ -12,9 +12,10 @@ in
       ...
     }:
     {
+      # The boot splash stays out of the palette: true black for OLED panels.
       boot.plymouth = lib.mkIf config.boot.plymouth.enable {
-        theme = "catppuccin-${flavor}";
-        themePackages = [ (pkgs.catppuccin-plymouth.override { variant = flavor; }) ];
+        theme = "nixos-connect";
+        themePackages = [ pkgs.plymouth-nixos-connect ];
       };
     };
 
