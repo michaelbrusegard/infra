@@ -21,6 +21,7 @@ in
     netbird-ui
     netbird
     quickshell
+    vicinae
     ;
 
   # The wrapper script this patches only exists in the Linux build.

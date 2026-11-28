@@ -7,18 +7,6 @@
     }:
     lib.mkIf pkgs.stdenv.hostPlatform.isDarwin {
       launchd.agents = {
-        tinycast = {
-          enable = true;
-          config = {
-            ProgramArguments = [
-              "/usr/bin/open"
-              "${pkgs.brewCasks.tinycast}/Applications/Tinycast.app"
-            ];
-            RunAtLoad = true;
-            LimitLoadToSessionType = "Aqua";
-          };
-        };
-
         rustdesk = {
           enable = true;
           config = {

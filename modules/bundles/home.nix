@@ -11,6 +11,7 @@
       ghostty
       mpv
       slicer
+      vicinae
     ];
 
     desktop.imports = with inputs.self.modules.homeManager; [

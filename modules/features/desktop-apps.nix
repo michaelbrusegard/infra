@@ -62,7 +62,6 @@
             opencloudClient
           ]
           ++ lib.optionals pkgs.stdenv.hostPlatform.isDarwin [
-            brewCasks.tinycast
             brewCasks.rustdesk
             brewCasks.mattermost
 
