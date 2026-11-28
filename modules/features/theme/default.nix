@@ -109,9 +109,9 @@ in
     { lib, pkgs, ... }:
     let
       font = {
-        name = "Inter";
+        name = "Geist";
         size = 11;
-        package = pkgs.inter;
+        package = pkgs.geist-font;
       };
       iconTheme = {
         name = "Papirus-Dark";

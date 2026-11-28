@@ -1,8 +1,9 @@
 {
-  flake.modules.nixos.console = {
+  flake.modules.nixos.console = { pkgs, ... }: {
     console = {
       enable = true;
       keyMap = "us";
+      font = "${pkgs.geist-mono-console}/share/consolefonts/geist-mono.psf";
       # OLED black: a true black background and grey shades in place of hues,
       # brightest for the text.
       colors = [

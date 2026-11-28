@@ -4,12 +4,12 @@
       packages = with pkgs; [
         noto-fonts-color-emoji
         corefonts
-        inter
+        geist-font
         source-serif
         nerd-fonts.geist-mono
       ];
       fontconfig.defaultFonts = {
-        sansSerif = [ "Inter" ];
+        sansSerif = [ "Geist" ];
         serif = [ "Source Serif 4" ];
         monospace = [ "GeistMono Nerd Font" ];
         emoji = [ "Noto Color Emoji" ];
@@ -19,7 +19,7 @@
 
   flake.modules.darwin.fonts = { pkgs, ... }: {
     fonts.packages = with pkgs; [
-      inter
+      geist-font
       source-serif
       nerd-fonts.geist-mono
     ];

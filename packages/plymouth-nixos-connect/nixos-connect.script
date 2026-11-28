@@ -9,10 +9,10 @@ screen.h = Window.GetHeight(0);
 
 if (screen.h > 1600) {
     set = "2x/";
-    font = "Inter 22";
+    font = "Geist 22";
 } else {
     set = "1x/";
-    font = "Inter 11";
+    font = "Geist 11";
 }
 
 for (i = 0; i < @frames@; i++)

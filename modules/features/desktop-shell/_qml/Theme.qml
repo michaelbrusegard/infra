@@ -15,7 +15,7 @@ Singleton {
     readonly property color green: Config.green
     readonly property color yellow: Config.yellow
 
-    readonly property string font: "Inter"
+    readonly property string font: "Geist"
     readonly property string mono: "GeistMono Nerd Font"
     readonly property string iconFont: "GeistMono Nerd Font"
 
