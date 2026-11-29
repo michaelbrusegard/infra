@@ -126,7 +126,9 @@ class BootstrapTests(unittest.TestCase):
         self.api.calls.clear()
         self.run_bootstrap()
         writes = [(m, path) for m, path, _ in self.api.calls if m != "GET"]
-        self.assertEqual(writes, [("PUT", "/agent-network/guardrails/" + guardrail["id"])])
+        self.assertEqual(
+            writes, [("PUT", "/agent-network/guardrails/" + guardrail["id"])]
+        )
         self.assertEqual(
             self.api.guardrails[0]["checks"],
             self.config["guardrails"][0]["checks"],

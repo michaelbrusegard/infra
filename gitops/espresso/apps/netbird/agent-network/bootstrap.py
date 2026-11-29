@@ -158,7 +158,9 @@ def reconcile(api, config, upstream_key, token_path):
     policies = api("GET", "/agent-network/policies")
     for desired in config["policies"]:
         if named(policies, desired["name"]) is None:
-            fields = {key: value for key, value in desired.items() if key != "guardrails"}
+            fields = {
+                key: value for key, value in desired.items() if key != "guardrails"
+            }
             api(
                 "POST",
                 "/agent-network/policies",
