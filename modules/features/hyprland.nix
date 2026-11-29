@@ -62,7 +62,7 @@
     }:
     let
       inherit (lib.generators) mkLuaInline;
-      inherit ((import ./theme/_palette.nix)) colors;
+      inherit ((import ./theme/_palette.nix)) colors accent;
       hex = name: "0xff${lib.removePrefix "#" colors.${name}}";
 
       newTerminal = "${lib.getExe pkgs.ghostty} +new-window";
@@ -313,7 +313,7 @@
               gaps_out = 6;
               resize_on_border = true;
               no_focus_fallback = true;
-              "col.active_border" = hex "blue";
+              "col.active_border" = hex accent;
               "col.inactive_border" = hex "surface1";
             };
 

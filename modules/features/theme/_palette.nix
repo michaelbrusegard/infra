@@ -1,6 +1,6 @@
 {
   flavor = "mocha";
-  accent = "blue";
+  accent = "lavender";
 
   colors = {
     rosewater = "#f5e0dc";
