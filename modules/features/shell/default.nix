@@ -1,3 +1,6 @@
+let
+  palette = import ../theme/_palette.nix;
+in
 {
   flake.modules.homeManager.shell =
     {
@@ -38,13 +41,7 @@
           searchDownKey = "^N";
         };
         initContent = lib.mkMerge [
-          (lib.mkOrder 500 ''
-            if [[ -r "${config.xdg.cacheHome}/p10k-instant-prompt-''${(%):-%n}.zsh" ]]; then
-              source "${config.xdg.cacheHome}/p10k-instant-prompt-''${(%):-%n}.zsh"
-            fi
-          '')
           (lib.mkOrder 1000 ''
-            source ${./p10k.zsh}
             bindkey -v
             export KEYTIMEOUT=1
             bindkey '^Y' autosuggest-accept
@@ -95,13 +92,78 @@
           useFriendlyNames = true;
           plugins = [
             "getantidote/use-omz"
-            "romkatv/powerlevel10k path:powerlevel10k.zsh-theme"
             "ohmyzsh/ohmyzsh path:plugins/git"
             "ohmyzsh/ohmyzsh path:plugins/docker"
             "ohmyzsh/ohmyzsh path:plugins/docker-compose"
             "ohmyzsh/ohmyzsh path:plugins/gradle"
           ];
         };
+      };
+
+      programs.starship = {
+        enable = true;
+        enableZshIntegration = true;
+        settings = {
+          add_newline = false;
+          format = "$directory$git_branch$git_state$git_status$fill$cmd_duration$python$username$hostname$line_break$character";
+          palette = "catppuccin";
+          palettes.catppuccin = palette.colors;
+          fill.symbol = " ";
+          directory = {
+            style = "blue";
+            truncation_length = 0;
+            truncate_to_repo = false;
+          };
+          git_branch = {
+            format = "[$branch]($style)";
+            style = "overlay1";
+          };
+          git_state.style = "overlay1";
+          git_status = {
+            format = "[$all_status]($style)[$ahead_behind]($ahead_behind_style) ";
+            style = "overlay1";
+            ahead_behind_style = "sky";
+            modified = "*";
+            staged = "*";
+            untracked = "*";
+            deleted = "*";
+            renamed = "*";
+            conflicted = "*";
+            stashed = "";
+            ahead = " ⇡";
+            behind = " ⇣";
+            diverged = " ⇣⇡";
+          };
+          cmd_duration = {
+            format = "[$duration]($style) ";
+            style = "yellow";
+            min_time = 5000;
+          };
+          python = {
+            format = "[$virtualenv]($style) ";
+            style = "overlay1";
+          };
+          username = {
+            format = "[$user]($style)";
+            style_user = "overlay1";
+            style_root = "text";
+          };
+          hostname = {
+            format = "[@$hostname]($style)";
+            style = "overlay1";
+          };
+          character = {
+            success_symbol = "[❯](mauve)";
+            error_symbol = "[❯](red)";
+            vimcmd_symbol = "[❮](mauve)";
+            vimcmd_visual_symbol = "[❮](mauve)";
+          };
+        };
+      };
+
+      programs.tealdeer = {
+        enable = true;
+        settings.updates.auto_update = true;
       };
 
       home = {
@@ -133,6 +195,7 @@
         // lib.optionalAttrs (pkgs.stdenv.hostPlatform.isLinux && !isWsl) {
           pbcopy = "wl-copy";
           pbpaste = "wl-paste";
+          open = "xdg-open";
         };
 
         sessionVariables = {
@@ -148,20 +211,13 @@
         ++ lib.optionals pkgs.stdenv.hostPlatform.isDarwin [
           "/opt/homebrew/bin"
         ];
-
-        activation = lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {
-          createScreenshotsDir = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-            $DRY_RUN_CMD mkdir -p "$HOME/Pictures/screenshots"
-          '';
-        };
       }
       // lib.optionalAttrs (homePersistenceRoot != null) {
         persistence.${homePersistenceRoot} = {
           directories = [
             ".cache/antidote"
             ".local/state/pnpm"
-            ".cache/gitstatus"
-            ".cache/p10k-${config.home.username}"
+            ".cache/tealdeer"
             ".config/zsh"
           ];
         };

@@ -96,7 +96,9 @@
 
         shellAliases = {
           ls = "eza";
+          lt = "eza --tree --level=2 --git-ignore";
           cat = "bat";
+          ff = "fzf --preview 'bat -n --color=always --line-range :500 {}'";
         };
       }
       // lib.optionalAttrs (homePersistenceRoot != null) {
