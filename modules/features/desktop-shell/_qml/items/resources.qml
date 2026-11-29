@@ -8,8 +8,20 @@ import qs
 BarItem {
     id: root
 
+    // One hue per metric, the same in the strip, the graphs and the meters,
+    // kept clear of the yellow, peach and red that mean too busy or too hot.
+    readonly property color cpuTint: Config.sapphire
+    readonly property color memoryTint: Config.mauve
+    readonly property color gpuTint: Config.teal
+    readonly property color downTint: Config.pink
+    readonly property color memoryLevel: SysInfo.memory >= 0.95 ? Theme.red : SysInfo.memory >= 0.85 ? Theme.yellow : Theme.text
+
     function heat(t) {
-        return t >= 90 ? Theme.red : t >= 80 ? Theme.yellow : Theme.text;
+        return t >= 90 ? Theme.red : t >= 80 ? Config.peach : Theme.text;
+    }
+
+    function busy(share) {
+        return share >= 0.9 ? Theme.yellow : Theme.text;
     }
 
     function degrees(t) {
@@ -47,6 +59,7 @@ BarItem {
         property real celsius: -1
         property bool hot: false
         property color usageTint: Theme.text
+        property color tint: Theme.subtext
 
         onCelsiusChanged: hot = hot ? celsius >= 75 : celsius >= 80
 
@@ -55,9 +68,16 @@ BarItem {
 
         Glyph {
             anchors.verticalCenter: parent.verticalCenter
-            color: Theme.subtext
+            color: slot.hot ? root.heat(slot.celsius) : slot.tint
             font.pixelSize: 13
             code: slot.glyph
+
+            Behavior on color {
+                ColorAnimation {
+                    duration: 400
+                    easing.type: Easing.InOutQuad
+                }
+            }
         }
 
         Item {
@@ -133,6 +153,7 @@ BarItem {
         property string label
         property string value
         property real level: 0
+        property color tint: Theme.accent
 
         height: 20
 
@@ -159,7 +180,7 @@ BarItem {
             width: parent.width
             implicitHeight: 2
             value: program.level
-            tint: Theme.accent
+            tint: program.tint
         }
     }
 
@@ -167,13 +188,15 @@ BarItem {
         glyph: 0xF061A
         usage: Math.round(SysInfo.cpu * 100) + "%"
         celsius: SysInfo.cpuTemp
-        usageTint: SysInfo.cpu >= 0.9 ? Theme.yellow : Theme.text
+        tint: root.cpuTint
+        usageTint: root.busy(SysInfo.cpu)
     }
 
     Slot {
         glyph: 0xF035B
         usage: Math.round(SysInfo.memory * 100) + "%"
-        usageTint: SysInfo.memory >= 0.95 ? Theme.red : SysInfo.memory >= 0.85 ? Theme.yellow : Theme.text
+        tint: root.memoryTint
+        usageTint: root.memoryLevel
     }
 
     Slot {
@@ -181,6 +204,8 @@ BarItem {
         glyph: 0xF08AE
         usage: Math.round(Math.max(0, SysInfo.gpu) * 100) + "%"
         celsius: SysInfo.gpuTemp
+        tint: root.gpuTint
+        usageTint: root.busy(SysInfo.gpu)
     }
 
     view: Column {
@@ -198,11 +223,12 @@ BarItem {
                 spacing: 4
 
                 Caption {
+                    color: root.cpuTint
                     text: "cpu"
                 }
 
                 Figure {
-                    color: SysInfo.cpu >= 0.9 ? Theme.yellow : Theme.text
+                    color: root.busy(SysInfo.cpu)
                     text: Math.round(SysInfo.cpu * 100) + "%"
                 }
 
@@ -210,6 +236,7 @@ BarItem {
                     width: parent.width
                     height: 44
                     values: SysInfo.cpuHistory
+                    tint: root.cpuTint
                 }
 
                 Row {
@@ -236,7 +263,7 @@ BarItem {
                                 width: parent.width
                                 height: Math.max(2, parent.height * (SysInfo.cores[parent.index] ?? 0))
                                 radius: 1.5
-                                color: (SysInfo.cores[parent.index] ?? 0) >= 0.9 ? Theme.yellow : Theme.text
+                                color: (SysInfo.cores[parent.index] ?? 0) >= 0.9 ? Theme.yellow : root.cpuTint
 
                                 Behavior on height {
                                     Spring {
@@ -262,10 +289,12 @@ BarItem {
                 spacing: 4
 
                 Caption {
+                    color: root.memoryTint
                     text: "memory"
                 }
 
                 Figure {
+                    color: root.memoryLevel
                     text: SysInfo.memoryUsedGb.toFixed(1) + " / " + Math.round(SysInfo.memoryTotalGb) + " GB"
                 }
 
@@ -273,14 +302,14 @@ BarItem {
                     width: parent.width
                     height: 44
                     values: SysInfo.memoryHistory
-                    tint: Theme.accent
+                    tint: root.memoryTint
                 }
 
                 Meter {
                     width: parent.width
                     visible: SysInfo.swapTotalGb > 0
                     value: SysInfo.swapTotalGb > 0 ? SysInfo.swapUsedGb / SysInfo.swapTotalGb : 0
-                    tint: Theme.subtext
+                    tint: Qt.alpha(root.memoryTint, 0.55)
                 }
 
                 Detail {
@@ -294,6 +323,7 @@ BarItem {
                 spacing: 4
 
                 Caption {
+                    color: root.downTint
                     text: "network"
                 }
 
@@ -309,7 +339,7 @@ BarItem {
                         anchors.fill: parent
                         ceiling: 0
                         values: SysInfo.downHistory
-                        tint: Theme.accent
+                        tint: root.downTint
                     }
 
                     Graph {
@@ -348,12 +378,13 @@ BarItem {
 
                     Caption {
                         width: parent.width
+                        color: gpu.asleep ? Theme.muted : root.gpuTint
                         elide: Text.ElideRight
                         text: root.gpuName(gpu.modelData).toLowerCase()
                     }
 
                     Figure {
-                        color: gpu.asleep ? Theme.muted : Theme.text
+                        color: gpu.asleep ? Theme.muted : root.busy(gpu.busy)
                         text: gpu.asleep ? Theme.glyph(0xF04B2) + " asleep" : gpu.busy >= 0 ? Math.round(gpu.busy * 100) + "%" : "awake"
                     }
 
@@ -361,7 +392,7 @@ BarItem {
                         width: parent.width
                         height: 36
                         values: SysInfo.gpuHistory[gpu.modelData.card] ?? []
-                        tint: gpu.asleep ? Theme.muted : Theme.text
+                        tint: gpu.asleep ? Theme.muted : root.gpuTint
                     }
 
                     Detail {
@@ -400,6 +431,7 @@ BarItem {
                 spacing: 3
 
                 Caption {
+                    color: root.cpuTint
                     text: "by cpu"
                 }
 
@@ -415,6 +447,7 @@ BarItem {
                         label: entry?.name ?? ""
                         value: entry ? Math.round(entry.share * 100) + "%" : ""
                         level: entry?.share ?? 0
+                        tint: root.cpuTint
                     }
                 }
             }
@@ -424,6 +457,7 @@ BarItem {
                 spacing: 3
 
                 Caption {
+                    color: root.memoryTint
                     text: "by memory"
                 }
 
@@ -439,6 +473,7 @@ BarItem {
                         label: entry?.name ?? ""
                         value: entry ? SysInfo.size(entry.bytes) : ""
                         level: entry ? entry.bytes / (SysInfo.memoryTotalGb * 1073741824) : 0
+                        tint: root.memoryTint
                     }
                 }
             }
@@ -466,8 +501,11 @@ BarItem {
                         }
 
                         Meter {
+                            readonly property real used: parent.modelData[1] / parent.modelData[2]
+
                             width: parent.width
-                            value: parent.modelData[1] / parent.modelData[2]
+                            value: used
+                            tint: used >= 0.95 ? Theme.red : used >= 0.85 ? Theme.yellow : Theme.accent
                         }
                     }
                 }

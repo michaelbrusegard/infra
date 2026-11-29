@@ -13,6 +13,7 @@ BarItem {
     component Fact: Column {
         property string label
         property string value
+        property color tint: Theme.text
 
         spacing: 1
 
@@ -24,6 +25,7 @@ BarItem {
         }
 
         Label {
+            color: parent.tint
             font.pixelSize: 12
             font.weight: Font.Medium
             font.features: {
@@ -33,8 +35,34 @@ BarItem {
         }
     }
 
+    component Sun: Row {
+        property int glyph
+        property date time
+        property color tint
+
+        spacing: 5
+
+        Glyph {
+            anchors.verticalCenter: parent.verticalCenter
+            color: parent.tint
+            font.pixelSize: 13
+            code: parent.glyph
+        }
+
+        Label {
+            anchors.verticalCenter: parent.verticalCenter
+            color: Theme.subtext
+            font.pixelSize: 11
+            font.features: {
+                "tnum": 1
+            }
+            text: Qt.formatTime(parent.time, "HH:mm")
+        }
+    }
+
     Glyph {
         anchors.verticalCenter: parent.verticalCenter
+        color: Weather.tint
         code: Weather.glyph
     }
 
@@ -64,6 +92,7 @@ BarItem {
 
                 Glyph {
                     anchors.verticalCenter: parent.verticalCenter
+                    color: Weather.tint
                     font.pixelSize: 34
                     code: Weather.glyph
                 }
@@ -73,6 +102,7 @@ BarItem {
                     spacing: 1
 
                     Label {
+                        color: Weather.warmth(Weather.temperature)
                         font.pixelSize: 22
                         font.weight: Font.DemiBold
                         font.features: {
@@ -101,6 +131,7 @@ BarItem {
                     width: (now.width - 12) / 2
                     label: "feels like"
                     value: Weather.feels + "°"
+                    tint: Weather.warmth(Weather.feels)
                 }
 
                 Fact {
@@ -119,16 +150,24 @@ BarItem {
                     width: (now.width - 12) / 2
                     label: "rain"
                     value: Weather.rain + "%"
+                    tint: Weather.rain >= 20 ? Config.blue : Theme.text
                 }
             }
 
-            Label {
-                color: Theme.subtext
-                font.pixelSize: 11
-                font.features: {
-                    "tnum": 1
+            Row {
+                spacing: 16
+
+                Sun {
+                    glyph: 0xF059C
+                    time: Weather.sunrise
+                    tint: Config.yellow
                 }
-                text: Theme.glyph(0xF059C) + " " + Qt.formatTime(Weather.sunrise, "HH:mm") + "     " + Theme.glyph(0xF059B) + " " + Qt.formatTime(Weather.sunset, "HH:mm")
+
+                Sun {
+                    glyph: 0xF059B
+                    time: Weather.sunset
+                    tint: Config.peach
+                }
             }
         }
 
@@ -163,7 +202,7 @@ BarItem {
 
                         Label {
                             anchors.horizontalCenter: parent.horizontalCenter
-                            color: Theme.muted
+                            color: parent.index === 0 ? Theme.accent : Theme.muted
                             font.pixelSize: 10
                             font.features: {
                                 "tnum": 1
@@ -173,12 +212,14 @@ BarItem {
 
                         Glyph {
                             anchors.horizontalCenter: parent.horizontalCenter
+                            color: Weather.tintFor(parent.modelData.code, parent.modelData.day === 1)
                             font.pixelSize: 15
                             code: Weather.glyphFor(parent.modelData.code, parent.modelData.day === 1)
                         }
 
                         Label {
                             anchors.horizontalCenter: parent.horizontalCenter
+                            color: Weather.warmth(parent.modelData.temperature)
                             font.pixelSize: 12
                             font.weight: Font.Medium
                             font.features: {
@@ -189,7 +230,7 @@ BarItem {
 
                         Label {
                             anchors.horizontalCenter: parent.horizontalCenter
-                            color: Theme.accent
+                            color: Config.blue
                             font.pixelSize: 10
                             opacity: parent.modelData.rain >= 20 ? 1 : 0
                             text: parent.modelData.rain + "%"
@@ -221,19 +262,21 @@ BarItem {
 
                         Label {
                             anchors.horizontalCenter: parent.horizontalCenter
-                            color: Theme.muted
+                            color: parent.index === 0 ? Theme.accent : Theme.muted
                             font.pixelSize: 10
                             text: parent.index === 0 ? "today" : Qt.formatDate(new Date(parent.modelData.date), "ddd").toLowerCase()
                         }
 
                         Glyph {
                             anchors.horizontalCenter: parent.horizontalCenter
+                            color: Weather.tintFor(parent.modelData.code, true)
                             font.pixelSize: 15
                             code: Weather.glyphFor(parent.modelData.code, true)
                         }
 
                         Label {
                             anchors.horizontalCenter: parent.horizontalCenter
+                            color: Weather.warmth(parent.modelData.high)
                             font.pixelSize: 12
                             font.weight: Font.Medium
                             font.features: {
@@ -244,7 +287,8 @@ BarItem {
 
                         Label {
                             anchors.horizontalCenter: parent.horizontalCenter
-                            color: Theme.subtext
+                            color: Weather.warmth(parent.modelData.low)
+                            opacity: 0.6
                             font.pixelSize: 11
                             font.features: {
                                 "tnum": 1

@@ -24,6 +24,7 @@ Singleton {
     property var days: []
 
     readonly property int glyph: glyphFor(code, day)
+    readonly property color tint: tintFor(code, day)
     readonly property string description: describe(code)
 
     // WMO weather codes, as Open-Meteo reports them.
@@ -43,6 +44,36 @@ Singleton {
         if (code <= 77 || code === 85 || code === 86)
             return 0xF0598;
         return 0xF0593;
+    }
+
+    function tintFor(code, day) {
+        if (code <= 2)
+            return day ? Config.yellow : Config.lavender;
+        if (code === 3)
+            return Config.overlay2;
+        if (code <= 48)
+            return Config.overlay1;
+        if (code <= 57 || (code >= 61 && code <= 63))
+            return Config.sky;
+        if (code <= 67 || (code >= 80 && code <= 82))
+            return Config.sapphire;
+        if (code <= 77 || code === 85 || code === 86)
+            return Config.text;
+        return Config.mauve;
+    }
+
+    function warmth(celsius) {
+        if (celsius < -5)
+            return Config.blue;
+        if (celsius <= 0)
+            return Config.sky;
+        if (celsius < 10)
+            return Config.teal;
+        if (celsius < 20)
+            return Config.text;
+        if (celsius < 28)
+            return Config.peach;
+        return Config.red;
     }
 
     function describe(code) {
