@@ -97,6 +97,13 @@ Column {
             root.shown = new Date(root.selected.getFullYear(), root.selected.getMonth(), 1);
     }
 
+    // The month buttons pick the first of the month, so the arrows carry on
+    // from there.
+    function page(months) {
+        root.selected = new Date(root.shown.getFullYear(), root.shown.getMonth() + months, 1);
+        root.shown = root.selected;
+    }
+
     Keys.onLeftPressed: root.pick(-1)
     Keys.onRightPressed: root.pick(1)
     Keys.onUpPressed: root.pick(-7)
@@ -162,12 +169,12 @@ Column {
 
             Round {
                 glyph: 0xF0141
-                onTapped: root.shown = new Date(root.shown.getFullYear(), root.shown.getMonth() - 1, 1)
+                onTapped: root.page(-1)
             }
 
             Round {
                 glyph: 0xF0142
-                onTapped: root.shown = new Date(root.shown.getFullYear(), root.shown.getMonth() + 1, 1)
+                onTapped: root.page(1)
             }
         }
     }

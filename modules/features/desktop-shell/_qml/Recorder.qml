@@ -21,6 +21,10 @@ Singleton {
         recorder.running = true;
     }
 
+    function failed() {
+        saved.exec([Config.notifySend, "-a", "Screen recording", "-u", "critical", "Recording failed", "Nothing was recorded"]);
+    }
+
     function stop() {
         if (recorder.running)
             recorder.signal(2);
@@ -39,12 +43,25 @@ Singleton {
             }
         }
 
+        // wf-recorder also exits cleanly when stopped before its first frame,
+        // so the file has to exist and hold something.
         onExited: code => {
             if (root.recording && code === 0)
-                saved.exec([Config.notifySend, "-a", "Screen recording", "-i", "video-x-generic", "Recording saved", root.file.split("/").pop()]);
+                written.exec([Config.coreutils + "/test", "-s", root.file]);
             else if (root.recording)
-                saved.exec([Config.notifySend, "-a", "Screen recording", "-u", "critical", "Recording failed", "The recorder stopped with an error"]);
+                root.failed();
             root.recording = false;
+        }
+    }
+
+    Process {
+        id: written
+
+        onExited: code => {
+            if (code === 0)
+                saved.exec([Config.notifySend, "-a", "Screen recording", "-i", "video-x-generic", "Recording saved", root.file.split("/").pop()]);
+            else
+                root.failed();
         }
     }
 
