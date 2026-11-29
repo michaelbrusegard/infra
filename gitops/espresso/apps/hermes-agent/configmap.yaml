@@ -54,6 +54,7 @@ data:
     platform_toolsets:
       webhook:
         - terminal
+        - no_mcp
 
     group_sessions_per_user: true
 

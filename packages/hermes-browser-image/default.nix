@@ -126,8 +126,8 @@ let
         sleep 0.1
       done
       x11vnc -display "$DISPLAY" -localhost -forever -shared -nopw \
-        -rfbport 5900 -quiet &
-      novnc --listen 127.0.0.1:6080 --vnc 127.0.0.1:5900 \
+        -rfbport 5901 -quiet &
+      novnc --listen 127.0.0.1:6080 --vnc 127.0.0.1:5901 \
         --web ${novncWeb} --file-only &
 
       # A new profile would wait in Ardia's onboarding with the ardia command

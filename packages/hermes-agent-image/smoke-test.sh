@@ -34,7 +34,8 @@ docker run --rm --interactive --tmpfs /tmp:rw,mode=1777 --env HOME=/tmp \
       "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}" \
       "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}"
     sleep 10
-  } | timeout 30 mobile-mcp | grep --quiet mobile_list_elements_on_screen
+  } | timeout 30 mobile-mcp |
+    jq --exit-status --slurp "map(select(.id == 2))[0].result.tools | any(.name == \"mobile_list_elements_on_screen\")" >/dev/null
 '
 docker run --rm --tmpfs /tmp:rw,mode=1777 --env HOME=/tmp --entrypoint soffice "$AGENT_IMAGE_REF:nix" --version
 docker run --rm --entrypoint python3 "$AGENT_IMAGE_REF:nix" -c '
