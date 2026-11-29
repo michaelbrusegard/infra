@@ -3,16 +3,6 @@ output "immich_db_password" {
   sensitive = true
 }
 
-output "mattermost_db_password" {
-  value     = var.mattermost_db_password
-  sensitive = true
-}
-
-output "mattermost_db_password_urlencoded" {
-  value     = urlencode(var.mattermost_db_password)
-  sensitive = true
-}
-
 output "mealie_db_password" {
   value     = var.mealie_db_password
   sensitive = true

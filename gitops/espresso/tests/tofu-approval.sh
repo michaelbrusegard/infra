@@ -6,7 +6,7 @@ kustomize build gitops/espresso/infrastructure/configs |
   yq -o=json -I=0 'select(.kind == "Terraform") | {"name": .metadata.name, "approval": .spec.approvePlan}' |
   jq --slurp --exit-status '
     . as $policies |
-    if (["manafishrov-dns", "manafishrov-stalwart", "manafishrov-rustfs", "mattermost"]
+    if (["manafishrov-dns", "manafishrov-stalwart", "manafishrov-rustfs"]
         - map(.name) | length == 0) and
        all($policies[]; .approval == "auto")
     then "OpenTofu approval policy passed"

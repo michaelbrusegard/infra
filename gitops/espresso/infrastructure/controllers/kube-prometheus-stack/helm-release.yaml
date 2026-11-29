@@ -293,7 +293,6 @@ spec:
     alertmanager:
       alertmanagerSpec:
         secrets:
-          - mattermost-outputs
           - hermes-alert-webhook
         storage:
           volumeClaimTemplate:
@@ -318,7 +317,7 @@ spec:
               receiver: "null"
             - matchers:
                 - severity =~ "warning|critical"
-              receiver: mattermost
+              receiver: hermes
         inhibit_rules:
           - source_matchers:
               - severity = "critical"
@@ -337,12 +336,7 @@ spec:
             equal: ["namespace"]
         receivers:
           - name: "null"
-          - name: mattermost
-            mattermost_configs:
-              - webhook_url_file: /etc/alertmanager/secrets/mattermost-outputs/alertmanager_webhook_url
-                channel: alerts
-                username: Alertmanager
-                send_resolved: true
+          - name: hermes
             webhook_configs:
               - url: http://hermes-agent-gateway.hermes-agent.svc.cluster.local:8644/webhooks/alertmanager
                 send_resolved: false

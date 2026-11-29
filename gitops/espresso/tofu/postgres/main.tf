@@ -52,32 +52,6 @@ resource "postgresql_extension" "immich_earthdistance" {
   depends_on = [postgresql_extension.immich_cube]
 }
 
-resource "postgresql_role" "mattermost" {
-  name                = "mattermost_app"
-  login               = true
-  password_wo         = var.mattermost_db_password
-  password_wo_version = 2
-}
-
-resource "postgresql_database" "mattermost" {
-  name  = "mattermost"
-  owner = postgresql_role.mattermost.name
-}
-
-resource "postgresql_grant" "mattermost_revoke_public_database_access" {
-  database    = postgresql_database.mattermost.name
-  role        = "public"
-  object_type = "database"
-  privileges  = []
-}
-
-resource "postgresql_grant" "mattermost_connect" {
-  database    = postgresql_database.mattermost.name
-  role        = postgresql_role.mattermost.name
-  object_type = "database"
-  privileges  = ["CONNECT", "CREATE", "TEMPORARY"]
-}
-
 resource "postgresql_role" "mealie" {
   name                = "mealie_app"
   login               = true

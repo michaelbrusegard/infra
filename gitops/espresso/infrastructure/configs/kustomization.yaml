@@ -17,7 +17,6 @@ resources:
   - manafishrov-rustfs-tofu
   - manafishrov-stalwart-tofu
   - manafishrov-tenant
-  - mattermost-tofu
   - netbird
   - netbird-tofu
   - openebs

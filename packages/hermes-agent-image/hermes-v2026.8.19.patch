@@ -58,28 +58,6 @@ diff --git a/gateway/run.py b/gateway/run.py
 index 84604b303..0c051bcc1 100644
 --- a/gateway/run.py
 +++ b/gateway/run.py
-@@ -3628,6 +3628,21 @@ def _platform_config_key(platform: "Platform") -> str:
-     return "cli" if platform == Platform.LOCAL else platform.value
- 
- 
-+def _is_stateless_mattermost_source(source: Any) -> bool:
-+    """Return whether a Mattermost post must run without persistent memory."""
-+    from gateway.config import Platform as GatewayPlatform
-+
-+    channel_ids = {
-+        channel_id.strip()
-+        for channel_id in os.getenv("MATTERMOST_STATELESS_CHANNELS", "").split(",")
-+        if channel_id.strip()
-+    }
-+    return (
-+        source.platform == GatewayPlatform.MATTERMOST
-+        and source.chat_id in channel_ids
-+    )
-+
-+
- def _teams_pipeline_plugin_enabled() -> bool:
-     """Return True when the standalone Teams pipeline plugin is enabled."""
-     config = _load_gateway_config()
 @@ -4287,6 +4302,17 @@ def _reconnect_needs_attention(info: dict, now: float) -> bool:
      return (now - queued_at) >= _RECONNECT_ATTENTION_AFTER_SECONDS
  
@@ -163,74 +141,6 @@ index 84604b303..0c051bcc1 100644
              ctx.last_was_terminal_block[0] = False
  
          # Dedup: collapse consecutive identical progress messages.
-@@ -5755,6 +5787,7 @@ class TurnRunner:
-                 max_iterations=max_iterations,
-                 quiet_mode=True,
-                 verbose_logging=False,
-+                skip_memory=_is_stateless_mattermost_source(ctx.source),
-                 enabled_toolsets=ctx.enabled_toolsets,
-                 disabled_toolsets=ctx.disabled_toolsets,
-                 ephemeral_system_prompt=combined_ephemeral or None,
-@@ -22474,6 +22507,11 @@ class GatewayRunner(GatewayAuthorizationMixin, GatewayKanbanWatchersMixin, Gatew
-             from agent.skill_utils import parse_config_string_list
- 
-             disabled_toolsets = parse_config_string_list(agent_cfg.get("disabled_toolsets")) or None
-+            stateless_session = _is_stateless_mattermost_source(source)
-+            if stateless_session:
-+                disabled_toolsets = sorted(
-+                    set(disabled_toolsets or []) | {"memory", "session_search"}
-+                )
- 
-             pr = self._provider_routing
-             max_iterations = _current_max_iterations()
-@@ -22509,6 +22547,7 @@ class GatewayRunner(GatewayAuthorizationMixin, GatewayKanbanWatchersMixin, Gatew
-                     max_iterations=max_iterations,
-                     quiet_mode=True,
-                     verbose_logging=False,
-+                    skip_memory=stateless_session,
-                     enabled_toolsets=enabled_toolsets,
-                     disabled_toolsets=disabled_toolsets,
-                     reasoning_config=reasoning_config,
-@@ -28102,6 +28141,11 @@ class GatewayRunner(GatewayAuthorizationMixin, GatewayKanbanWatchersMixin, Gatew
-         from agent.skill_utils import parse_config_string_list
- 
-         disabled_toolsets = parse_config_string_list(agent_cfg_local.get("disabled_toolsets")) or None
-+        stateless_session = _is_stateless_mattermost_source(source)
-+        if stateless_session:
-+            disabled_toolsets = sorted(
-+                set(disabled_toolsets or []) | {"memory", "session_search"}
-+            )
- 
-         display_config = user_config.get("display", {})
-         if not isinstance(display_config, dict):
-diff --git a/plugins/platforms/mattermost/adapter.py b/plugins/platforms/mattermost/adapter.py
-index 4e80958b3..d88116575 100644
---- a/plugins/platforms/mattermost/adapter.py
-+++ b/plugins/platforms/mattermost/adapter.py
-@@ -139,6 +139,11 @@ class MattermostAdapter(BasePlatformAdapter):
-             config.extra.get("reply_mode", "")
-             or os.getenv("MATTERMOST_REPLY_MODE", "off")
-         ).lower()
-+        self._stateless_channels = {
-+            channel_id.strip()
-+            for channel_id in os.getenv("MATTERMOST_STATELESS_CHANNELS", "").split(",")
-+            if channel_id.strip()
-+        }
- 
-         self._last_post_status: Optional[int] = None
-         self._last_post_error: str = ""
-@@ -919,7 +924,10 @@ class MattermostAdapter(BasePlatformAdapter):
- 
-         # Thread support: if the post is in a thread, use root_id. In
-         # thread mode, top-level channel posts are valid roots for progress.
--        thread_id = post.get("root_id") or None
-+        if channel_id in self._stateless_channels and post_id:
-+            thread_id = post_id
-+        else:
-+            thread_id = post.get("root_id") or None
-         if (
-             not thread_id
-             and self._reply_mode == "thread"
 diff --git a/tools/browser_supervisor.py b/tools/browser_supervisor.py
 index d17806f4b..2811dd394 100644
 --- a/tools/browser_supervisor.py

@@ -41,10 +41,6 @@
         "repo-listenbrainz-bridge-config"
         "repo-music-tagger-config"
       ];
-      mattermost = [
-        "postgres"
-        "pvc"
-      ];
       mealie = [
         "postgres"
         "pvc"

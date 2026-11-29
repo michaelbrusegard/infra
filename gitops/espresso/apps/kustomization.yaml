@@ -12,7 +12,6 @@ resources:
   - ollama
   - opencloud
   - pocket-id
-  - mattermost
   - mealie
   - searxng
   - smtp-edge

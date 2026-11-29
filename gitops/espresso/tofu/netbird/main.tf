@@ -52,11 +52,6 @@ locals {
       address = "health.${local.domain}"
       group   = "health"
     }
-    mattermost = {
-      name    = "Mattermost"
-      address = "mattermost.${local.domain}"
-      group   = "infra"
-    }
     mealie = {
       name    = "Mealie"
       address = "mealie.${local.domain}"

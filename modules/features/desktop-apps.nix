@@ -75,7 +75,6 @@
             rapidraw
           ]
           ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [
-            mattermost-desktop
             discord
             fluffychat
             rustdesk-flutter
@@ -90,7 +89,6 @@
           ]
           ++ lib.optionals pkgs.stdenv.hostPlatform.isDarwin [
             brewCasks.rustdesk
-            brewCasks.mattermost
 
             brewCasks.linearmouse
             brewCasks.stats
@@ -108,7 +106,6 @@
         persistence = {
           ${homePersistenceRoot}.directories = [
             ".config/Signal"
-            ".config/Mattermost"
             ".config/Slack"
             ".config/Bulwark"
             ".config/Bitwarden"

@@ -26,12 +26,6 @@ spec:
               protocol: TCP
     - fromEndpoints:
         - matchLabels:
-            k8s:io.kubernetes.pod.namespace: mattermost
-            k8s:app: mattermost
-        - matchLabels:
-            k8s:io.kubernetes.pod.namespace: mattermost
-            k8s:app: mattermost-backup
-        - matchLabels:
             k8s:io.kubernetes.pod.namespace: mealie
             k8s:app: mealie
         - matchLabels:

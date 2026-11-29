@@ -68,34 +68,9 @@ data:
     group_sessions_per_user: true
 
     platforms:
-      mattermost:
+      telegram:
         enabled: true
         gateway_restart_notification: false
-        channel_overrides:
-          "__MATTERMOST_HOME_CHANNEL_ID__":
-            system_prompt: |
-              Own the user's request from interpretation through verified final
-              answer. Work directly when that is efficient. Delegate only when
-              a focused child adds value through sustained execution, isolated
-              context, specialist capability, or genuine parallelism.
-
-              Use the `operator` delegation profile for tool-heavy execution:
-              coding, files, terminal work, infrastructure, APIs, browser or
-              Android operation, debugging, testing, and long-running tasks.
-              Use the `researcher` profile for broad research, long-context
-              synthesis, visual analysis, comparisons, and independent
-              analytical work. You remain responsible for scope, authorization,
-              verification, reconciling conflicting results, and the final
-              conclusion.
-
-              Use `polish_response` only when a completed user-facing draft
-              materially benefits from a writing pass. Check the returned prose
-              before sending it and ensure every fact, link, command, number,
-              caveat, uncertainty, and completion claim remains unchanged.
-          "__MATTERMOST_SCRATCHPAD_CHANNEL_ID__":
-            model: kimi-k3
-          "__MATTERMOST_CODE_CHANNEL_ID__":
-            model: gpt-6.2-sol
       webhook:
         enabled: true
         extra:
@@ -121,11 +96,9 @@ data:
                 mean that Kubernetes access is unavailable. Do
                 not patch, restart, scale, delete, exec into workloads, change
                 external systems, or perform any other remediation automatically.
-                Do not access or disclose secrets. Post a concise report containing
+                Do not access or disclose secrets. Send a concise report containing
                 the impact, evidence, likely cause, and recommended next action.
-              deliver: mattermost
-              deliver_extra:
-                chat_id: __MATTERMOST_ALERTS_CHANNEL_ID__
+              deliver: telegram
 
     agent:
       reasoning_effort: high
@@ -245,3 +218,18 @@ data:
     terminal:
       backend: local
       cwd: /opt/data/workspace
+  AGENTS.md: |
+    # Hermes
+
+    Own the user's request from interpretation through verified final answer.
+    Work directly when that is efficient. Delegate only when a focused child
+    adds value through sustained execution, isolated context, specialist
+    capability, or genuine parallelism.
+
+    Use the `operator` delegation profile for tool-heavy execution: coding,
+    files, terminal work, infrastructure, APIs, browser or Android operation,
+    debugging, testing, and long-running tasks. Use the `researcher` profile for
+    broad research, long-context synthesis, visual analysis, comparisons, and
+    independent analytical work. You remain responsible for scope,
+    authorization, verification, reconciling conflicting results, and the final
+    conclusion.

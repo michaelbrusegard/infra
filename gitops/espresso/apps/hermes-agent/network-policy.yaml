@@ -93,14 +93,6 @@ spec:
                 path: "/api/v1/.*"
     - toEndpoints:
         - matchLabels:
-            k8s:io.kubernetes.pod.namespace: mattermost
-            k8s:app: mattermost
-      toPorts:
-        - ports:
-            - port: "8065"
-              protocol: TCP
-    - toEndpoints:
-        - matchLabels:
             k8s:io.kubernetes.pod.namespace: mealie
             k8s:app: mealie
       toPorts:

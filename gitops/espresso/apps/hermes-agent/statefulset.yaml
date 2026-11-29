@@ -18,7 +18,7 @@ spec:
       annotations:
         configmap.reloader.stakater.com/reload: hermes-agent-bootstrap,hermes-agent-skills
         hermes.michaelbrusegard.com/netbird-setup-key: hermes-agent
-        secret.reloader.stakater.com/reload: hermes-agent-env,hermes-alert-webhook,hermes-media-client,hermes-viewer-auth,mattermost-integrations,mattermost-outputs,mealie-api
+        secret.reloader.stakater.com/reload: hermes-agent-env,hermes-alert-webhook,hermes-media-client,hermes-viewer-auth,mealie-api
       labels:
         app: hermes-agent
     spec:
@@ -116,10 +116,8 @@ spec:
               mkdir -p /opt/browser-files
               mkdir -p /opt/data/skills/android-automation /opt/data/skills/mealie /opt/data/skills/media /opt/data/skills/browser-navigation /opt/data/skills/browser-support /opt/data/skills/cluster-access /opt/data/skills/healthlog
               mkdir -p /opt/data/skills/data-science/jupyter-live-kernel
-              for file in /bootstrap-config/*; do
-                [ -f "$file" ] || continue
-                install -m 0644 "$file" "/opt/data/$(basename "$file")"
-              done
+              install -m 0644 /bootstrap-config/config.yaml /opt/data/config.yaml
+              install -m 0644 /bootstrap-config/AGENTS.md /opt/data/workspace/AGENTS.md
               rm -rf /opt/data/hindsight
               install -m 0755 /bootstrap-skills/android /opt/data/scripts/android
               install -m 0755 /bootstrap-skills/android-companion /opt/data/scripts/android-companion
@@ -147,34 +145,9 @@ spec:
               if [ -f /opt/data/skills/espresso-cluster/SKILL.md ]; then
                 mv /opt/data/skills/espresso-cluster/SKILL.md /opt/data/skills/espresso-cluster/SKILL.md.pvc-backup
               fi
-              sed -i "s/__MATTERMOST_ALERTS_CHANNEL_ID__/$MATTERMOST_ALERTS_CHANNEL_ID/g" /opt/data/config.yaml
-              sed -i "s/__MATTERMOST_HOME_CHANNEL_ID__/$MATTERMOST_HOME_CHANNEL_ID/g" /opt/data/config.yaml
-              sed -i "s/__MATTERMOST_CODE_CHANNEL_ID__/$MATTERMOST_CODE_CHANNEL_ID/g" /opt/data/config.yaml
-              sed -i "s/__MATTERMOST_SCRATCHPAD_CHANNEL_ID__/$MATTERMOST_SCRATCHPAD_CHANNEL_ID/g" /opt/data/config.yaml
               install -m 0640 /bootstrap-secret/.env /opt/data/.env
               chown -R 10000:10000 /opt/data
               chown 10000:10000 /opt/browser-files
-          env:
-            - name: MATTERMOST_ALERTS_CHANNEL_ID
-              valueFrom:
-                secretKeyRef:
-                  name: mattermost-outputs
-                  key: hermes_alerts_channel_id
-            - name: MATTERMOST_HOME_CHANNEL_ID
-              valueFrom:
-                secretKeyRef:
-                  name: mattermost-outputs
-                  key: hermes_home_channel_id
-            - name: MATTERMOST_CODE_CHANNEL_ID
-              valueFrom:
-                secretKeyRef:
-                  name: mattermost-outputs
-                  key: hermes_code_channel_id
-            - name: MATTERMOST_SCRATCHPAD_CHANNEL_ID
-              valueFrom:
-                secretKeyRef:
-                  name: mattermost-outputs
-                  key: hermes_stateless_channel_ids
           resources:
             requests:
               memory: 16Mi
@@ -254,44 +227,6 @@ spec:
               # Required by the SDK; NetBird strips client authorization and
               # authenticates the request using the pod's tunnel identity.
               value: netbird
-            - name: MATTERMOST_URL
-              value: http://mattermost.mattermost.svc.cluster.local:8065
-            - name: MATTERMOST_TOKEN
-              valueFrom:
-                secretKeyRef:
-                  name: mattermost-integrations
-                  key: HERMES_BOT_TOKEN
-            - name: MATTERMOST_ALLOWED_USERS
-              valueFrom:
-                secretKeyRef:
-                  name: mattermost-integrations
-                  key: HERMES_ALLOWED_USERS
-            - name: MATTERMOST_HOME_CHANNEL
-              valueFrom:
-                secretKeyRef:
-                  name: mattermost-outputs
-                  key: hermes_home_channel_id
-                  optional: true
-            - name: MATTERMOST_ALLOWED_CHANNELS
-              valueFrom:
-                secretKeyRef:
-                  name: mattermost-outputs
-                  key: hermes_allowed_channel_ids
-                  optional: true
-            - name: MATTERMOST_FREE_RESPONSE_CHANNELS
-              valueFrom:
-                secretKeyRef:
-                  name: mattermost-outputs
-                  key: hermes_free_response_channel_ids
-                  optional: true
-            - name: MATTERMOST_STATELESS_CHANNELS
-              valueFrom:
-                secretKeyRef:
-                  name: mattermost-outputs
-                  key: hermes_stateless_channel_ids
-                  optional: true
-            - name: MATTERMOST_REPLY_MODE
-              value: thread
             - name: MEALIE_URL
               value: http://mealie.mealie.svc.cluster.local:9000
             - name: MEALIE_API_TOKEN
