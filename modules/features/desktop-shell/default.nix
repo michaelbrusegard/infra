@@ -439,6 +439,42 @@ in
         # running shell without naming its path.
         xdg.configFile.quickshell.source = shellDir;
 
+        # Hyprland's dialogs (app not responding, permissions) and its screen
+        # share picker draw with hyprtoolkit, so they take the shell's look
+        # from Theme.qml. The line is the shell's 8% white hairline, made
+        # opaque because hyprtoolkit draws on black.
+        xdg.configFile."hypr/hyprtoolkit.conf".text =
+          let
+            rgb = hex: "rgb(${lib.removePrefix "#" hex})";
+            text = rgb palette.colors.text;
+            accent = rgb palette.colors.${palette.accent};
+          in
+          ''
+            background = rgb(000000)
+            base = rgb(0c0c0f)
+            alternate_base = rgb(141414)
+            text = ${text}
+            bright_text = ${text}
+            link_text = ${accent}
+            accent = ${accent}
+            accent_secondary = ${accent}
+            rounding_large = 22
+            rounding_small = 12
+            font_family = Geist
+            font_family_monospace = GeistMono Nerd Font
+            icon_theme = Papirus-Dark
+          '';
+
+        # The same windows get the shell's panel corners and hairline in place
+        # of the lavender window border.
+        wayland.windowManager.hyprland.settings.window_rule = [
+          {
+            match.class = "^(hyprland-dialog|hyprland-share-picker)$";
+            rounding = 22;
+            border_color = "rgba(ffffff14) rgba(ffffff14)";
+          }
+        ];
+
         systemd.user.services.desktop-shell = {
           Unit = {
             Description = "Desktop shell";
