@@ -18,6 +18,7 @@
       graphical
       desktop-shell
       desktop-theme
+      fleet
       folio
       gaming
       gnome-keyring
