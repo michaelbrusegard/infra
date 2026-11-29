@@ -94,7 +94,7 @@
     hyprland.url = "github:hyprwm/Hyprland";
     t3code = {
       url = "github:omarcresp/t3code-flake";
-      inputs.nixpkgs.follows = "nixpkgs-unstable";
+      inputs.nixpkgs.follows = "nixpkgs";
     };
     # Daily-updated agent harnesses. Its own nixpkgs keeps the binary cache.
     llm-agents.url = "github:numtide/llm-agents.nix";
