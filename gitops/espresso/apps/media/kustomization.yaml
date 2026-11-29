@@ -9,6 +9,7 @@ resources:
   - radarr-statefulset.yaml
   - sonarr-statefulset.yaml
   - arr-config.yaml
+  - sonarr-preair.yaml
   - bazarr-statefulset.yaml
   - musicgrabber-statefulset.yaml
   - navidrome-statefulset.yaml
@@ -31,6 +32,10 @@ configMapGenerator:
     namespace: media
     files:
       - sync.py=scripts/arr-config-sync.py
+  - name: sonarr-preair
+    namespace: media
+    files:
+      - preair.py=scripts/sonarr-preair.py
   - name: music-tagger-config
     namespace: media
     files:
