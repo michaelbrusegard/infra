@@ -71,6 +71,10 @@
 
       environment.persistence.${persistPath} = {
         hideMounts = true;
+        # GIO counts every bind mount as a system mount and refuses to trash on
+        # one unless it is marked x-gvfs-trash. The home trash is on the tmpfs
+        # root, so without this nothing in a persisted folder can be trashed.
+        allowTrash = true;
         directories = baseDirectories ++ bluetoothDirectories ++ dhcpcdDirectories;
         files = persistedFiles;
         users = lib.filterAttrs (user: _: builtins.elem user users) userPersistence;
