@@ -22,6 +22,7 @@ class FakeAPI:
         ]
         self.settings = {"endpoint": "", "proxy_address": ""}
         self.providers = []
+        self.guardrails = []
         self.policies = []
         self.tokens = []
 
@@ -35,18 +36,19 @@ class FakeAPI:
             return copy.deepcopy(self.settings)
         for resource, rows in [
             ("providers", self.providers),
+            ("guardrails", self.guardrails),
             ("policies", self.policies),
         ]:
             base = "/agent-network/" + resource
             if path == base and method == "GET":
                 return copy.deepcopy(rows)
             if path == base and method == "POST":
-                row = {**body, "id": resource + str(len(rows))}
+                row = {**copy.deepcopy(body), "id": resource + str(len(rows))}
                 rows.append(row)
                 return copy.deepcopy(row)
             if path.startswith(base + "/") and method == "PUT":
                 row = next(row for row in rows if row["id"] == path.rsplit("/", 1)[1])
-                row.update(body)
+                row.update(copy.deepcopy(body))
                 return copy.deepcopy(row)
         if path == "/reverse-proxies/proxy-tokens":
             if method == "POST":
@@ -103,6 +105,33 @@ class BootstrapTests(unittest.TestCase):
         self.assertEqual(len(self.api.policies), 3)
         self.assertEqual(len(self.api.tokens), 1)
         self.assert_no_mutation()
+
+    def test_shared_policy_gets_the_declared_guardrail(self):
+        self.run_bootstrap()
+        guardrail = self.api.guardrails[0]
+        self.assertEqual(guardrail["name"], "Shared AI models")
+        self.assertNotIn(
+            "gpt-image-2.6-sunburst",
+            guardrail["checks"]["model_allowlist"]["models"],
+        )
+        self.assertEqual(self.api.policies[0]["guardrail_ids"], [guardrail["id"]])
+        self.assertNotIn("guardrails", self.api.policies[0])
+        self.assertEqual(self.api.policies[1]["guardrail_ids"], [])
+
+    def test_dashboard_model_changes_return_to_the_declared_list(self):
+        self.run_bootstrap()
+        guardrail = self.api.guardrails[0]
+        guardrail["checks"]["model_allowlist"]["models"].append("gpt-image-2.6-flare")
+        self.api.policies[0].update({"enabled": False})
+        self.api.calls.clear()
+        self.run_bootstrap()
+        writes = [(m, path) for m, path, _ in self.api.calls if m != "GET"]
+        self.assertEqual(writes, [("PUT", "/agent-network/guardrails/" + guardrail["id"])])
+        self.assertEqual(
+            self.api.guardrails[0]["checks"],
+            self.config["guardrails"][0]["checks"],
+        )
+        self.assertFalse(self.api.policies[0]["enabled"])
 
     def test_missing_group_waits_without_changing_account(self):
         self.api.groups.pop()

@@ -1,17 +1,47 @@
 {
   "endpoint": "ai.asgard.michaelbrusegard.com",
+  "guardrails": [
+    {
+      "name": "Shared AI models",
+      "description": "",
+      "checks": {
+        "model_allowlist": {
+          "enabled": true,
+          "models": [
+            "gpt-6.1-sol",
+            "gpt-6.1-terra",
+            "gpt-6.2-sol",
+            "kimi-k3.1-pro"
+          ]
+        },
+        "prompt_capture": {
+          "enabled": false,
+          "redact_pii": false
+        }
+      }
+    }
+  ],
   "policies": [
     {
       "name": "Shared AI Access",
-      "source_groups": ["AI"]
+      "source_groups": [
+        "AI"
+      ],
+      "guardrails": [
+        "Shared AI models"
+      ]
     },
     {
       "name": "Hermes AI Access",
-      "source_groups": ["Hermes Egress"]
+      "source_groups": [
+        "Hermes Egress"
+      ]
     },
     {
       "name": "Admin AI Access",
-      "source_groups": ["Admins"]
+      "source_groups": [
+        "Admins"
+      ]
     }
   ],
   "provider": {

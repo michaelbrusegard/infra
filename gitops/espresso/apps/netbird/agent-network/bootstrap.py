@@ -92,6 +92,20 @@ def configure_provider(api, desired, upstream_key, state_path):
     return provider
 
 
+def configure_guardrails(api, desired):
+    path = "/agent-network/guardrails"
+    existing = api("GET", path)
+    ids = {}
+    for guardrail in desired:
+        row = named(existing, guardrail["name"])
+        if row is None:
+            row = api("POST", path, guardrail)
+        elif any(row.get(key) != value for key, value in guardrail.items()):
+            row = api("PUT", f"{path}/{quote(row['id'], safe='')}", guardrail)
+        ids[guardrail["name"]] = row["id"]
+    return ids
+
+
 def registration_is_valid(token_path, tokens):
     try:
         token, token_id = token_path.read_text().splitlines()
@@ -140,20 +154,24 @@ def reconcile(api, config, upstream_key, token_path):
         upstream_key,
         token_path.with_name("provider-key.sha256"),
     )
+    guardrails = configure_guardrails(api, config.get("guardrails", []))
     policies = api("GET", "/agent-network/policies")
     for desired in config["policies"]:
         if named(policies, desired["name"]) is None:
+            fields = {key: value for key, value in desired.items() if key != "guardrails"}
             api(
                 "POST",
                 "/agent-network/policies",
                 {
-                    **desired,
+                    **fields,
                     "enabled": True,
                     "source_groups": [
                         groups[name] for name in desired["source_groups"]
                     ],
                     "destination_provider_ids": [provider["id"]],
-                    "guardrail_ids": [],
+                    "guardrail_ids": [
+                        guardrails[name] for name in desired.get("guardrails", [])
+                    ],
                 },
             )
 
