@@ -239,6 +239,18 @@ in
 
       qs = cmd: "${lib.getExe pkgs.quickshell} ipc call ${cmd}";
 
+      # Copies the hex of the colour under the pointer and says so in a
+      # notification. Hyprland binds call it by name.
+      pickColour = pkgs.writeShellApplication {
+        name = "pick-colour";
+        runtimeInputs = with pkgs; [
+          hyprpicker
+          wl-clipboard
+          libnotify
+        ];
+        text = "exec hyprpicker --autocopy --notify";
+      };
+
       shortcuts = pkgs.writeShellApplication {
         name = "keyboard-shortcuts";
         runtimeInputs = [
@@ -333,6 +345,16 @@ in
               ${lib.getExe pkgs.libnotify} -a Reminders "Could not set the reminder" "$when"
             fi
           '';
+        };
+        pick-colour = {
+          title = "Pick Colour";
+          description = "Copy the colour under the pointer";
+          keywords = [
+            "color picker"
+            "eyedropper"
+            "hex"
+          ];
+          run = "exec ${lib.getExe pickColour}";
         };
         record-with-audio = {
           title = "Record Screen with Audio";
@@ -440,6 +462,7 @@ in
         home.packages = [
           pkgs.quickshell
           capture
+          pickColour
           agenda
           shortcuts
         ];
