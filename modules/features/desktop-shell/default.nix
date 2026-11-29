@@ -73,6 +73,7 @@ let
       session,
       capture ? "",
       agenda ? "",
+      fleet ? "",
       nvidiaSmi ? "",
       worldClocks ? [ ],
       chargeLimit ? 100,
@@ -135,6 +136,7 @@ let
             readonly property string gdbus: ${str (lib.getExe' pkgs.glib.bin "gdbus")}
             readonly property string capture: ${str capture}
             readonly property string agenda: ${str agenda}
+            readonly property string fleet: ${str fleet}
             readonly property string nvidiaSmi: ${str nvidiaSmi}
             readonly property var worldClocks: ${builtins.toJSON worldClocks}
             readonly property int chargeLimit: ${toString chargeLimit}
@@ -248,6 +250,7 @@ in
         session = [ ];
         capture = lib.getExe capture;
         agenda = lib.getExe agenda;
+        fleet = lib.getExe pkgs.fleet;
         inherit (config.local.desktopShell) bar worldClocks;
         chargeLimit = osConfig.local.battery.chargeLimit or 100;
         nvidiaSmi = lib.optionalString osConfig.hardware.nvidia.enabled (
@@ -467,6 +470,7 @@ in
         "recording"
         "resources"
         "weather"
+        "updates"
         "tray"
         "wifi"
         "bluetooth"
@@ -522,6 +526,7 @@ in
         right = region [
           "resources"
           "weather"
+          "updates"
           "tray"
           "wifi"
           "bluetooth"
