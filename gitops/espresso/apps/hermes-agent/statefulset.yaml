@@ -8,7 +8,7 @@ spec:
   updateStrategy:
     type: RollingUpdate
     rollingUpdate:
-      partition: 0
+      partition: 1
   selector:
     matchLabels:
       app: hermes-agent
