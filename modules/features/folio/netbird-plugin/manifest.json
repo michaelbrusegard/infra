@@ -1,0 +1,8 @@
+{
+  "folio": 1,
+  "requires": ["netbird", "jq", "ssh"],
+  "poll": { "command": ["./machines"] },
+  "section": { "title": "NetBird", "rows": "opened" },
+  "view": { "title": "NetBird", "label": "Machines", "icon": "tailnet",
+            "empty": "No machines are online" }
+}

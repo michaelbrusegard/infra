@@ -11,6 +11,7 @@
     console
     disko
     desktop-shell
+    folio
     fonts
     gaming
     gtk

@@ -1,7 +1,13 @@
 let
-  inherit (import ./theme/_palette.nix) colors accent;
+  inherit (import ../theme/_palette.nix) colors accent;
 in
 {
+  # Folio opens servers (the NetBird machines, sftp:// typed in the path bar)
+  # through GVfs, and without its daemon every such mount fails.
+  flake.modules.nixos.folio = {
+    services.gvfs.enable = true;
+  };
+
   flake.modules.homeManager.folio =
     {
       pkgs,
@@ -56,6 +62,13 @@ in
 
       xdg = {
         mimeApps.defaultApplications."inode/directory" = [ "folio.desktop" ];
+
+        # A plugin here replaces the packaged one of the same id: the Tailnet
+        # section goes, and NetBird's machines take its place.
+        dataFile = {
+          "folio/plugins/tailscale/manifest.json".text = builtins.toJSON { folio = 1; };
+          "folio/plugins/netbird".source = ./netbird-plugin;
+        };
 
         # Folio takes its colours from the current Omarchy theme. Only the keys
         # it reads; it derives the rest from these.

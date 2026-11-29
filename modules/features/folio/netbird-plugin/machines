@@ -1,0 +1,24 @@
+#!/bin/sh
+# Lists the connected NetBird peers, each opening over SFTP by its short name,
+# so a Host entry in the SSH config gives it its user and key. NetBird names a
+# peer whose name is taken (a proxy, a pod) after the end of its address;
+# those are services, not machines, and are left out. Folio may accept the
+# host key only where SSH goes through NetBird, which has already made sure
+# who is on the other end.
+tab=$(printf '\t')
+netbird status --json | jq -r '
+  .peers.details[]
+  | select(.status == "Connected")
+  | (.netbirdIp | split(".")) as $ip
+  | (.fqdn | split(".")[0]) as $name
+  | select($name | endswith("-\($ip[2])-\($ip[3])") | not)
+  | [$name, .fqdn, .netbirdIp, .connectionType] | @tsv' |
+  while IFS=$tab read -r name fqdn ip how; do
+    host=$(ssh -G "$name" 2>/dev/null | sed -n 's/^hostname //p')
+    verified=false
+    case $host in "$name" | "$fqdn") verified=true ;; esac
+    jq -cn --arg name "$name" --arg fqdn "$fqdn" --arg ip "$ip" --arg how "$how" --argjson verified "$verified" \
+      '{id: $fqdn, name: $name, icon: "peer", subtitle: $how,
+        details: [["Host", $fqdn], ["Address", $ip]],
+        open: {mount: "sftp://\($name)/", verified: $verified}}'
+  done | jq -cs '{items: sort_by(.name | ascii_downcase)}'
