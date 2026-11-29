@@ -15,6 +15,12 @@ in
         name = "Folio";
         class = "^folio";
         keys = {
+          "H / J / K / L" = "Move, as the arrows";
+          "G G / Shift+G" = "First or last item";
+          "V" = "Select while moving, until V or Escape";
+          "D D" = "Move to the trash";
+          "Y / X / P" = "Copy, cut, paste";
+          "U" = "Undo";
           "Space" = "Preview";
           "Backspace" = "Up a folder";
           "Cmd+L" = "Type a path";

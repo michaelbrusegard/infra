@@ -26,6 +26,11 @@ stdenv.mkDerivation (finalAttrs: {
     hash = "sha256-J7T5Y4UVLwIVdopGennJXKY5HzPMrwUOkdcG1rt33zc=";
   };
 
+  # Folio moves only with the arrows; this adds Vim's keys outside text
+  # fields (hjkl, gg, G, v, and dd, y, x, p, u for its own shortcuts), and
+  # Home and End in its views.
+  patches = [ ./vim-keys.patch ];
+
   nativeBuildInputs = [
     cmake
     pkg-config

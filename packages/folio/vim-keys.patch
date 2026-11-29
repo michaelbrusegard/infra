@@ -1,0 +1,332 @@
+diff --git a/src/FolderPane.qml b/src/FolderPane.qml
+index 17e22e8..236eebe 100644
+--- a/src/FolderPane.qml
++++ b/src/FolderPane.qml
+@@ -172,18 +172,28 @@ FocusScope {
+     }
+ 
+     Shortcut { sequence: "Space"; enabled: pane.fileKeys; onActivated: backend.togglePreview(pane.current.path || "") }
+-    Shortcut { sequences: [StandardKey.Copy]; enabled: pane.fileKeys; onActivated: fileOps.copy(pane.selectedPaths()) }
++    Shortcut { id: copyKey; sequences: [StandardKey.Copy]; enabled: pane.fileKeys; onActivated: fileOps.copy(pane.selectedPaths()) }
+     // Ctrl+X alone: StandardKey.Cut is Shift+Delete too on Linux, which
+     // deletes for good here.
+-    Shortcut { sequence: "Ctrl+X"; enabled: pane.fileKeys; onActivated: fileOps.cut(pane.selectedPaths()) }
+-    Shortcut { sequences: [StandardKey.Paste]; enabled: pane.fileKeys; onActivated: fileOps.paste(backend.path) }
++    Shortcut { id: cutKey; sequence: "Ctrl+X"; enabled: pane.fileKeys; onActivated: fileOps.cut(pane.selectedPaths()) }
++    Shortcut { id: pasteKey; sequences: [StandardKey.Paste]; enabled: pane.fileKeys; onActivated: fileOps.paste(backend.path) }
+     // "Yank": the selected path (or the folder's) as text, for a terminal.
+     Shortcut { sequence: "Ctrl+Shift+C"; enabled: pane.fileKeys; onActivated: { const paths = pane.selectedPaths(); fileOps.yank(paths.length > 0 ? paths : [backend.path]) } }
+-    Shortcut { sequence: "Delete"; enabled: pane.fileKeys; onActivated: pane.deleteSelected() }
++    Shortcut { id: trashKey; sequence: "Delete"; enabled: pane.fileKeys; onActivated: pane.deleteSelected() }
+     // Shift+Delete skips the trash, after asking.
+     Shortcut { sequence: "Shift+Del"; enabled: pane.fileKeys; onActivated: pane.confirmDelete(pane.selectedPaths()) }
+     Shortcut { sequence: "F2"; enabled: pane.fileKeys && !pane.inTrash; onActivated: if (pane.current.path) pane.openRename(pane.current) }
+-    Shortcut { sequence: "Ctrl+Z"; enabled: pane.paneKeys; onActivated: fileOps.undo() }
++    Shortcut { id: undoKey; sequence: "Ctrl+Z"; enabled: pane.paneKeys; onActivated: fileOps.undo() }
++    // Vim's verbs (VimKeys) are these shortcuts, fired by the pane the
++    // keyboard is in as if their own keys were pressed.
++    Connections {
++        target: vimKeys
++        function onCommand(name, window) {
++            const shortcut = { trash: trashKey, copy: copyKey, cut: cutKey, paste: pasteKey, undo: undoKey }[name]
++            if (window === pane.Window.window && shortcut && shortcut.enabled)
++                shortcut.activated()
++        }
++    }
+     Shortcut { sequences: ["Ctrl+Shift+Z", "Ctrl+Y"]; enabled: pane.paneKeys; onActivated: fileOps.redo() }
+     Shortcut { sequences: [StandardKey.SelectAll]; enabled: pane.keys; onActivated: backend.folder.selectAll() }
+     // Escape stops file work under way; otherwise it dismisses a problem
+diff --git a/src/HelpOverlay.qml b/src/HelpOverlay.qml
+index ad34dbe..36eb2c2 100644
+--- a/src/HelpOverlay.qml
++++ b/src/HelpOverlay.qml
+@@ -38,7 +38,8 @@ Rectangle {
+     readonly property bool mirrored: LayoutMirroring.enabled
+     property var groups: [
+         { title: qsTr("Moving around"), shortcuts: [
+-            [qsTr("Move the selection"), [["←", "↑", "→", "↓"]]],
++            [qsTr("Move the selection"), [["←", "↑", "→", "↓"], ["H", "J", "K", "L"]]],
++            [qsTr("First or last item"), [["Home"], ["End"], ["G", "G"], ["Shift", "G"]]],
+             [qsTr("Into a folder / back out"), mirrored ? [["←"], ["→"]] : [["→"], ["←"]]],
+             [qsTr("A screenful up or down"), [["Page Up"], ["Page Down"]]],
+             [qsTr("Open"), [["⏎"]]],
+@@ -51,21 +52,21 @@ Rectangle {
+             [qsTr("Sidebar, panes and details"), [["Tab"], ["Shift", "Tab"]]]
+         ]},
+         { title: qsTr("Selecting"), shortcuts: [
+-            [qsTr("Select a range"), [["Shift", "~" + qsTr("click")], ["Shift", "↑↓"]]],
++            [qsTr("Select a range"), [["Shift", "~" + qsTr("click")], ["Shift", "↑↓"], ["V"]]],
+             [qsTr("Add or remove one"), [["Alt", "~" + qsTr("click")]]],
+             [qsTr("Select with a rectangle"), [["~" + qsTr("drag on empty space")]]],
+             [qsTr("Select everything"), [["Ctrl", "A"]]]
+         ]},
+         { title: qsTr("Files"), shortcuts: [
+-            [qsTr("Copy, cut, paste"), [["Ctrl", "C"], ["Ctrl", "X"], ["Ctrl", "V"]]],
++            [qsTr("Copy, cut, paste"), [["Ctrl", "C"], ["Ctrl", "X"], ["Ctrl", "V"], ["Y"], ["X"], ["P"]]],
+             [qsTr("Copy the path as text"), [["Ctrl", "Shift", "C"]]],
+             [qsTr("Rename"), [["F2"]]],
+             [qsTr("Duplicate"), [["Ctrl", "Shift", "D"]]],
+             [qsTr("New folder"), [["Ctrl", "Shift", "N"]]],
+             [qsTr("Preview the selected file"), [["Space"]]],
+-            [qsTr("Move to the trash"), [["Delete"]]],
++            [qsTr("Move to the trash"), [["Delete"], ["D", "D"]]],
+             [qsTr("Delete permanently (asks first)"), [["Shift", "Delete"]]],
+-            [qsTr("Undo / redo"), [["Ctrl", "Z"], ["Ctrl", "Shift", "Z"]]],
++            [qsTr("Undo / redo"), [["Ctrl", "Z"], ["Ctrl", "Shift", "Z"], ["U"]]],
+             [qsTr("Pin or unpin the folder"), [["Ctrl", "P"]]],
+             [qsTr("Everything else"), [["~" + qsTr("right-click")], ["Alt", "⏎"]]],
+             [qsTr("Stop the work under way"), [["Escape"]]]
+diff --git a/src/Selecting.qml b/src/Selecting.qml
+index 2ef38e1..1ad2fde 100644
+--- a/src/Selecting.qml
++++ b/src/Selecting.qml
+@@ -74,17 +74,20 @@ QtObject {
+     // row so the one paged from stays in sight.
+     property int pageStep: 1
+ 
+-    // Page Up and Page Down move the cursor a screenful, selecting what it
+-    // lands on; with Shift they extend the selection, as Shift+arrows do.
+-    // Returns whether the key was one of them.
++    // Page Up and Page Down move the cursor a screenful, and Home and End to
++    // the first and last item, selecting what it lands on; with Shift they
++    // extend the selection, as Shift+arrows do. Returns whether the key was
++    // one of them.
+     function page(event) {
+-        if (event.key !== Qt.Key_PageUp && event.key !== Qt.Key_PageDown)
++        const steps = { [Qt.Key_PageUp]: -pageStep, [Qt.Key_PageDown]: pageStep,
++                        [Qt.Key_Home]: -view.count, [Qt.Key_End]: view.count }
++        if (!(event.key in steps) || (event.modifiers & (Qt.ControlModifier | Qt.AltModifier)))
+             return false
+         event.accepted = true
+         if (view.count === 0)
+             return true
+         const from = Math.max(0, view.currentIndex)
+-        const to = Math.max(0, Math.min(view.count - 1, from + (event.key === Qt.Key_PageUp ? -pageStep : pageStep)))
++        const to = Math.max(0, Math.min(view.count - 1, from + steps[event.key]))
+         if (event.modifiers & Qt.ShiftModifier)
+             extendTo(to)
+         else
+diff --git a/src/main.cpp b/src/main.cpp
+index ad29338..c37896c 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -23,6 +23,7 @@
+ #include "theme.h"
+ #include "thumbnails.h"
+ #include "translator.h"
++#include "vimkeys.h"
+ #include "windows.h"
+ 
+ // Accepts a path, a file:// URI (how launchers and xdg-open pass folders),
+@@ -43,6 +44,9 @@ static QString startPath(const QStringList &args, QString *select) {
+     return QDir::homePath();
+ }
+ 
++// One for the process: every window's keys go through it.
++static VimKeys *vimKeys = nullptr;
++
+ static void setUp(QGuiApplication &app) {
+     app.setApplicationName("folio");
+     // Settings (the chosen view) go to ~/.config/folio/folio.conf.
+@@ -53,6 +57,8 @@ static void setUp(QGuiApplication &app) {
+     qmlRegisterType<FolderModel>("Folio", 1, 0, "FolderModel");
+     qmlRegisterType<DragPicture>("Folio", 1, 0, "DragPicture");
+     qmlRegisterType<KineticScroll>("Folio", 1, 0, "KineticScroll");
++    vimKeys = new VimKeys(&app);
++    app.installEventFilter(vimKeys);
+ }
+ 
+ // `folio preview [--hidden] [--sort name|kind|modified|oldest|size] [--follow] FILE`:
+@@ -142,6 +148,7 @@ struct Session {
+         engine.rootContext()->setContextProperty("theme", &theme);
+         engine.rootContext()->setContextProperty("places", &places);
+         engine.rootContext()->setContextProperty("plugins", &plugins);
++        engine.rootContext()->setContextProperty("vimKeys", vimKeys);
+     }
+ };
+ 
+diff --git a/src/vimkeys.cpp b/src/vimkeys.cpp
+new file mode 100644
+index 0000000..74c2869
+--- /dev/null
++++ b/src/vimkeys.cpp
+@@ -0,0 +1,139 @@
++#include "vimkeys.h"
++
++#include <QGuiApplication>
++#include <QInputMethodQueryEvent>
++#include <QKeyEvent>
++
++// As long as Vim waits for the rest of a sequence (its timeoutlen).
++static constexpr qint64 sequenceTimeout = 1000;
++
++// Whether the keyboard is typing into something: a text field answers the
++// input method, and letters are its own.
++static bool typing() {
++    QObject *focus = QGuiApplication::focusObject();
++    if (!focus)
++        return false;
++    QInputMethodQueryEvent query(Qt::ImEnabled);
++    QCoreApplication::sendEvent(focus, &query);
++    return query.value(Qt::ImEnabled).toBool();
++}
++
++static bool vimKey(int key) {
++    switch (key) {
++    case Qt::Key_H: case Qt::Key_J: case Qt::Key_K: case Qt::Key_L:
++    case Qt::Key_G: case Qt::Key_D: case Qt::Key_Y: case Qt::Key_X:
++    case Qt::Key_P: case Qt::Key_U: case Qt::Key_V:
++        return true;
++    default:
++        return false;
++    }
++}
++
++void VimKeys::move(QObject *window, int key, Qt::KeyboardModifiers modifiers, bool autoRepeat) {
++    for (const QEvent::Type type : {QEvent::KeyPress, QEvent::KeyRelease}) {
++        QKeyEvent mapped(type, key, modifiers, QString(), autoRepeat);
++        QCoreApplication::sendEvent(window, &mapped);
++    }
++}
++
++bool VimKeys::eventFilter(QObject *watched, QEvent *event) {
++    const QEvent::Type type = event->type();
++    if (type != QEvent::KeyPress && type != QEvent::KeyRelease && type != QEvent::ShortcutOverride)
++        return QObject::eventFilter(watched, event);
++    const auto *key = static_cast<QKeyEvent *>(event);
++    const Qt::KeyboardModifiers modifiers = key->modifiers() & ~Qt::KeypadModifier;
++    const bool plain = !(modifiers & ~Qt::ShiftModifier);
++    if (m_pending && m_since.hasExpired(sequenceTimeout))
++        m_pending = 0;
++
++    // While a sequence waits, a letter is its second key, never one of the
++    // window's own single-letter shortcuts (Q closes the window).
++    if (type == QEvent::ShortcutOverride) {
++        if (m_pending && plain && !key->text().isEmpty() && key->text().at(0).isLetter()) {
++            event->accept();
++            return true;
++        }
++        return QObject::eventFilter(watched, event);
++    }
++
++    // A key comes to the window first and is then passed to the item with
++    // focus; it's taken once, on its way into the window.
++    if (!watched->isWindowType())
++        return QObject::eventFilter(watched, event);
++    if (!plain || typing()) {
++        m_pending = 0;
++        m_visual = false;
++        return QObject::eventFilter(watched, event);
++    }
++    if (watched != m_window) {
++        m_window = watched;
++        m_pending = 0;
++        m_visual = false;
++    }
++    if (!vimKey(key->key())) {
++        if (type == QEvent::KeyPress) {
++            m_pending = 0;
++            if (key->key() == Qt::Key_Escape)
++                m_visual = false;
++        }
++        return QObject::eventFilter(watched, event);
++    }
++    const bool shift = modifiers & Qt::ShiftModifier;
++    const bool upper = shift && key->key() != Qt::Key_G && !(key->key() >= Qt::Key_H && key->key() <= Qt::Key_L);
++    // Shift with a verb is another Vim command than this file manager has.
++    if (upper)
++        return QObject::eventFilter(watched, event);
++    // Releases are taken with their presses.
++    if (type == QEvent::KeyRelease)
++        return true;
++
++    const int pressed = key->key();
++    const bool repeat = key->isAutoRepeat();
++    if (m_pending) {
++        // The second key of a sequence; any other key ends it unused.
++        const int first = m_pending;
++        m_pending = 0;
++        if (repeat || pressed != first || shift)
++            return true;
++        if (pressed == Qt::Key_G)
++            move(watched, Qt::Key_Home, m_visual ? Qt::ShiftModifier : Qt::NoModifier, false);
++        else
++            emit command(QStringLiteral("trash"), watched);
++        return true;
++    }
++
++    const Qt::KeyboardModifiers extend = m_visual ? Qt::ShiftModifier : modifiers;
++    switch (pressed) {
++    case Qt::Key_H: move(watched, Qt::Key_Left, extend, repeat); return true;
++    case Qt::Key_J: move(watched, Qt::Key_Down, extend, repeat); return true;
++    case Qt::Key_K: move(watched, Qt::Key_Up, extend, repeat); return true;
++    case Qt::Key_L: move(watched, Qt::Key_Right, extend, repeat); return true;
++    default: break;
++    }
++    // Held down, a verb acts once: a held d would otherwise trash file
++    // after file.
++    if (repeat)
++        return true;
++    if (pressed == Qt::Key_G && shift) {
++        move(watched, Qt::Key_End, m_visual ? Qt::ShiftModifier : Qt::NoModifier, false);
++        return true;
++    }
++    if (pressed == Qt::Key_V) {
++        m_visual = !m_visual;
++        return true;
++    }
++    // In visual mode d acts on the selection at once, as Vim's does.
++    if (pressed == Qt::Key_G || (pressed == Qt::Key_D && !m_visual)) {
++        m_pending = pressed;
++        m_since.start();
++        return true;
++    }
++    const char *name = pressed == Qt::Key_D ? "trash"
++                       : pressed == Qt::Key_Y ? "copy"
++                       : pressed == Qt::Key_X ? "cut"
++                       : pressed == Qt::Key_P ? "paste"
++                                              : "undo";
++    m_visual = false;
++    emit command(QString::fromLatin1(name), watched);
++    return true;
++}
+diff --git a/src/vimkeys.h b/src/vimkeys.h
+new file mode 100644
+index 0000000..6e98a1b
+--- /dev/null
++++ b/src/vimkeys.h
+@@ -0,0 +1,34 @@
++#pragma once
++
++#include <QElapsedTimer>
++#include <QObject>
++
++// Vim's keys, anywhere but in a text field. h, j, k and l are the arrows
++// (with Shift, they extend the selection as Shift+arrows do), gg is Home and
++// G is End: each is sent on as the key it stands for, so every list, menu and
++// dialog that answers the arrows answers these too. dd, y, x, p and u are
++// Delete, Copy, Cut, Paste and Undo: a folder pane fires its own shortcut for
++// each (see FolderPane.qml), so they do just what those keys do. v selects
++// while moving until v or Escape, or until a verb uses the selection.
++class VimKeys : public QObject {
++    Q_OBJECT
++
++public:
++    using QObject::QObject;
++
++signals:
++    // "trash", "copy", "cut", "paste" or "undo", for the panes in `window`.
++    void command(const QString &name, QObject *window);
++
++protected:
++    bool eventFilter(QObject *watched, QEvent *event) override;
++
++private:
++    void move(QObject *window, int key, Qt::KeyboardModifiers modifiers, bool autoRepeat);
++
++    // The first key of gg or dd, while it waits for the second.
++    int m_pending = 0;
++    QElapsedTimer m_since;
++    bool m_visual = false;
++    QObject *m_window = nullptr;
++};
