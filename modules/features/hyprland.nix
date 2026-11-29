@@ -222,6 +222,21 @@
       };
 
       systemd.user.services = {
+        # Kept running so the draw-on-screen key shows the overlay at once.
+        wayscriber = {
+          Unit = {
+            Description = "Wayscriber screen annotation";
+            PartOf = [ "graphical-session.target" ];
+            After = [ "graphical-session.target" ];
+          };
+          Service = {
+            ExecStart = "${lib.getExe pkgs.wayscriber} --daemon --no-tray";
+            Restart = "on-failure";
+            RestartSec = 3;
+          };
+          Install.WantedBy = [ "graphical-session.target" ];
+        };
+
         # Started by the keyboard's udev rule each time it enumerates.
         wooting-60he-v2-gaming = {
           Unit.Description = "Resend gaming mode to the Wooting 60HE v2";
@@ -445,6 +460,7 @@
             (bind "Start or stop a screen recording" "CTRL + SHIFT + 5" (exec "qs ipc call recorder toggle"))
             (bind "Copy text or a QR code from the screen" "CTRL + SHIFT + 2" (exec "screen-capture text"))
             (bind "Pick a colour" "XF86Launch1" (exec "${lib.getExe pkgs.hyprpicker} -a"))
+            (bind "Draw on screen" "SUPER + ALT + D" (exec "${lib.getExe pkgs.wayscriber} --daemon-toggle"))
             # T3 Code snapshot on both Shift keys. A key is not yet a modifier
             # when its own press is matched, so these fire only when the other
             # Shift is already held.
