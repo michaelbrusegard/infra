@@ -159,6 +159,9 @@ in
         hl.config({
           ecosystem = { no_update_news = true, no_donation_nag = true },
           animations = { enabled = false },
+          -- No X clients here, and PipeWire's bell module crashes when the
+          -- greeter's Xwayland goes away at login.
+          xwayland = { enabled = false },
           input = { kb_variant = "mac", repeat_rate = 65, repeat_delay = 150 },
           misc = {
             disable_hyprland_logo = true,
