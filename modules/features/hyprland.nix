@@ -58,6 +58,7 @@
       pkgs,
       lib,
       osConfig,
+      homePersistenceRoot ? null,
       ...
     }:
     let
@@ -190,13 +191,33 @@
       ];
     in
     {
-      home.packages = [ pkgs.wl-clipboard ];
+      home = {
+        packages = [ pkgs.wl-clipboard ];
 
-      home.sessionVariables = {
-        ELECTRON_OZONE_PLATFORM_HINT = "auto";
-        # Send GTK 3/4 file dialogs through the portal's file chooser.
-        GTK_USE_PORTAL = "1";
-        GDK_DEBUG = "portals";
+        # The NetBird tray writes its preferences here and shows its welcome
+        # window until they say it was finished; the server is set up by the
+        # system, so it is marked finished. Having set up autostart once keeps
+        # it from adding a second launch beside the service below.
+        activation.netbirdUiPreferences = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+          file="$HOME/.config/netbird/ui-preferences.json"
+          temp_file=$(mktemp)
+          { [ -f "$file" ] && cat "$file" || echo '{}'; } | ${lib.getExe pkgs.jq} \
+            '.onboardingCompleted = true | .autostartInitialized = true' > "$temp_file"
+          if [ ! -f "$file" ] || ! cmp -s "$temp_file" "$file"; then
+            $DRY_RUN_CMD install -D -m 0600 "$temp_file" "$file"
+          fi
+          rm -f "$temp_file"
+        '';
+
+        sessionVariables = {
+          ELECTRON_OZONE_PLATFORM_HINT = "auto";
+          # Send GTK 3/4 file dialogs through the portal's file chooser.
+          GTK_USE_PORTAL = "1";
+          GDK_DEBUG = "portals";
+        };
+      }
+      // lib.optionalAttrs (homePersistenceRoot != null) {
+        persistence.${homePersistenceRoot}.directories = [ ".config/netbird" ];
       };
 
       systemd.user.services = {

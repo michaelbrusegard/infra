@@ -36,6 +36,8 @@ in
           icon_theme = if isDarwin then "auto" else "Papirus-Dark";
         });
         font.normal.family = "Geist";
+        # Opened from its key; its settings are a launcher command.
+        tray.enabled = false;
         telemetry.system_info = false;
         # Nix updates it, not Vicinae.
         updates.show_notice = false;
