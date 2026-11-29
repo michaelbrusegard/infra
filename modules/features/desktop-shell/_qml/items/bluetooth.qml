@@ -7,7 +7,7 @@ BarItem {
 
     readonly property var adapter: Bluetooth.defaultAdapter
     readonly property var linked: adapter?.devices.values.filter(d => d.connected) ?? []
-    readonly property bool searching: pinned && (adapter?.enabled ?? false)
+    readonly property bool searching: current && (adapter?.enabled ?? false)
 
     function deviceGlyph(icon) {
         if (icon.includes("headset") || icon.includes("headphone"))
@@ -38,7 +38,7 @@ BarItem {
 
     name: "bluetooth"
     shown: adapter !== null
-    viewWidth: 300
+    viewWidth: 440
 
     onSearchingChanged: reconcile()
 
@@ -56,61 +56,14 @@ BarItem {
         code: root.linked.length > 0 ? 0xF00B1 : root.adapter?.enabled ? 0xF00AF : 0xF00B2
     }
 
-    peek: Column {
-        spacing: 2
-
-        Label {
-            leftPadding: 4
-            font.weight: Font.DemiBold
-            text: "Bluetooth"
-        }
-
-        Label {
-            leftPadding: 4
-            visible: root.linked.length === 0
-            color: Theme.subtext
-            font.pixelSize: 12
-            text: root.adapter?.enabled ? "No devices connected" : "Off"
-        }
-
-        Repeater {
-            model: root.pinned ? [] : root.linked
-
-            Row {
-                required property var modelData
-
-                width: parent.width
-                leftPadding: 4
-                topPadding: 4
-                spacing: 8
-
-                Glyph {
-                    color: Theme.accent
-                    code: root.deviceGlyph(parent.modelData.icon)
-                }
-
-                Label {
-                    width: parent.width - 80
-                    font.pixelSize: 12
-                    text: parent.modelData.name
-                }
-
-                Label {
-                    color: Theme.subtext
-                    font.pixelSize: 12
-                    text: root.battery(parent.modelData)
-                }
-            }
-        }
-    }
-
-    panel: Column {
+    view: Column {
         spacing: 2
 
         Switch {
             width: parent.width
             glyph: 0xF00AF
             text: "Bluetooth"
+            detail: !root.adapter?.enabled ? "Off" : root.linked.length === 0 ? "Nothing connected" : root.linked.map(d => d.name).join(", ")
             checked: root.adapter?.enabled ?? false
             onToggled: if (root.adapter)
                 root.adapter.enabled = !root.adapter.enabled
@@ -121,37 +74,43 @@ BarItem {
             text: root.adapter?.discovering ? "devices · searching" : "devices"
         }
 
-        Repeater {
-            model: root.adapter?.enabled ? root.adapter.devices.values.filter(d => d.name !== "" && d.name !== d.address.replace(/:/g, "-")).sort((a, b) => (b.connected - a.connected) || (b.paired - a.paired)).slice(0, 8) : []
+        Grid {
+            width: parent.width
+            columns: 2
+            columnSpacing: 8
 
-            ListRow {
-                id: device
+            Repeater {
+                model: root.adapter?.enabled ? root.adapter.devices.values.filter(d => d.name !== "" && d.name !== d.address.replace(/:/g, "-")).sort((a, b) => (b.connected - a.connected) || (b.paired - a.paired)).slice(0, 8) : []
 
-                required property var modelData
+                ListRow {
+                    id: device
 
-                width: parent.width
-                glyph: root.deviceGlyph(modelData.icon)
-                text: modelData.name
-                detail: modelData.connected ? root.battery(modelData) : modelData.paired ? "" : "Pair"
-                selected: modelData.connected
-                busy: modelData.pairing || modelData.state === BluetoothDeviceState.Connecting || modelData.state === BluetoothDeviceState.Disconnecting
-                onClicked: {
-                    if (modelData.connected)
-                        modelData.disconnect();
-                    else if (modelData.paired)
-                        modelData.connect();
-                    else
-                        modelData.pair();
-                }
+                    required property var modelData
 
-                Connections {
-                    target: device.modelData
+                    width: (parent.width - 8) / 2
+                    glyph: root.deviceGlyph(modelData.icon)
+                    text: modelData.name
+                    detail: modelData.connected ? root.battery(modelData) : modelData.paired ? "" : "Pair"
+                    selected: modelData.connected
+                    busy: modelData.pairing || modelData.state === BluetoothDeviceState.Connecting || modelData.state === BluetoothDeviceState.Disconnecting
+                    onClicked: {
+                        if (modelData.connected)
+                            modelData.disconnect();
+                        else if (modelData.paired)
+                            modelData.connect();
+                        else
+                            modelData.pair();
+                    }
 
-                    function onPairedChanged() {
-                        if (!device.modelData.paired)
-                            return;
-                        device.modelData.trusted = true;
-                        device.modelData.connect();
+                    Connections {
+                        target: device.modelData
+
+                        function onPairedChanged() {
+                            if (!device.modelData.paired)
+                                return;
+                            device.modelData.trusted = true;
+                            device.modelData.connect();
+                        }
                     }
                 }
             }

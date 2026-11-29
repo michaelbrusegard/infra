@@ -36,6 +36,7 @@ BarItem {
         return h > 0 ? h + " h " + (minutes % 60) + " min" : minutes + " min";
     }
 
+    flashWidth: 150
     name: "power"
     viewWidth: 300
 
@@ -85,150 +86,156 @@ BarItem {
         off: !(root.flashKind === "gaming" ? Session.gaming : Session.keepAwake)
     }
 
-    peek: Column {
-        spacing: 4
+    view: Column {
+        spacing: 14
 
-        Row {
-            visible: root.laptop
-            leftPadding: 4
-            spacing: 10
-
-            Label {
-                font.pixelSize: 20
-                font.weight: Font.DemiBold
-                font.features: {
-                    "tnum": 1
-                }
-                text: Math.round(root.level * 100) + "%"
-            }
-
-            Label {
-                anchors.baseline: parent.children[0].baseline
-                color: Theme.subtext
-                font.pixelSize: 12
-                text: {
-                    const b = root.battery;
-                    if (!b)
-                        return "";
-                    if (b.state === UPowerDeviceState.FullyCharged)
-                        return "Charged";
-                    if (b.state === UPowerDeviceState.Charging)
-                        return b.timeToFull > 0 ? root.duration(b.timeToFull) + " until full" : "Charging";
-                    return b.timeToEmpty > 0 ? root.duration(b.timeToEmpty) + " left" : "On battery";
-                }
-            }
-        }
-
-        Label {
-            leftPadding: 4
-            color: Theme.subtext
-            font.pixelSize: 12
-            text: Theme.glyph(root.profile.glyph) + "  " + root.profile.label + (Session.keepAwake ? "  ·  keeping awake" : "") + (Session.gaming ? "  ·  gaming mode" : "")
-        }
-    }
-
-    panel: Column {
-        spacing: 8
-
-        Rectangle {
+        Column {
             width: parent.width
-            height: 36
-            radius: 18
-            color: Theme.track
-
-            Rectangle {
-                readonly property int index: Math.max(0, segments.visibleProfiles.indexOf(root.profile))
-
-                x: 3 + index * (parent.width - 6) / segments.visibleProfiles.length
-                y: 3
-                width: (parent.width - 6) / segments.visibleProfiles.length
-                height: parent.height - 6
-                radius: height / 2
-                color: Theme.text
-
-                Behavior on x {
-                    Spring {}
-                }
-            }
+            spacing: 4
 
             Row {
-                id: segments
+                visible: root.laptop
+                leftPadding: 4
+                spacing: 10
 
-                readonly property var visibleProfiles: root.profiles.filter(p => p.profile !== PowerProfile.Performance || PowerProfiles.hasPerformanceProfile)
+                Label {
+                    font.pixelSize: 20
+                    font.weight: Font.DemiBold
+                    font.features: {
+                        "tnum": 1
+                    }
+                    text: Math.round(root.level * 100) + "%"
+                }
 
-                anchors.fill: parent
-                anchors.margins: 3
+                Label {
+                    anchors.baseline: parent.children[0].baseline
+                    color: Theme.subtext
+                    font.pixelSize: 12
+                    text: {
+                        const b = root.battery;
+                        if (!b)
+                            return "";
+                        if (b.state === UPowerDeviceState.FullyCharged)
+                            return "Charged";
+                        if (b.state === UPowerDeviceState.Charging)
+                            return b.timeToFull > 0 ? root.duration(b.timeToFull) + " until full" : "Charging";
+                        return b.timeToEmpty > 0 ? root.duration(b.timeToEmpty) + " left" : "On battery";
+                    }
+                }
+            }
 
-                Repeater {
-                    model: segments.visibleProfiles
+            Label {
+                leftPadding: 4
+                color: Theme.subtext
+                font.pixelSize: 12
+                text: Theme.glyph(root.profile.glyph) + "  " + root.profile.label + (Session.keepAwake ? "  ·  keeping awake" : "") + (Session.gaming ? "  ·  gaming mode" : "")
+            }
+        }
 
-                    Rectangle {
-                        id: segment
+        Column {
+            width: parent.width
+            spacing: 8
 
-                        required property var modelData
-                        readonly property bool current: PowerProfiles.profile === modelData.profile
+            Rectangle {
+                width: parent.width
+                height: 36
+                radius: 18
+                color: Theme.track
 
-                        width: segments.width / segments.visibleProfiles.length
-                        height: segments.height
-                        radius: height / 2
-                        color: "transparent"
-                        border.width: activeFocus ? 1 : 0
-                        border.color: Theme.focusRing
-                        activeFocusOnTab: true
-                        Keys.onSpacePressed: PowerProfiles.profile = modelData.profile
-                        Keys.onReturnPressed: PowerProfiles.profile = modelData.profile
+                Rectangle {
+                    readonly property int index: Math.max(0, segments.visibleProfiles.indexOf(root.profile))
 
-                        Row {
-                            anchors.centerIn: parent
-                            spacing: 6
+                    x: 3 + index * (parent.width - 6) / segments.visibleProfiles.length
+                    y: 3
+                    width: (parent.width - 6) / segments.visibleProfiles.length
+                    height: parent.height - 6
+                    radius: height / 2
+                    color: Theme.text
 
-                            Glyph {
-                                anchors.verticalCenter: parent.verticalCenter
-                                color: segment.current ? Theme.black : Theme.subtext
-                                font.pixelSize: 13
-                                code: segment.modelData.glyph
+                    Behavior on x {
+                        Spring {}
+                    }
+                }
 
-                                Behavior on color {
-                                    ColorAnimation {
-                                        duration: Theme.fast
+                Row {
+                    id: segments
+
+                    readonly property var visibleProfiles: root.profiles.filter(p => p.profile !== PowerProfile.Performance || PowerProfiles.hasPerformanceProfile)
+
+                    anchors.fill: parent
+                    anchors.margins: 3
+
+                    Repeater {
+                        model: segments.visibleProfiles
+
+                        Rectangle {
+                            id: segment
+
+                            required property var modelData
+                            readonly property bool current: PowerProfiles.profile === modelData.profile
+
+                            width: segments.width / segments.visibleProfiles.length
+                            height: segments.height
+                            radius: height / 2
+                            color: "transparent"
+                            border.width: activeFocus ? 1 : 0
+                            border.color: Theme.focusRing
+                            activeFocusOnTab: true
+                            Keys.onSpacePressed: PowerProfiles.profile = modelData.profile
+                            Keys.onReturnPressed: PowerProfiles.profile = modelData.profile
+
+                            Row {
+                                anchors.centerIn: parent
+                                spacing: 6
+
+                                Glyph {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    color: segment.current ? Theme.black : Theme.subtext
+                                    font.pixelSize: 13
+                                    code: segment.modelData.glyph
+
+                                    Behavior on color {
+                                        ColorAnimation {
+                                            duration: Theme.fast
+                                        }
+                                    }
+                                }
+
+                                Label {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    color: segment.current ? Theme.black : Theme.subtext
+                                    font.pixelSize: 12
+                                    font.weight: Font.Medium
+                                    text: segment.modelData.label
+
+                                    Behavior on color {
+                                        ColorAnimation {
+                                            duration: Theme.fast
+                                        }
                                     }
                                 }
                             }
 
-                            Label {
-                                anchors.verticalCenter: parent.verticalCenter
-                                color: segment.current ? Theme.black : Theme.subtext
-                                font.pixelSize: 12
-                                font.weight: Font.Medium
-                                text: segment.modelData.label
-
-                                Behavior on color {
-                                    ColorAnimation {
-                                        duration: Theme.fast
-                                    }
-                                }
+                            HoverHandler {
+                                cursorShape: Qt.PointingHandCursor
                             }
-                        }
 
-                        HoverHandler {
-                            cursorShape: Qt.PointingHandCursor
-                        }
-
-                        TapHandler {
-                            onTapped: PowerProfiles.profile = segment.modelData.profile
+                            TapHandler {
+                                onTapped: PowerProfiles.profile = segment.modelData.profile
+                            }
                         }
                     }
                 }
             }
-        }
 
-        Switch {
-            width: parent.width
-            glyph: 0xF0176
-            text: "Keep awake"
-            detail: Session.keepAwake ? "No lock or sleep" : ""
-            checked: Session.keepAwake
-            onToggled: Session.keepAwake = !Session.keepAwake
+            Switch {
+                width: parent.width
+                glyph: 0xF0176
+                text: "Keep awake"
+                detail: Session.keepAwake ? "No lock or sleep" : ""
+                checked: Session.keepAwake
+                onToggled: Session.keepAwake = !Session.keepAwake
+            }
         }
     }
 }

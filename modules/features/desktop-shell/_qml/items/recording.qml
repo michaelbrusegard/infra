@@ -56,7 +56,7 @@ BarItem {
         text: root.elapsed
     }
 
-    peek: Column {
+    view: Column {
         spacing: 6
 
         Label {

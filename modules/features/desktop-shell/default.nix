@@ -73,6 +73,8 @@ let
       session,
       capture ? "",
       agenda ? "",
+      nvidiaSmi ? "",
+      worldClocks ? [ ],
       bar ? {
         left = [ ];
         middle = [ ];
@@ -132,6 +134,8 @@ let
             readonly property string gdbus: ${str (lib.getExe' pkgs.glib.bin "gdbus")}
             readonly property string capture: ${str capture}
             readonly property string agenda: ${str agenda}
+            readonly property string nvidiaSmi: ${str nvidiaSmi}
+            readonly property var worldClocks: ${builtins.toJSON worldClocks}
         }
       '';
     in
@@ -234,7 +238,10 @@ in
         session = [ ];
         capture = lib.getExe capture;
         agenda = lib.getExe agenda;
-        inherit (config.local.desktopShell) bar;
+        inherit (config.local.desktopShell) bar worldClocks;
+        nvidiaSmi = lib.optionalString osConfig.hardware.nvidia.enabled (
+          lib.getExe' osConfig.hardware.nvidia.package.bin "nvidia-smi"
+        );
       };
 
       qs = cmd: "${lib.getExe pkgs.quickshell} ipc call ${cmd}";
@@ -433,6 +440,28 @@ in
     {
       # Which island each bar item sits in, in order. `tray` stands for every
       # tray icon, each its own item.
+      # Cities the clock's card always shows the time in.
+      options.local.desktopShell.worldClocks = lib.mkOption {
+        type = lib.types.listOf (
+          lib.types.submodule {
+            options = {
+              name = lib.mkOption { type = lib.types.str; };
+              zone = lib.mkOption { type = lib.types.str; };
+            };
+          }
+        );
+        default = [
+          {
+            name = "San Francisco";
+            zone = "America/Los_Angeles";
+          }
+          {
+            name = "Oslo";
+            zone = "Europe/Oslo";
+          }
+        ];
+      };
+
       options.local.desktopShell.bar = {
         left = region [
           "workspaces"

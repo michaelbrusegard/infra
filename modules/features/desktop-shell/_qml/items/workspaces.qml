@@ -108,7 +108,7 @@ BarItem {
         }
     }
 
-    peek: Column {
+    view: Column {
         spacing: 2
 
         Repeater {

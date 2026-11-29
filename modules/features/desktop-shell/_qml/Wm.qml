@@ -4,8 +4,10 @@ import QtQuick
 import Quickshell
 import Quickshell.Hyprland
 
-// What the bar reads from the compositor.
+// What the bar reads from the compositor, and the few things it asks of it.
 Singleton {
+    id: root
+
     readonly property string focusedScreen: Hyprland.focusedMonitor?.name ?? ""
 
     function workspaces(screen) {
@@ -39,5 +41,35 @@ Singleton {
     function entryFor(appId) {
         DesktopEntries.applications.values;
         return appId !== "" ? DesktopEntries.heuristicLookup(appId) : null;
+    }
+
+    function windowsOf(appId) {
+        return Hyprland.toplevels.values.filter(w => root.appId(w) === appId);
+    }
+
+    // Hyprland fills in a window's pid, floating and fullscreen state when
+    // asked for its clients.
+    function refresh() {
+        Hyprland.refreshToplevels();
+    }
+
+    function focus(window) {
+        Hyprland.dispatch(`hl.dsp.focus({ window = "address:0x${window.address}" })`);
+    }
+
+    function toggleFloating() {
+        Hyprland.dispatch(`hl.dsp.window.float({ action = "toggle" })`);
+    }
+
+    function toggleFullscreen() {
+        Hyprland.dispatch(`hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle" })`);
+    }
+
+    function moveTo(workspace) {
+        Hyprland.dispatch(`hl.dsp.window.move({ workspace = ${workspace}, follow = false })`);
+    }
+
+    function close() {
+        Hyprland.dispatch("hl.dsp.window.close()");
     }
 }

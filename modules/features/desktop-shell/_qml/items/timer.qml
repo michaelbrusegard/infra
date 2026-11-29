@@ -24,7 +24,7 @@ BarItem {
         text: Countdown.format(Countdown.remaining)
     }
 
-    peek: Column {
+    view: Column {
         spacing: 8
 
         Label {

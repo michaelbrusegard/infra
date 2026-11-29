@@ -4,7 +4,7 @@ import Quickshell.Io
 import qs
 
 // The time and date. Hovering shows the picked day's events, today unless a
-// day was picked in the month the click opens.
+// day was picked in the month beside them.
 BarItem {
     id: root
 
@@ -59,10 +59,10 @@ BarItem {
     }
 
     name: "clock"
-    viewWidth: 294
+    viewWidth: 560
 
     onShownChanged: loadMonth()
-    onCurrentChanged: if (current && !pinned) {
+    onCurrentChanged: if (current) {
         root.shown = new Date();
         root.selected = new Date();
         root.loadMonth();
@@ -102,6 +102,51 @@ BarItem {
         id: clock
 
         precision: SystemClock.Minutes
+        onDateChanged: {
+            for (let i = 0; i < zones.count; i++)
+                zones.objectAt(i).running = true;
+        }
+    }
+
+    // Each city's time, asked of `date` once a minute so the zone rules
+    // come from the system's tz database.
+    property var zoneTimes: ({})
+
+    Instantiator {
+        id: zones
+
+        model: Config.worldClocks
+
+        Process {
+            required property var modelData
+
+            running: true
+            command: [Config.coreutils + "/env", "TZ=" + modelData.zone, Config.coreutils + "/date", "+%H:%M %u %a %z"]
+            stdout: StdioCollector {
+                onStreamFinished: {
+                    const [time, weekday, day, offset] = text.trim().split(" ");
+                    const minutes = (offset[0] === "-" ? -1 : 1) * (Number(offset.slice(1, 3)) * 60 + Number(offset.slice(3, 5)));
+                    const times = Object.assign({}, root.zoneTimes);
+                    times[modelData.zone] = {
+                        time: time,
+                        weekday: Number(weekday) % 7,
+                        day: day,
+                        offset: minutes
+                    };
+                    root.zoneTimes = times;
+                }
+            }
+        }
+    }
+
+    function zoneLabel(t) {
+        const local = -clock.date.getTimezoneOffset();
+        const hours = (t.offset - local) / 60;
+        if (hours === 0)
+            return "local";
+        const sign = hours > 0 ? "+" : "−";
+        const h = Math.abs(hours);
+        return sign + (Number.isInteger(h) ? h : h.toFixed(1)) + "h" + (t.weekday !== clock.date.getDay() ? "  ·  " + t.day : "");
     }
 
     Process {
@@ -135,178 +180,233 @@ BarItem {
         text: Qt.formatTime(clock.date, "HH:mm")
     }
 
-    peek: Column {
-        readonly property var events: root.eventsOn(root.selected)
+    view: Row {
+        spacing: 28
 
-        spacing: 4
+        Column {
+            width: (parent.width - 28) * 0.42
+            readonly property var events: root.eventsOn(root.selected)
 
-        Label {
-            width: parent.width
-            leftPadding: 4
-            font.pixelSize: 15
-            font.weight: Font.DemiBold
-            text: root.sameDay(root.selected, root.today) ? Qt.formatDate(root.today, "dddd d MMMM") : Qt.formatDate(root.selected, "dddd d MMMM yyyy")
-        }
-
-        Label {
-            leftPadding: 4
-            bottomPadding: 2
-            visible: parent.events.length === 0
-            color: Theme.muted
-            font.pixelSize: 12
-            text: Agenda.available ? "No events" : "No calendars"
-        }
-
-        Repeater {
-            model: parent.events
+            spacing: 4
 
             Row {
-                required property var modelData
+                width: parent.width
+                spacing: 18
+                bottomPadding: 8
+                visible: Config.worldClocks.length > 0
 
+                Repeater {
+                    model: Config.worldClocks
+
+                    Column {
+                        required property var modelData
+                        readonly property var t: root.zoneTimes[modelData.zone]
+
+                        spacing: 1
+
+                        Text {
+                            color: Theme.muted
+                            font.family: Theme.mono
+                            font.pixelSize: 10
+                            text: parent.modelData.name.toLowerCase()
+                        }
+
+                        Row {
+                            spacing: 6
+
+                            Label {
+                                font.pixelSize: 15
+                                font.weight: Font.DemiBold
+                                font.features: {
+                                    "tnum": 1
+                                }
+                                text: parent.parent.t?.time ?? "–"
+                            }
+
+                            Label {
+                                anchors.baseline: parent.children[0].baseline
+                                color: parent.parent.t && root.zoneLabel(parent.parent.t) === "local" ? Theme.accent : Theme.subtext
+                                font.pixelSize: 11
+                                font.features: {
+                                    "tnum": 1
+                                }
+                                text: parent.parent.t ? root.zoneLabel(parent.parent.t) : ""
+                            }
+                        }
+                    }
+                }
+            }
+
+            Label {
                 width: parent.width
                 leftPadding: 4
-                spacing: 10
-
-                Rectangle {
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 3
-                    height: 14
-                    radius: 1.5
-                    color: Theme.accent
-                }
-
-                Label {
-                    width: 46
-                    color: Theme.subtext
-                    font.pixelSize: 12
-                    font.features: {
-                        "tnum": 1
-                    }
-                    text: parent.modelData.allDay ? "all day" : Qt.formatTime(new Date(parent.modelData.start), "HH:mm")
-                }
-
-                Label {
-                    width: parent.width - 80
-                    font.pixelSize: 12
-                    text: parent.modelData.title
-                }
-            }
-        }
-    }
-
-    panel: FocusScope {
-        id: calendar
-
-        height: grid.y + grid.height
-        focus: true
-
-        Keys.onLeftPressed: root.pick(-1)
-        Keys.onRightPressed: root.pick(1)
-        Keys.onUpPressed: root.pick(-7)
-        Keys.onDownPressed: root.pick(7)
-
-        Label {
-            x: 4
-            height: 26
-            verticalAlignment: Text.AlignVCenter
-            font.weight: Font.DemiBold
-            text: Qt.formatDate(root.shown, "MMMM yyyy")
-        }
-
-        Row {
-            anchors.right: parent.right
-
-            Round {
-                glyph: 0xF0141
-                onTapped: root.page(-1)
+                font.pixelSize: 15
+                font.weight: Font.DemiBold
+                text: root.sameDay(root.selected, root.today) ? Qt.formatDate(root.today, "dddd d MMMM") : Qt.formatDate(root.selected, "dddd d MMMM yyyy")
             }
 
-            Round {
-                glyph: 0xF0142
-                onTapped: root.page(1)
-            }
-        }
-
-        Grid {
-            id: grid
-
-            y: 32
-            columns: 7
-
-            Repeater {
-                model: 7
-
-                Text {
-                    required property int index
-
-                    width: calendar.width / 7
-                    height: 20
-                    horizontalAlignment: Text.AlignHCenter
-                    color: Theme.muted
-                    font.family: Theme.mono
-                    font.pixelSize: 10
-                    text: Qt.locale().dayName((root.firstDay + index) % 7, Locale.ShortFormat).slice(0, 2).toLowerCase()
-                }
+            Label {
+                leftPadding: 4
+                bottomPadding: 2
+                visible: parent.events.length === 0
+                color: Theme.muted
+                font.pixelSize: 12
+                text: Agenda.available ? "No events" : "No calendars"
             }
 
             Repeater {
-                model: root.days
+                model: parent.events
 
-                Item {
-                    id: cell
+                Row {
+                    required property var modelData
 
-                    required property date modelData
-                    readonly property bool isToday: root.sameDay(modelData, root.today)
-                    readonly property bool inMonth: modelData.getMonth() === root.shown.getMonth()
-                    readonly property bool picked: root.sameDay(modelData, root.selected)
-                    readonly property bool busy: root.eventsOn(modelData).length > 0
-
-                    width: calendar.width / 7
-                    height: 32
+                    width: parent.width
+                    leftPadding: 4
+                    spacing: 10
 
                     Rectangle {
-                        anchors.centerIn: parent
-                        width: 28
-                        height: 28
-                        radius: 14
-                        color: cell.isToday ? Theme.accent : cellHover.hovered ? Theme.hover : "transparent"
-                        border.width: cell.picked && !cell.isToday ? 1 : 0
-                        border.color: Qt.rgba(1, 1, 1, 0.3)
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 3
+                        height: 14
+                        radius: 1.5
+                        color: Theme.accent
                     }
 
-                    Rectangle {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        anchors.bottom: parent.bottom
-                        width: 4
-                        height: 4
-                        radius: 2
-                        visible: cell.busy
-                        color: cell.inMonth ? Theme.subtext : Theme.muted
-                    }
-
-                    HoverHandler {
-                        id: cellHover
-
-                        cursorShape: Qt.PointingHandCursor
-                    }
-
-                    TapHandler {
-                        onTapped: root.selected = cell.modelData
-                    }
-
-                    Text {
-                        anchors.centerIn: parent
-                        color: cell.isToday ? Theme.black : cell.inMonth ? Theme.text : Theme.muted
-                        font.family: Theme.font
+                    Label {
+                        width: 46
+                        color: Theme.subtext
                         font.pixelSize: 12
-                        font.weight: cell.isToday ? Font.DemiBold : Font.Normal
                         font.features: {
                             "tnum": 1
                         }
-                        text: cell.modelData.getDate()
+                        text: parent.modelData.allDay ? "all day" : Qt.formatTime(new Date(parent.modelData.start), "HH:mm")
+                    }
+
+                    Label {
+                        width: parent.width - 80
+                        font.pixelSize: 12
+                        text: parent.modelData.title
+                    }
+                }
+            }
+        }
+
+        FocusScope {
+            id: calendar
+
+            width: (parent.width - 28) * 0.58
+            height: grid.y + grid.height
+            focus: true
+
+            Keys.onLeftPressed: root.pick(-1)
+            Keys.onRightPressed: root.pick(1)
+            Keys.onUpPressed: root.pick(-7)
+            Keys.onDownPressed: root.pick(7)
+
+            Label {
+                x: 4
+                height: 26
+                verticalAlignment: Text.AlignVCenter
+                font.weight: Font.DemiBold
+                text: Qt.formatDate(root.shown, "MMMM yyyy")
+            }
+
+            Row {
+                anchors.right: parent.right
+
+                Round {
+                    glyph: 0xF0141
+                    onTapped: root.page(-1)
+                }
+
+                Round {
+                    glyph: 0xF0142
+                    onTapped: root.page(1)
+                }
+            }
+
+            Grid {
+                id: grid
+
+                y: 32
+                columns: 7
+
+                Repeater {
+                    model: 7
+
+                    Text {
+                        required property int index
+
+                        width: calendar.width / 7
+                        height: 20
+                        horizontalAlignment: Text.AlignHCenter
+                        color: Theme.muted
+                        font.family: Theme.mono
+                        font.pixelSize: 10
+                        text: Qt.locale().dayName((root.firstDay + index) % 7, Locale.ShortFormat).slice(0, 2).toLowerCase()
+                    }
+                }
+
+                Repeater {
+                    model: root.days
+
+                    Item {
+                        id: cell
+
+                        required property date modelData
+                        readonly property bool isToday: root.sameDay(modelData, root.today)
+                        readonly property bool inMonth: modelData.getMonth() === root.shown.getMonth()
+                        readonly property bool picked: root.sameDay(modelData, root.selected)
+                        readonly property bool busy: root.eventsOn(modelData).length > 0
+
+                        width: calendar.width / 7
+                        height: 32
+
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: 28
+                            height: 28
+                            radius: 14
+                            color: cell.isToday ? Theme.accent : cellHover.hovered ? Theme.hover : "transparent"
+                            border.width: cell.picked && !cell.isToday ? 1 : 0
+                            border.color: Qt.rgba(1, 1, 1, 0.3)
+                        }
+
+                        Rectangle {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            anchors.bottom: parent.bottom
+                            width: 4
+                            height: 4
+                            radius: 2
+                            visible: cell.busy
+                            color: cell.inMonth ? Theme.subtext : Theme.muted
+                        }
+
+                        HoverHandler {
+                            id: cellHover
+
+                            cursorShape: Qt.PointingHandCursor
+                        }
+
+                        TapHandler {
+                            onTapped: root.selected = cell.modelData
+                        }
+
+                        Text {
+                            anchors.centerIn: parent
+                            color: cell.isToday ? Theme.black : cell.inMonth ? Theme.text : Theme.muted
+                            font.family: Theme.font
+                            font.pixelSize: 12
+                            font.weight: cell.isToday ? Font.DemiBold : Font.Normal
+                            font.features: {
+                                "tnum": 1
+                            }
+                            text: cell.modelData.getDate()
+                        }
                     }
                 }
             }
         }
     }
+
 }

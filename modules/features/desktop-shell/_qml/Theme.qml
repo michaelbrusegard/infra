@@ -47,7 +47,7 @@ Singleton {
     readonly property int fadeOut: 80
     readonly property int fadeGap: 80
     readonly property int peekDelay: 90
-    readonly property int leaveDelay: 220
+    readonly property int leaveDelay: 350
     readonly property int alertTime: 1600
     readonly property int flashTime: 1300
     readonly property int settleTime: 900

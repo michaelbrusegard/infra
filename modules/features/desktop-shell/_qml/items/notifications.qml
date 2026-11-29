@@ -4,9 +4,10 @@ import Quickshell.Services.Notifications
 import Quickshell.Widgets
 import qs
 
-// A new notification holds this item open until it expires. Otherwise it
-// shows the history, grouped by app, with a way to clear it; clicking adds do
-// not disturb and the grouping switch.
+// A new notification holds this item open until it expires. Otherwise
+// hovering shows the history, grouped by app, with do not disturb, the
+// grouping switch and a way to clear it. The card stays, empty, once the last
+// one is cleared.
 BarItem {
     id: root
 
@@ -40,12 +41,13 @@ BarItem {
         root.opened = root.opened.includes(app) ? root.opened.filter(a => a !== app) : root.opened.concat([app]);
     }
 
+    flashWidth: 160
     name: "notifications"
-    shown: Notifs.unseen > 0 || Notifs.dnd || notification !== null || pinned
+    shown: Notifs.unseen > 0 || Notifs.dnd || notification !== null || current
     demanding: notification !== null && island.bar.focused
-    viewWidth: 340
+    viewWidth: 520
 
-    onPinnedChanged: if (pinned)
+    onCurrentChanged: if (current)
         Notifs.unseen = 0
 
     SystemClock {
@@ -99,7 +101,7 @@ BarItem {
         property bool withApp: false
         readonly property bool leaving: Notifs.leaving.includes(info.key)
 
-        height: leaving ? 0 : body.implicitHeight + 14
+        height: leaving ? 0 : body.implicitHeight + 28
         opacity: leaving ? 0 : 1
         clip: true
 
@@ -119,18 +121,18 @@ BarItem {
 
         Rectangle {
             anchors.fill: parent
-            anchors.bottomMargin: 4
-            radius: 12
+            anchors.bottomMargin: 6
+            radius: 14
             color: Qt.rgba(1, 1, 1, cardHover.hovered ? 0.07 : 0.045)
         }
 
         Column {
             id: body
 
-            x: 10
-            y: 7
-            width: card.width - 44
-            spacing: 1
+            x: 14
+            y: 11
+            width: card.width - 56
+            spacing: 3
 
             Label {
                 width: parent.width
@@ -141,7 +143,7 @@ BarItem {
 
             Label {
                 width: parent.width
-                font.pixelSize: 12
+                font.pixelSize: 13
                 font.weight: Font.DemiBold
                 text: card.info.summary
             }
@@ -150,17 +152,18 @@ BarItem {
                 width: parent.width
                 visible: text !== ""
                 wrapMode: Text.Wrap
-                maximumLineCount: 2
+                maximumLineCount: 4
+                lineHeight: 1.15
                 color: Theme.subtext
-                font.pixelSize: 11
+                font.pixelSize: 12
                 text: card.info.body
             }
         }
 
         Close {
             anchors.right: parent.right
-            anchors.rightMargin: 6
-            y: 6
+            anchors.rightMargin: 10
+            y: 10
             opacity: cardHover.hovered ? 1 : 0
             onTapped: Notifs.remove([card.info.key])
 
@@ -319,7 +322,7 @@ BarItem {
         off: !Notifs.dnd
     }
 
-    peek: Column {
+    view: Column {
         spacing: 6
 
         Item {
@@ -426,72 +429,80 @@ BarItem {
 
         Column {
             width: parent.width
-            spacing: 6
+            spacing: 10
             visible: root.notification === null
 
             Item {
                 width: parent.width
-                height: 22
+                height: 26
 
                 Label {
                     x: 4
                     anchors.verticalCenter: parent.verticalCenter
+                    font.pixelSize: 14
                     font.weight: Font.DemiBold
-                    text: (Notifs.dnd ? "Do not disturb" : "Notifications") + (Notifs.history.length > 0 ? "  " : "")
+                    text: "Notifications"
                 }
 
-                Rectangle {
+                Row {
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
-                    width: clearLabel.implicitWidth + 20
-                    height: 22
-                    radius: 11
-                    visible: Notifs.history.length > 0
-                    color: clearHover.hovered || activeFocus ? Theme.hover : Theme.track
-                    border.width: activeFocus ? 1 : 0
-                    border.color: Theme.focusRing
-                    activeFocusOnTab: visible
-                    Keys.onSpacePressed: Notifs.clear()
-                    Keys.onReturnPressed: Notifs.clear()
+                    spacing: 6
 
-                    Label {
-                        id: clearLabel
+                    Chip {
+                        glyph: Notifs.dnd ? 0xF009B : 0xF009A
+                        text: "Do not disturb"
+                        checked: Notifs.dnd
+                        onToggled: Notifs.dnd = !Notifs.dnd
+                    }
 
-                        anchors.centerIn: parent
-                        color: Theme.subtext
-                        font.pixelSize: 11
-                        font.weight: Font.Medium
+                    Chip {
+                        glyph: 0xF0C99
+                        text: "By app"
+                        checked: Notifs.grouped
+                        onToggled: Notifs.grouped = !Notifs.grouped
+                    }
+
+                    Chip {
+                        visible: Notifs.history.length > 0
+                        glyph: 0xF045A
                         text: "Clear all"
-                    }
-
-                    HoverHandler {
-                        id: clearHover
-
-                        cursorShape: Qt.PointingHandCursor
-                    }
-
-                    TapHandler {
-                        onTapped: Notifs.clear()
+                        onToggled: Notifs.clear()
                     }
                 }
             }
 
-            Label {
-                leftPadding: 4
-                bottomPadding: 4
+            Item {
+                width: parent.width
+                height: 88
                 visible: Notifs.history.length === 0
-                color: Theme.muted
-                font.pixelSize: 12
-                text: "Nothing new"
+
+                Column {
+                    anchors.centerIn: parent
+                    spacing: 6
+
+                    Glyph {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        color: Theme.muted
+                        font.pixelSize: 22
+                        code: Notifs.dnd ? 0xF009B : 0xF009C
+                    }
+
+                    Label {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        color: Theme.muted
+                        text: Notifs.dnd ? "No notifications  ·  holding new ones" : "No notifications"
+                    }
+                }
             }
 
-            Flickable {
+            Scroller {
+                id: scroller
+
                 width: parent.width
-                height: Math.min(list.implicitHeight, 420)
+                height: Math.min(list.implicitHeight, 460)
                 visible: Notifs.history.length > 0
                 contentHeight: list.implicitHeight
-                clip: true
-                boundsBehavior: Flickable.StopAtBounds
 
                 Behavior on height {
                     Spring {
@@ -502,8 +513,8 @@ BarItem {
                 Column {
                     id: list
 
-                    width: parent.width
-                    spacing: 6
+                    width: scroller.width
+                    spacing: 8
 
                     Repeater {
                         model: ScriptModel {
@@ -532,27 +543,6 @@ BarItem {
                     }
                 }
             }
-        }
-    }
-
-    panel: Column {
-        spacing: 2
-
-        Switch {
-            width: parent.width
-            glyph: 0xF009B
-            text: "Do not disturb"
-            detail: Notifs.dnd ? "Holding notifications" : ""
-            checked: Notifs.dnd
-            onToggled: Notifs.dnd = !Notifs.dnd
-        }
-
-        Switch {
-            width: parent.width
-            glyph: 0xF0C99
-            text: "Group by app"
-            checked: Notifs.grouped
-            onToggled: Notifs.grouped = !Notifs.grouped
         }
     }
 }

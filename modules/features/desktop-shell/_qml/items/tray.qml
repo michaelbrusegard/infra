@@ -6,7 +6,7 @@ import qs
 
 // Any app's tray icon, one item each. Hovering shows the app's menu drawn like
 // the rest of the bar; a left click activates the app unless all it has is
-// the menu, and a right click pins the menu open.
+// the menu, and a middle click does its secondary action.
 BarItem {
     id: root
 
@@ -25,7 +25,6 @@ BarItem {
     }
 
     name: "tray:" + entry.id
-    pinOnClick: false
     viewWidth: 230
 
     onCurrentChanged: if (!current)
@@ -35,8 +34,6 @@ BarItem {
             entry.activate();
         else if (button === Qt.MiddleButton)
             entry.secondaryActivate();
-        else if (entry.hasMenu)
-            island.toggle(root);
     }
     onScrolled: steps => entry.scroll(Math.round(steps * 120), false)
 
@@ -46,7 +43,7 @@ BarItem {
         source: root.entry.icon
     }
 
-    peek: Column {
+    view: Column {
         spacing: 2
 
         // Each open level keeps its own opener, so the entries of the menus

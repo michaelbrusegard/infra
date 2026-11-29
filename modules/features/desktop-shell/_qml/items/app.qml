@@ -38,7 +38,7 @@ BarItem {
 
     name: "app"
     shown: live || holding
-    viewWidth: 320
+    viewWidth: 480
 
     onLiveChanged: {
         if (live) {
@@ -215,40 +215,154 @@ BarItem {
         }
     }
 
-    peek: Row {
-        spacing: 12
+    readonly property var ipc: window?.lastIpcObject ?? ({})
+    readonly property var siblings: current ? Wm.windowsOf(appId) : []
 
-        IconImage {
-            implicitSize: 36
-            source: Wm.iconFor(root.appId)
+    onCurrentChanged: {
+        if (current)
+            Wm.refresh();
+        SysInfo.watchPid = current ? (ipc.pid ?? 0) : 0;
+    }
+    onIpcChanged: if (current)
+        SysInfo.watchPid = ipc.pid ?? 0
+
+    view: Column {
+        spacing: 14
+
+        Row {
+            width: parent.width
+            spacing: 14
+
+            IconImage {
+                implicitSize: 48
+                source: Wm.iconFor(root.appId)
+            }
+
+            Column {
+                width: parent.width - 62
+                spacing: 3
+
+                Label {
+                    width: parent.width
+                    font.pixelSize: 15
+                    font.weight: Font.DemiBold
+                    text: root.appName
+                }
+
+                Label {
+                    width: parent.width
+                    color: Theme.subtext
+                    font.pixelSize: 12
+                    wrapMode: Text.Wrap
+                    maximumLineCount: 3
+                    text: root.title
+                }
+
+                Label {
+                    width: parent.width
+                    topPadding: 2
+                    color: Theme.muted
+                    font.pixelSize: 11
+                    font.features: {
+                        "tnum": 1
+                    }
+                    text: {
+                        const parts = [];
+                        if (root.window?.workspace)
+                            parts.push("workspace " + root.window.workspace.id);
+                        if (root.window?.monitor?.name)
+                            parts.push(root.window.monitor.name);
+                        parts.push(root.ipc.fullscreen ? "fullscreen" : root.ipc.floating ? "floating" : "tiled");
+                        if (root.ipc.xwayland)
+                            parts.push("xwayland");
+                        if (root.ipc.pid)
+                            parts.push("pid " + root.ipc.pid);
+                        return parts.join("  ·  ");
+                    }
+                }
+
+                Label {
+                    width: parent.width
+                    visible: SysInfo.app !== null
+                    color: Theme.muted
+                    font.pixelSize: 11
+                    font.features: {
+                        "tnum": 1
+                    }
+                    text: SysInfo.app ? Math.round(SysInfo.app.share * 100) + "% cpu  ·  " + SysInfo.size(SysInfo.app.memory) + "  ·  " + SysInfo.app.count + (SysInfo.app.count === 1 ? " process" : " processes") : ""
+                }
+            }
         }
 
         Column {
-            width: parent.width - 48
+            width: parent.width
             spacing: 2
+            visible: root.siblings.length > 1
 
-            Label {
-                width: parent.width
-                font.weight: Font.DemiBold
-                text: root.appName
+            Heading {
+                text: root.siblings.length + " windows"
+            }
+
+            Repeater {
+                model: root.siblings
+
+                ListRow {
+                    required property var modelData
+
+                    width: parent.width
+                    height: 30
+                    glyph: modelData === root.window ? 0xF012C : 0xF05B0
+                    text: modelData.title || root.appName
+                    detail: modelData.workspace ? String(modelData.workspace.id) : ""
+                    selected: modelData === root.window
+                    onClicked: Wm.focus(modelData)
+                }
+            }
+        }
+
+        Flow {
+            width: parent.width
+            spacing: 6
+
+            Chip {
+                glyph: 0xF05B2
+                text: "Float"
+                checked: root.ipc.floating ?? false
+                onToggled: Wm.toggleFloating()
+            }
+
+            Chip {
+                glyph: 0xF0293
+                text: "Fullscreen"
+                checked: root.ipc.fullscreen > 0
+                onToggled: Wm.toggleFullscreen()
             }
 
             Label {
-                width: parent.width
-                color: Theme.subtext
-                font.pixelSize: 12
-                wrapMode: Text.Wrap
-                maximumLineCount: 3
-                text: root.title
-            }
-
-            Label {
-                width: parent.width
+                height: 26
+                leftPadding: 8
+                verticalAlignment: Text.AlignVCenter
                 color: Theme.muted
-                font.family: Theme.mono
-                font.pixelSize: 10
-                topPadding: 2
-                text: root.appId + (root.window?.workspace ? "  ·  workspace " + root.window.workspace.id : "")
+                font.pixelSize: 11
+                text: "move to"
+            }
+
+            Repeater {
+                model: 6
+
+                Chip {
+                    required property int index
+
+                    visible: index + 1 !== root.window?.workspace?.id
+                    text: String(index + 1)
+                    onToggled: Wm.moveTo(index + 1)
+                }
+            }
+
+            Chip {
+                glyph: 0xF0156
+                text: "Close"
+                onToggled: Wm.close()
             }
         }
     }

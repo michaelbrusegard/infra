@@ -23,15 +23,15 @@ BarItem {
 
     name: "wifi"
     shown: wifi !== null || wired !== null
-    viewWidth: 300
+    viewWidth: 440
 
-    onPinnedChanged: if (!pinned)
+    onCurrentChanged: if (!current)
         root.askPassword = null
 
     Binding {
         target: root.wifi
         property: "scannerEnabled"
-        value: root.pinned
+        value: root.current
         when: root.wifi !== null
     }
 
@@ -49,40 +49,15 @@ BarItem {
         }
     }
 
-    peek: Column {
-        spacing: 2
-
-        Label {
-            leftPadding: 4
-            font.weight: Font.DemiBold
-            text: root.wired ? "Ethernet" : "Wi-Fi"
-        }
-
-        Label {
-            width: parent.width
-            leftPadding: 4
-            color: Theme.subtext
-            font.pixelSize: 12
-            text: {
-                if (root.wired)
-                    return root.network ? "Wired, and Wi-Fi on " + root.network.name : "Wired";
-                if (!Networking.wifiEnabled)
-                    return "Off";
-                if (!root.network)
-                    return "Not connected";
-                return root.network.name + "  ·  " + Math.round(root.network.signalStrength * 100) + "%";
-            }
-        }
-    }
-
-    panel: Column {
+    view: Column {
         spacing: 2
 
         Switch {
             width: parent.width
             visible: root.wifi !== null
             glyph: Networking.wifiEnabled ? 0xF0928 : 0xF05AA
-            text: "Wi-Fi"
+            text: root.wired ? "Wi-Fi  ·  wired too" : "Wi-Fi"
+            detail: !Networking.wifiEnabled ? "Off" : root.network ? root.network.name + "  ·  " + Math.round(root.network.signalStrength * 100) + "%" : "Not connected"
             checked: Networking.wifiEnabled
             onToggled: Networking.wifiEnabled = !Networking.wifiEnabled
         }
@@ -92,25 +67,31 @@ BarItem {
             text: "networks"
         }
 
-        Repeater {
-            model: Networking.wifiEnabled ? (root.wifi?.networks.values ?? []).filter(n => n.name !== "").sort((a, b) => (b.connected - a.connected) || (b.signalStrength - a.signalStrength)).slice(0, 8) : []
+        Grid {
+            width: parent.width
+            columns: 2
+            columnSpacing: 8
 
-            ListRow {
-                required property var modelData
+            Repeater {
+                model: Networking.wifiEnabled ? (root.wifi?.networks.values ?? []).filter(n => n.name !== "").sort((a, b) => (b.connected - a.connected) || (b.signalStrength - a.signalStrength)).slice(0, 8) : []
 
-                width: parent.width
-                glyph: root.strength(modelData.signalStrength)
-                text: modelData.name
-                detail: modelData.security === WifiSecurityType.Open ? "" : Theme.glyph(0xF033E)
-                selected: modelData.connected
-                busy: modelData.stateChanging
-                onClicked: {
-                    if (modelData.connected)
-                        modelData.disconnect();
-                    else if (modelData.known || modelData.security === WifiSecurityType.Open)
-                        modelData.connect();
-                    else
-                        root.askPassword = modelData;
+                ListRow {
+                    required property var modelData
+
+                    width: (parent.width - 8) / 2
+                    glyph: root.strength(modelData.signalStrength)
+                    text: modelData.name
+                    detail: modelData.security === WifiSecurityType.Open ? "" : Theme.glyph(0xF033E)
+                    selected: modelData.connected
+                    busy: modelData.stateChanging
+                    onClicked: {
+                        if (modelData.connected)
+                            modelData.disconnect();
+                        else if (modelData.known || modelData.security === WifiSecurityType.Open)
+                            modelData.connect();
+                        else
+                            root.askPassword = modelData;
+                    }
                 }
             }
         }

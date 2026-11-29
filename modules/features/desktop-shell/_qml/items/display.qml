@@ -26,7 +26,7 @@ BarItem {
         off: root.flashKind === "keyboard" && Brightness.keyboardLevel === 0
     }
 
-    peek: Column {
+    view: Column {
         spacing: 8
 
         VolumeRow {

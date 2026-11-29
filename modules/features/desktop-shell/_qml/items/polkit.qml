@@ -19,10 +19,10 @@ BarItem {
         else if (island.bar.openItem === root)
             island.bar.openItem = null;
     }
-    onPinnedChanged: if (!pinned && demanding)
+    onHeldChanged: if (!held && demanding)
         Qt.callLater(() => island.bar.openItem = root)
 
-    peek: Column {
+    view: Column {
         spacing: 10
 
         Label {

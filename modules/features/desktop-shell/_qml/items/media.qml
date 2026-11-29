@@ -36,7 +36,7 @@ BarItem {
     }
 
     Timer {
-        interval: 1000
+        interval: 250
         repeat: true
         running: root.current && (root.player?.isPlaying ?? false)
         onTriggered: root.player?.positionChanged()
@@ -55,7 +55,7 @@ BarItem {
         playing: root.player?.isPlaying ?? false
     }
 
-    peek: Column {
+    view: Column {
         spacing: 10
 
         Row {
@@ -95,44 +95,41 @@ BarItem {
             }
         }
 
+        // A scrubber: dragging previews the time and seeks on release, a
+        // click jumps, and the wheel nudges by five seconds.
         Item {
             width: parent.width
-            height: 14
+            height: 20
             visible: (root.player?.length ?? 0) > 0
 
             Label {
                 id: elapsed
 
                 anchors.verticalCenter: parent.verticalCenter
-                color: Theme.muted
+                width: 34
+                color: scrub.pressed ? Theme.text : Theme.muted
                 font.pixelSize: 10
                 font.features: {
                     "tnum": 1
                 }
-                text: root.time(root.player?.position ?? 0)
+                text: root.time(scrub.shown * (root.player?.length ?? 0))
             }
 
-            Rectangle {
+            Slider {
+                id: scrub
+
+                readonly property bool pressed: asked >= 0
+
                 anchors.verticalCenter: parent.verticalCenter
-                x: elapsed.width + 8
-                width: parent.width - elapsed.width - remaining.width - 16
-                height: 3
-                radius: 1.5
-                color: Theme.track
-
-                Rectangle {
-                    readonly property real length: root.player?.length ?? 0
-
-                    width: length > 0 ? parent.width * Math.min(1, (root.player?.position ?? 0) / length) : 0
-                    height: parent.height
-                    radius: parent.radius
-                    color: Theme.text
-
-                    Behavior on width {
-                        Spring {
-                            quick: true
-                        }
-                    }
+                x: elapsed.width + 4
+                width: parent.width - elapsed.width - remaining.width - 8
+                live: false
+                enabled: root.player?.canSeek ?? false
+                step: 5 / Math.max(1, root.player?.length ?? 1)
+                value: (root.player?.length ?? 0) > 0 ? (root.player?.position ?? 0) / root.player.length : 0
+                onCommitted: level => {
+                    if (root.player?.canSeek)
+                        root.player.position = level * root.player.length;
                 }
             }
 
@@ -141,12 +138,14 @@ BarItem {
 
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
+                width: 38
+                horizontalAlignment: Text.AlignRight
                 color: Theme.muted
                 font.pixelSize: 10
                 font.features: {
                     "tnum": 1
                 }
-                text: "-" + root.time(Math.max(0, (root.player?.length ?? 0) - (root.player?.position ?? 0)))
+                text: "-" + root.time(Math.max(0, (1 - scrub.shown) * (root.player?.length ?? 0)))
             }
         }
 

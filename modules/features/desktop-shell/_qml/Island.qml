@@ -3,9 +3,11 @@ import Quickshell
 import Quickshell.Services.SystemTray
 
 // One region of the bar: a black pill holding its items. The pill itself
-// morphs: into a card around the item that is hovered, pinned, demanding or
-// poked, or longer for a moment to show a level inline. Items the card does
-// not cover fade out of the way and come back as it shrinks over them.
+// morphs into the card of the item that is hovered, held from a key,
+// demanding or poked, and follows the strip as an item makes room to show a
+// level beside its icon. The card
+// is never narrower than the pill: the left island grows rightwards, the right
+// one leftwards and the middle one from its centre.
 Item {
     id: root
 
@@ -18,11 +20,10 @@ Item {
     property Item alerting: null
     property Item flashing: null
     property Item target: null
-    property Item flashTarget: null
 
-    readonly property bool pinned: bar.openItem !== null && bar.openItem.island === root
+    readonly property bool held: bar.openItem !== null && bar.openItem.island === root
     readonly property Item demanding: items.find(i => i.demanding) ?? null
-    readonly property Item current: pinned ? bar.openItem : demanding ?? alerting ?? active
+    readonly property Item current: held ? bar.openItem : demanding ?? alerting ?? active
     readonly property bool inside: hover.hovered || stripHover.hovered
     readonly property alias strip: strip
     readonly property alias canvas: canvas
@@ -35,8 +36,8 @@ Item {
     // current item, or the strip and the inline level.
     // These follow `target`, which changes only once the shape is set to
     // spring, so no change of item ever lands as a jump.
-    readonly property real targetLeft: target ? stageX(target) : flashTarget ? Math.min(stripLeft, flashX(flashTarget)) : stripLeft
-    readonly property real targetRight: target ? stageX(target) + stageWidth(target) : flashTarget ? Math.max(stripRight, flashX(flashTarget) + flashTarget.flashWidth) : stripRight
+    readonly property real targetLeft: target ? stageX(target) : stripLeft
+    readonly property real targetRight: target ? stageX(target) + stageWidth(target) : stripRight
 
     function register(item) {
         root.items = root.items.concat([item]);
@@ -52,36 +53,21 @@ Item {
             root.flashing = null;
         if (root.target === item)
             root.target = null;
-        if (root.flashTarget === item)
-            root.flashTarget = null;
         if (root.bar.openItem === item)
             root.bar.openItem = null;
     }
 
     function stageWidth(item) {
-        return item.viewWidth + Theme.pad * 2;
+        return Math.max(item.viewWidth + Theme.pad * 2, strip.width);
     }
 
-    // The card is centred on its item, or on the strip in the middle island,
-    // so it grows from where the pointer is. It always covers its item and
-    // stays on the screen.
     function stageX(item) {
         const w = stageWidth(item);
-        const itemLeft = item.center - item.width / 2;
-        let x = (side === "middle" ? stripLeft + strip.width / 2 : item.center) - w / 2;
-        x = Math.min(x, itemLeft - 4);
-        x = Math.max(x, itemLeft + item.width + 4 - w);
-        return Math.round(Math.max(Theme.gap, Math.min(width - Theme.gap - w, x)));
-    }
-
-    // The inline level grows the pill towards the screen's centre.
-    function flashX(item) {
-        return side === "right" ? stripLeft - item.flashWidth : stripRight;
-    }
-
-    function covers(item) {
-        const left = item.center - item.width / 2;
-        return left >= targetLeft - 0.5 && left + item.width <= targetRight + 0.5;
+        if (side === "left")
+            return stripLeft;
+        if (side === "right")
+            return stripRight - w;
+        return Math.round(Math.max(Theme.gap, Math.min(width - Theme.gap - w, stripLeft + strip.width / 2 - w / 2)));
     }
 
     // Moving onto an item waits a beat, so the pointer passing over the bar
@@ -111,7 +97,7 @@ Item {
     }
 
     function close() {
-        if (root.pinned)
+        if (root.held)
             root.bar.openItem = null;
         if (!root.inside)
             root.active = null;
@@ -119,21 +105,21 @@ Item {
 
     // After a menu entry runs: collapse even with the pointer still inside.
     function dismiss() {
-        if (root.pinned)
+        if (root.held)
             root.bar.openItem = null;
         root.alerting = null;
         root.active = null;
     }
 
     function poke(item) {
-        if (root.pinned || !root.bar.focused)
+        if (root.held || !root.bar.focused)
             return;
         root.alerting = item;
         alert.restart();
     }
 
-    // A level that changed from a key or a scroll. An item that is already
-    // showing its expansion shows the change there instead.
+    // A level that changed from a key or a scroll, shown beside the item's
+    // icon. An item that is already showing its card shows the change there.
     function flash(item) {
         if (!root.bar.focused || root.current)
             return;
@@ -148,12 +134,12 @@ Item {
             leave.stop();
             if (root.alerting && !root.active)
                 root.active = root.alerting;
-        } else if (!root.pinned) {
+        } else if (!root.held) {
             intent.stop();
             leave.restart();
         }
     }
-    onPinnedChanged: if (!pinned && !inside)
+    onHeldChanged: if (!held && !inside)
         leave.restart()
     onCurrentChanged: {
         box.morphing = true;
@@ -161,11 +147,6 @@ Item {
         if (current)
             root.flashing = null;
         root.target = current;
-    }
-    onFlashingChanged: {
-        box.morphing = true;
-        settle.restart();
-        root.flashTarget = flashing;
     }
 
     Timer {
@@ -176,7 +157,7 @@ Item {
         onTriggered: {
             root.alerting = null;
             root.active = item;
-            if (root.pinned && root.bar.openItem !== item && !root.bar.openItem.demanding)
+            if (root.held && root.bar.openItem !== item && !root.bar.openItem.demanding)
                 root.bar.openItem = item;
         }
     }
@@ -185,7 +166,7 @@ Item {
         id: leave
 
         interval: Theme.leaveDelay
-        onTriggered: if (!root.inside && !root.pinned)
+        onTriggered: if (!root.inside && !root.held)
             root.active = null
     }
 
@@ -213,7 +194,7 @@ Item {
         id: settle
 
         interval: Theme.settleTime
-        onTriggered: box.morphing = root.current !== null || root.flashing !== null
+        onTriggered: box.morphing = root.current !== null
     }
 
     QtObject {

@@ -1,13 +1,14 @@
 import QtQuick
 import qs
 
-// Load and memory in the bar. Hovering shows CPU, memory, GPU and network
-// with their temperatures; clicking adds every core, the disks, the fans and
-// the programs using the most CPU and memory.
+// CPU and GPU in two fixed slots that trade usage for temperature every few
+// seconds, so the island never changes width. Hovering shows a minute of
+// history for the CPU, memory, the network and every GPU, the cores, the
+// disks and the programs using the most CPU and memory.
 BarItem {
     id: root
 
-    readonly property bool hot: SysInfo.cpuTemp >= 85
+    property bool showTemp: false
 
     function heat(t) {
         return t >= 90 ? Theme.red : t >= 80 ? Theme.yellow : Theme.text;
@@ -17,15 +18,43 @@ BarItem {
         return t >= 0 ? Math.round(t) + "°" : "–";
     }
 
+    function watts(microwatts) {
+        return microwatts >= 0 ? (microwatts / 1000000).toFixed(1) + " W" : "";
+    }
+
+    function gpuName(g) {
+        if (g.vendor === "nvidia")
+            return SysInfo.nvidia?.name ?? "NVIDIA";
+        if (g.vendor === "intel")
+            return "Intel graphics";
+        return g.kind === "integrated" ? "Radeon, integrated" : "Radeon";
+    }
+
     name: "resources"
-    viewWidth: 380
+    viewWidth: 720
 
-    onPinnedChanged: SysInfo.watchProcesses = pinned
+    onCurrentChanged: {
+        SysInfo.watchProcesses = current;
+        SysInfo.watchGpus = current;
+    }
 
-    component Reading: Row {
+    Timer {
+        interval: 4000
+        repeat: true
+        running: true
+        onTriggered: root.showTemp = !root.showTemp
+    }
+
+    // One reading in the strip, which cross-fades between two values in the
+    // same width.
+    component Slot: Row {
+        id: slot
+
         property int glyph
-        property string value
-        property color tint: Theme.text
+        property string usage
+        property string temperature
+        property color usageTint: Theme.text
+        property color temperatureTint: Theme.text
 
         anchors.verticalCenter: parent?.verticalCenter
         spacing: 4
@@ -34,66 +63,73 @@ BarItem {
             anchors.verticalCenter: parent.verticalCenter
             color: Theme.subtext
             font.pixelSize: 13
-            code: parent.glyph
+            code: slot.glyph
         }
 
-        Label {
+        Item {
             anchors.verticalCenter: parent.verticalCenter
             width: 32
-            color: parent.tint
-            font.pixelSize: 12
-            font.weight: Font.Medium
-            font.features: {
-                "tnum": 1
+            height: 16
+
+            Label {
+                anchors.verticalCenter: parent.verticalCenter
+                opacity: root.showTemp && slot.temperature !== "" ? 0 : 1
+                color: slot.usageTint
+                font.pixelSize: 12
+                font.weight: Font.Medium
+                font.features: {
+                    "tnum": 1
+                }
+                text: slot.usage
+
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: 400
+                        easing.type: Easing.InOutQuad
+                    }
+                }
             }
-            text: parent.value
+
+            Label {
+                anchors.verticalCenter: parent.verticalCenter
+                opacity: root.showTemp && slot.temperature !== "" ? 1 : 0
+                color: slot.temperatureTint
+                font.pixelSize: 12
+                font.weight: Font.Medium
+                font.features: {
+                    "tnum": 1
+                }
+                text: slot.temperature
+
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: 400
+                        easing.type: Easing.InOutQuad
+                    }
+                }
+            }
         }
     }
 
-    component Tile: Column {
-        id: tile
+    component Caption: Text {
+        color: Theme.muted
+        font.family: Theme.mono
+        font.pixelSize: 10
+    }
 
-        property string label
-        property string value
-        property string detail
-        property real level: -1
-        property color tint: Theme.text
-
-        spacing: 3
-
-        Text {
-            color: Theme.muted
-            font.family: Theme.mono
-            font.pixelSize: 10
-            text: tile.label
+    component Figure: Label {
+        font.pixelSize: 16
+        font.weight: Font.DemiBold
+        font.features: {
+            "tnum": 1
         }
+    }
 
-        Label {
-            width: tile.width
-            color: tile.tint
-            font.pixelSize: 16
-            font.weight: Font.DemiBold
-            font.features: {
-                "tnum": 1
-            }
-            text: tile.value
-        }
-
-        Meter {
-            width: tile.width
-            visible: tile.level >= 0
-            value: tile.level
-            tint: tile.tint
-        }
-
-        Label {
-            width: tile.width
-            color: Theme.subtext
-            font.pixelSize: 11
-            font.features: {
-                "tnum": 1
-            }
-            text: tile.detail
+    component Detail: Label {
+        color: Theme.subtext
+        font.pixelSize: 11
+        font.features: {
+            "tnum": 1
         }
     }
 
@@ -104,7 +140,7 @@ BarItem {
         property string value
         property real level: 0
 
-        height: 22
+        height: 20
 
         Label {
             width: parent.width - amount.width - 8
@@ -133,182 +169,244 @@ BarItem {
         }
     }
 
-    Reading {
+    Slot {
         glyph: 0xF061A
-        value: Math.round(SysInfo.cpu * 100) + "%"
-        tint: SysInfo.cpu >= 0.9 ? Theme.yellow : Theme.text
+        usage: Math.round(SysInfo.cpu * 100) + "%"
+        temperature: root.degrees(SysInfo.cpuTemp)
+        usageTint: SysInfo.cpu >= 0.9 ? Theme.yellow : Theme.text
+        temperatureTint: root.heat(SysInfo.cpuTemp)
     }
 
-    Reading {
-        glyph: 0xF035B
-        value: Math.round(SysInfo.memory * 100) + "%"
-        tint: SysInfo.memory >= 0.9 ? Theme.yellow : Theme.text
+    Slot {
+        visible: SysInfo.mainGpu !== null
+        glyph: 0xF08AE
+        usage: Math.round(Math.max(0, SysInfo.gpu) * 100) + "%"
+        temperature: root.degrees(SysInfo.gpuTemp)
+        temperatureTint: root.heat(SysInfo.gpuTemp)
     }
 
-    Reading {
-        visible: root.hot
-        glyph: 0xF050F
-        value: root.degrees(SysInfo.cpuTemp)
-        tint: root.heat(SysInfo.cpuTemp)
-    }
+    view: Column {
+        id: board
 
-    peek: Grid {
-        id: tiles
+        readonly property real third: (width - 40) / 3
 
-        readonly property real tileWidth: (width - columnSpacing) / 2
+        spacing: 16
 
-        columns: 2
-        columnSpacing: 20
-        rowSpacing: 14
+        Row {
+            spacing: 20
 
-        Tile {
-            width: tiles.tileWidth
-            label: "cpu"
-            value: Math.round(SysInfo.cpu * 100) + "%"
-            level: SysInfo.cpu
-            detail: root.degrees(SysInfo.cpuTemp) + "  ·  load " + Number(SysInfo.load[0]).toFixed(1)
-            tint: SysInfo.cpu >= 0.9 ? Theme.yellow : Theme.text
-        }
+            Column {
+                width: board.third
+                spacing: 4
 
-        Tile {
-            width: tiles.tileWidth
-            label: "memory"
-            value: SysInfo.memoryUsedGb.toFixed(1) + " / " + Math.round(SysInfo.memoryTotalGb) + " GB"
-            level: SysInfo.memory
-            detail: SysInfo.swapTotalGb > 0 ? "swap " + SysInfo.swapUsedGb.toFixed(1) + " / " + Math.round(SysInfo.swapTotalGb) + " GB" : "no swap"
-        }
+                Caption {
+                    text: "cpu"
+                }
 
-        Tile {
-            width: tiles.tileWidth
-            label: "integrated gpu"
-            value: SysInfo.gpu >= 0 ? Math.round(SysInfo.gpu * 100) + "%" : "–"
-            level: SysInfo.gpu
-            detail: root.degrees(SysInfo.gpuTemp) + (SysInfo.discrete === "none" ? "" : "  ·  nvidia " + (SysInfo.discrete === "suspended" ? "asleep" : "awake"))
-        }
+                Figure {
+                    color: SysInfo.cpu >= 0.9 ? Theme.yellow : Theme.text
+                    text: Math.round(SysInfo.cpu * 100) + "%"
+                }
 
-        Tile {
-            width: tiles.tileWidth
-            label: "network"
-            value: Theme.glyph(0xF0045) + " " + SysInfo.rate(SysInfo.down)
-            detail: Theme.glyph(0xF005D) + " " + SysInfo.rate(SysInfo.up)
-        }
-    }
+                Graph {
+                    width: parent.width
+                    height: 44
+                    values: SysInfo.cpuHistory
+                }
 
-    panel: Column {
-        spacing: 12
+                Row {
+                    id: cores
 
-        Column {
-            width: parent.width
-            spacing: 4
+                    width: parent.width
+                    height: 18
+                    spacing: 2
 
-            Text {
-                color: Theme.muted
-                font.family: Theme.mono
-                font.pixelSize: 10
-                text: SysInfo.cores.length + " cores"
-            }
-
-            Row {
-                id: cores
-
-                width: parent.width
-                height: 26
-                spacing: 2
-
-                Repeater {
-                    model: SysInfo.cores.length
-
-                    Rectangle {
-                        required property int index
-
-                        anchors.bottom: parent.bottom
-                        width: (cores.width - cores.spacing * (SysInfo.cores.length - 1)) / SysInfo.cores.length
-                        height: cores.height
-                        radius: 1.5
-                        color: Theme.track
+                    Repeater {
+                        model: SysInfo.cores.length
 
                         Rectangle {
-                            anchors.bottom: parent.bottom
-                            width: parent.width
-                            height: Math.max(2, parent.height * (SysInfo.cores[parent.index] ?? 0))
-                            radius: 1.5
-                            color: (SysInfo.cores[parent.index] ?? 0) >= 0.9 ? Theme.yellow : Theme.text
+                            required property int index
 
-                            Behavior on height {
-                                Spring {
-                                    quick: true
+                            anchors.bottom: parent.bottom
+                            width: (cores.width - cores.spacing * (SysInfo.cores.length - 1)) / SysInfo.cores.length
+                            height: cores.height
+                            radius: 1.5
+                            color: Theme.track
+
+                            Rectangle {
+                                anchors.bottom: parent.bottom
+                                width: parent.width
+                                height: Math.max(2, parent.height * (SysInfo.cores[parent.index] ?? 0))
+                                radius: 1.5
+                                color: (SysInfo.cores[parent.index] ?? 0) >= 0.9 ? Theme.yellow : Theme.text
+
+                                Behavior on height {
+                                    Spring {
+                                        quick: true
+                                    }
                                 }
                             }
                         }
                     }
                 }
+
+                Detail {
+                    width: parent.width
+                    text: {
+                        const apu = SysInfo.gpus.find(g => g.kind === "integrated" && g.powerLabel === "PPT");
+                        return root.degrees(SysInfo.cpuTemp) + (apu ? "  ·  " + root.watts(apu.power) + " package" : "") + "  ·  load " + Number(SysInfo.load[0]).toFixed(1);
+                    }
+                }
             }
 
-            Label {
-                width: parent.width
-                color: Theme.subtext
-                font.pixelSize: 11
-                font.features: {
-                    "tnum": 1
+            Column {
+                width: board.third
+                spacing: 4
+
+                Caption {
+                    text: "memory"
                 }
-                text: "load " + SysInfo.load.map(l => Number(l).toFixed(1)).join(" ") + (SysInfo.fans.length > 0 ? "  ·  fans " + SysInfo.fans.join(" / ") + " rpm" : "") + (SysInfo.vramTotalGb > 0 ? "  ·  vram " + SysInfo.vramUsedGb.toFixed(1) + " / " + SysInfo.vramTotalGb.toFixed(1) + " GB" : "")
+
+                Figure {
+                    text: SysInfo.memoryUsedGb.toFixed(1) + " / " + Math.round(SysInfo.memoryTotalGb) + " GB"
+                }
+
+                Graph {
+                    width: parent.width
+                    height: 44
+                    values: SysInfo.memoryHistory
+                    tint: Theme.accent
+                }
+
+                Meter {
+                    width: parent.width
+                    visible: SysInfo.swapTotalGb > 0
+                    value: SysInfo.swapTotalGb > 0 ? SysInfo.swapUsedGb / SysInfo.swapTotalGb : 0
+                    tint: Theme.subtext
+                }
+
+                Detail {
+                    width: parent.width
+                    text: SysInfo.swapTotalGb > 0 ? "swap " + SysInfo.swapUsedGb.toFixed(1) + " / " + Math.round(SysInfo.swapTotalGb) + " GB" : "no swap"
+                }
+            }
+
+            Column {
+                width: board.third
+                spacing: 4
+
+                Caption {
+                    text: "network"
+                }
+
+                Figure {
+                    text: Theme.glyph(0xF0045) + " " + SysInfo.rate(SysInfo.down)
+                }
+
+                Item {
+                    width: parent.width
+                    height: 44
+
+                    Graph {
+                        anchors.fill: parent
+                        ceiling: 0
+                        values: SysInfo.downHistory
+                        tint: Theme.accent
+                    }
+
+                    Graph {
+                        anchors.fill: parent
+                        ceiling: 0
+                        values: SysInfo.upHistory
+                        tint: Theme.subtext
+                    }
+                }
+
+                Detail {
+                    width: parent.width
+                    text: Theme.glyph(0xF005D) + " " + SysInfo.rate(SysInfo.up)
+                }
             }
         }
 
         Row {
-            width: parent.width
+            id: gpus
+
             spacing: 20
 
             Repeater {
-                model: SysInfo.disks
+                model: SysInfo.gpus
 
                 Column {
+                    id: gpu
+
                     required property var modelData
+                    readonly property bool asleep: modelData.state !== "active"
+                    readonly property var smi: modelData.vendor === "nvidia" ? SysInfo.nvidia : null
+                    readonly property real busy: smi ? smi.busy / 100 : modelData.busy >= 0 ? modelData.busy / 100 : -1
 
-                    width: (parent.width - 20) / 2
-                    spacing: 3
+                    width: (board.width - 20 * (SysInfo.gpus.length - 1)) / SysInfo.gpus.length
+                    spacing: 4
 
-                    Text {
-                        color: Theme.muted
-                        font.family: Theme.mono
-                        font.pixelSize: 10
-                        text: parent.modelData[0] === "/" ? "/ (memory)" : parent.modelData[0]
-                    }
-
-                    Meter {
+                    Caption {
                         width: parent.width
-                        value: parent.modelData[1] / parent.modelData[2]
+                        elide: Text.ElideRight
+                        text: root.gpuName(gpu.modelData).toLowerCase()
                     }
 
-                    Label {
-                        color: Theme.subtext
-                        font.pixelSize: 11
-                        font.features: {
-                            "tnum": 1
+                    Figure {
+                        color: gpu.asleep ? Theme.muted : Theme.text
+                        text: gpu.asleep ? Theme.glyph(0xF04B2) + " asleep" : gpu.busy >= 0 ? Math.round(gpu.busy * 100) + "%" : "awake"
+                    }
+
+                    Graph {
+                        width: parent.width
+                        height: 36
+                        values: SysInfo.gpuHistory[gpu.modelData.card] ?? []
+                        tint: gpu.asleep ? Theme.muted : Theme.text
+                    }
+
+                    Detail {
+                        width: parent.width
+                        text: {
+                            const g = gpu.modelData;
+                            if (gpu.asleep)
+                                return "Not woken to read it";
+                            if (gpu.smi)
+                                return gpu.smi.temp + "°  ·  " + gpu.smi.power.toFixed(1) + " W  ·  " + gpu.smi.clock + " MHz  ·  vram " + SysInfo.size(gpu.smi.used) + " / " + SysInfo.size(gpu.smi.total);
+                            if (g.vendor === "nvidia")
+                                return "Awake";
+                            const parts = [];
+                            if (g.temp >= 0)
+                                parts.push(root.degrees(g.temp / 1000));
+                            if (g.power >= 0 && g.powerLabel !== "PPT")
+                                parts.push(root.watts(g.power));
+                            if (g.clock > 0)
+                                parts.push(Math.round(g.clock / 1000000) + " MHz");
+                            if (g.vram && g.vram[1] > 0)
+                                parts.push("vram " + SysInfo.size(g.vram[0]) + " / " + SysInfo.size(g.vram[1]));
+                            if (g.gtt && g.gtt[1] > 0)
+                                parts.push("gtt " + SysInfo.size(g.gtt[0]));
+                            return parts.join("  ·  ");
                         }
-                        text: SysInfo.size(parent.modelData[1]) + " of " + SysInfo.size(parent.modelData[2])
                     }
                 }
             }
         }
 
         Row {
-            width: parent.width
             spacing: 20
 
             Column {
-                width: (parent.width - 20) / 2
-                spacing: 4
+                width: board.third
+                spacing: 3
 
-                Text {
-                    color: Theme.muted
-                    font.family: Theme.mono
-                    font.pixelSize: 10
+                Caption {
                     text: "by cpu"
                 }
 
                 Repeater {
-                    model: 6
+                    model: 5
 
                     Program {
                         required property int index
@@ -324,18 +422,15 @@ BarItem {
             }
 
             Column {
-                width: (parent.width - 20) / 2
-                spacing: 4
+                width: board.third
+                spacing: 3
 
-                Text {
-                    color: Theme.muted
-                    font.family: Theme.mono
-                    font.pixelSize: 10
+                Caption {
                     text: "by memory"
                 }
 
                 Repeater {
-                    model: 6
+                    model: 5
 
                     Program {
                         required property int index
@@ -347,6 +442,47 @@ BarItem {
                         value: entry ? SysInfo.size(entry.bytes) : ""
                         level: entry ? entry.bytes / (SysInfo.memoryTotalGb * 1073741824) : 0
                     }
+                }
+            }
+
+            Column {
+                width: board.third
+                spacing: 6
+
+                Caption {
+                    text: "disks"
+                }
+
+                Repeater {
+                    model: SysInfo.disks
+
+                    Column {
+                        required property var modelData
+
+                        width: parent.width
+                        spacing: 3
+
+                        Detail {
+                            width: parent.width
+                            text: (parent.modelData[0] === "/" ? "/ (memory)" : parent.modelData[0]) + "  ·  " + SysInfo.size(parent.modelData[1]) + " of " + SysInfo.size(parent.modelData[2])
+                        }
+
+                        Meter {
+                            width: parent.width
+                            value: parent.modelData[1] / parent.modelData[2]
+                        }
+                    }
+                }
+
+                Caption {
+                    topPadding: 4
+                    visible: SysInfo.fans.length > 0
+                    text: "fans"
+                }
+
+                Detail {
+                    visible: SysInfo.fans.length > 0
+                    text: SysInfo.fans.join(" / ") + " rpm"
                 }
             }
         }

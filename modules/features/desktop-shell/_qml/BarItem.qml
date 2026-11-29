@@ -1,11 +1,11 @@
 import QtQuick
 
 // One thing in the bar. Its children are the compact view in the island's
-// strip. Hovering shows `peek` under the strip; clicking pins it and adds
-// `panel` below, until a click elsewhere or Escape. `demanding` holds the
-// island on this item, `poke()` shows it for a moment, `flash(kind)` shows the
-// one-line `flash` view inline in the stretched pill, and an item that is not
-// `shown` folds out of the strip.
+// strip. Hovering grows the island into `view`, controls and all, for as long
+// as the pointer stays over it; a key can hold it open with the keyboard
+// until Escape. `demanding` holds the island on this item, `poke()` shows it
+// for a moment, `showFlash(kind)` slides the one-line `flash` view out beside
+// the item's icon, and an item that is not `shown` folds out of the strip.
 Item {
     id: root
 
@@ -13,17 +13,15 @@ Item {
     property string name
     property bool shown: true
     property bool demanding: false
-    property bool pinOnClick: true
     property int viewWidth: 280
-    property Component peek
-    property Component panel
+    property Component view
     property Component flash
-    property int flashWidth: 210
+    property int flashWidth: 120
     property string flashKind: ""
     default property alias content: compact.data
 
     readonly property bool current: island.current === root
-    readonly property bool pinned: current && island.pinned
+    readonly property bool held: current && island.held
     readonly property real center: island.stripLeft + (parent ? parent.x : 0) + width / 2
     readonly property alias stage: stage
     property bool born: false
@@ -40,7 +38,9 @@ Item {
         island.flash(root);
     }
 
-    width: born && shown ? compact.implicitWidth + Theme.itemPad * 2 : 0
+    readonly property bool flashing: island.flashing === root
+
+    width: born && shown ? compact.implicitWidth + Theme.itemPad * 2 + (flashing ? flashWidth + 8 : 0) : 0
     height: Theme.pill
     visible: width > 0.5
     clip: true
@@ -48,9 +48,7 @@ Item {
     // Views are made the first time they are needed and kept, so showing
     // them again costs nothing.
     onCurrentChanged: if (current)
-        peekLoader.made = true
-    onPinnedChanged: if (pinned)
-        panelLoader.made = true
+        viewLoader.made = true
 
     Component.onCompleted: {
         born = true;
@@ -71,27 +69,16 @@ Item {
     MouseArea {
         anchors.fill: parent
         acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
-        cursorShape: Qt.PointingHandCursor
-        onClicked: mouse => {
-            root.tapped(mouse.button);
-            if (root.pinOnClick)
-                root.island.toggle(root);
-        }
+        onClicked: mouse => root.tapped(mouse.button)
         onWheel: wheel => root.scrolled(wheel.angleDelta.y / 120)
     }
 
-    // Out of the way when the island's card does not cover it, and back once
-    // the shape has grown over it again.
     Item {
-        id: presence
-
         anchors.fill: parent
-        opacity: 0
+        opacity: root.shown ? 1 : 0
 
-        Appear {
-            target: presence
-            shown: root.shown && root.island.covers(root)
-            delay: 120
+        Behavior on opacity {
+            Fade {}
         }
 
         // Pinned to the left, so content that grows is revealed by the item
@@ -108,32 +95,26 @@ Item {
                 Fade {}
             }
         }
-    }
 
-    Item {
-        id: flashStage
+        Item {
+            id: inline
 
-        readonly property bool wanted: root.island.flashTarget === root && root.island.flashing === root
+            x: compact.x + compact.implicitWidth + 8
+            width: root.flashWidth
+            height: parent.height
+            opacity: 0
+            visible: opacity > 0
 
-        parent: root.island.canvas
-        x: root.island.flashX(root)
-        y: Theme.edge
-        width: root.flashWidth
-        height: Theme.pill
-        opacity: 0
-        visible: opacity > 0
+            Appear {
+                target: inline
+                shown: root.flashing
+            }
 
-        Appear {
-            target: flashStage
-            shown: flashStage.wanted
-        }
-
-        Loader {
-            anchors.fill: parent
-            anchors.leftMargin: root.island.side === "right" ? 12 : 4
-            anchors.rightMargin: root.island.side === "right" ? 4 : 12
-            active: root.flash !== null && (flashStage.wanted || flashStage.visible)
-            sourceComponent: root.flash
+            Loader {
+                anchors.fill: parent
+                active: root.flash !== null && (root.flashing || inline.visible)
+                sourceComponent: root.flash
+            }
         }
     }
 
@@ -143,7 +124,7 @@ Item {
     FocusScope {
         id: stage
 
-        readonly property real targetHeight: 6 + peekHolder.height + panelHolder.height + Theme.pad
+        readonly property real targetHeight: 8 + viewLoader.height + Theme.pad
         readonly property bool wanted: root.current && root.island.target === root
 
         // Up and down walk the controls like Tab and Shift+Tab.
@@ -180,62 +161,17 @@ Item {
         Keys.onUpPressed: stage.walk(false)
         Keys.onDownPressed: stage.walk(true)
 
-        Item {
-            id: peekHolder
+        Loader {
+            id: viewLoader
+
+            property bool made: false
 
             x: Theme.pad
-            y: 6
+            y: 8
             width: stage.width - Theme.pad * 2
-            height: peekLoader.height
-
-            Loader {
-                id: peekLoader
-
-                property bool made: false
-
-                width: parent.width
-                focus: !root.pinned || !root.panel
-                active: made
-                sourceComponent: root.peek
-            }
-        }
-
-        // Height goes to zero at once when the panel closes, so the shape
-        // starts shrinking while the panel fades inside it.
-        Item {
-            id: panelHolder
-
-            x: Theme.pad
-            y: peekHolder.y + peekHolder.height
-            width: peekHolder.width
-            height: root.pinned && root.panel ? panelLoader.height + 12 : 0
-            opacity: 0
-            visible: opacity > 0
-
-            Appear {
-                target: panelHolder
-                shown: root.pinned
-                delay: 0
-            }
-
-            Rectangle {
-                y: 5
-                width: parent.width
-                height: 1
-                color: Theme.line
-            }
-
-            Loader {
-                id: panelLoader
-
-                property bool made: false
-
-                y: 12
-                width: parent.width
-                focus: root.pinned
-                active: made
-                sourceComponent: root.panel
-            }
+            focus: true
+            active: made
+            sourceComponent: root.view
         }
     }
 }

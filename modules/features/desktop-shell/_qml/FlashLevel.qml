@@ -1,7 +1,7 @@
 import QtQuick
 
-// The one-line view of a level that just changed: its icon, a thin bar and
-// the value. Without a level it shows a label and the value instead.
+// The one-line view of a level that just changed, beside the item's own
+// icon: a thin bar and the value, or a label and the value without a level.
 Item {
     id: root
 
@@ -10,12 +10,14 @@ Item {
     property string label
     property string value
     property bool off: false
+    property bool showGlyph: false
 
     Glyph {
         id: icon
 
         anchors.verticalCenter: parent.verticalCenter
-        width: 18
+        width: root.showGlyph ? 18 : 0
+        visible: root.showGlyph
         horizontalAlignment: Text.AlignHCenter
         color: root.off ? Theme.muted : Theme.text
         code: root.glyph
@@ -23,8 +25,8 @@ Item {
 
     Meter {
         anchors.verticalCenter: parent.verticalCenter
-        x: icon.width + 10
-        width: parent.width - x - number.width - 10
+        x: icon.width + (root.showGlyph ? 10 : 0)
+        width: parent.width - x - number.width - 8
         visible: root.level >= 0
         value: root.level
         tint: root.off ? Theme.muted : Theme.text
@@ -32,8 +34,8 @@ Item {
 
     Label {
         anchors.verticalCenter: parent.verticalCenter
-        x: icon.width + 10
-        width: parent.width - x - number.width - 10
+        x: icon.width + (root.showGlyph ? 10 : 0)
+        width: parent.width - x - number.width - 8
         visible: root.level < 0
         font.pixelSize: 12
         font.weight: Font.Medium
@@ -45,7 +47,7 @@ Item {
 
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
-        width: 40
+        width: 36
         horizontalAlignment: Text.AlignRight
         color: root.off ? Theme.muted : Theme.subtext
         font.pixelSize: 12

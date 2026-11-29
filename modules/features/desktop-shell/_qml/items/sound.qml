@@ -48,12 +48,12 @@ BarItem {
 
     name: "sound"
     shown: Audio.sink !== null
-    viewWidth: 300
+    viewWidth: 600
 
     onScrolled: steps => Audio.step(steps * 0.03)
 
     PwObjectTracker {
-        objects: root.pinned ? root.streams.concat(root.sources) : []
+        objects: root.current ? root.streams.concat(root.sources) : []
     }
 
     Glyph {
@@ -78,117 +78,129 @@ BarItem {
         off: root.flashKind === "mic" ? Audio.micMuted : Audio.muted
     }
 
-    peek: VolumeRow {
-        glyph: root.outputGlyph(Audio.muted, Audio.volume)
-        label: root.label(Audio.sink)
-        level: Audio.volume
-        muted: Audio.muted
-        onMoved: level => Audio.setVolume(level)
-        onToggled: Audio.toggleMute()
-    }
+    view: Row {
+        spacing: 24
 
-    panel: Column {
-        spacing: 2
+        Column {
+            width: (parent.width - 24) / 2
+            spacing: 2
 
-        Heading {
-            text: "output"
-        }
-
-        Repeater {
-            model: root.sinks
-
-            ListRow {
-                required property var modelData
-
-                readonly property string kind: modelData.description.toLowerCase()
-
-                width: parent.width
-                glyph: kind.includes("hdmi") ? 0xF0379 : kind.includes("head") ? 0xF02CB : 0xF04C3
-                text: root.label(modelData)
-                selected: Pipewire.defaultAudioSink === modelData
-                onClicked: Pipewire.preferredDefaultAudioSink = modelData
-            }
-        }
-
-        Heading {
-            visible: Audio.source !== null
-            text: "microphone"
-        }
-
-        VolumeRow {
-            width: parent.width
-            visible: Audio.source !== null
-            bottomPadding: 4
-            glyph: Audio.micMuted ? 0xF036D : 0xF036C
-            label: root.label(Audio.source)
-            level: Audio.micVolume
-            muted: Audio.micMuted
-            onMoved: level => Audio.setMicVolume(level)
-            onToggled: Audio.toggleMicMute()
-        }
-
-        Repeater {
-            model: root.sources.length > 1 ? root.sources : []
-
-            ListRow {
-                required property var modelData
-
-                width: parent.width
-                glyph: 0xF036C
-                text: root.label(modelData)
-                selected: Pipewire.defaultAudioSource === modelData
-                onClicked: Pipewire.preferredDefaultAudioSource = modelData
-            }
-        }
-
-        Heading {
-            visible: root.streams.length > 0
-            text: "apps"
-        }
-
-        Repeater {
-            model: ScriptModel {
-                values: root.streams
+            Heading {
+                text: "output"
             }
 
-            Item {
-                id: stream
-
-                required property var modelData
-                property bool born: false
-
+            VolumeRow {
                 width: parent.width
-                height: born ? row.implicitHeight + 8 : 0
-                opacity: born ? 1 : 0
-                clip: true
-                Component.onCompleted: born = true
+                bottomPadding: 4
+                glyph: root.outputGlyph(Audio.muted, Audio.volume)
+                label: root.label(Audio.sink)
+                level: Audio.volume
+                muted: Audio.muted
+                onMoved: level => Audio.setVolume(level)
+                onToggled: Audio.toggleMute()
+            }
 
-                Behavior on height {
-                    Spring {
-                        calm: true
-                    }
-                }
+            Repeater {
+                model: root.sinks
 
-                Behavior on opacity {
-                    Fade {}
-                }
+                ListRow {
+                    required property var modelData
 
-                VolumeRow {
-                    id: row
+                    readonly property string kind: modelData.description.toLowerCase()
 
-                    y: 4
                     width: parent.width
-                    icon: root.appIcon(stream.modelData)
-                    glyph: stream.modelData.isSink ? 0xF075A : 0xF036C
-                    label: root.appName(stream.modelData) + (stream.modelData.isSink ? "" : " (recording)")
-                    detail: stream.modelData.properties["media.name"] ?? ""
-                    level: root.level(stream.modelData)
-                    muted: stream.modelData.audio?.muted ?? false
-                    onMoved: level => {
-                        stream.modelData.audio.muted = false;
-                        stream.modelData.audio.volume = level;
+                    glyph: kind.includes("hdmi") ? 0xF0379 : kind.includes("head") ? 0xF02CB : 0xF04C3
+                    text: root.label(modelData)
+                    selected: Pipewire.defaultAudioSink === modelData
+                    onClicked: Pipewire.preferredDefaultAudioSink = modelData
+                }
+            }
+        }
+
+        Column {
+            width: (parent.width - 24) / 2
+            spacing: 2
+
+            Heading {
+                visible: Audio.source !== null
+                text: "microphone"
+            }
+
+            VolumeRow {
+                width: parent.width
+                visible: Audio.source !== null
+                bottomPadding: 4
+                glyph: Audio.micMuted ? 0xF036D : 0xF036C
+                label: root.label(Audio.source)
+                level: Audio.micVolume
+                muted: Audio.micMuted
+                onMoved: level => Audio.setMicVolume(level)
+                onToggled: Audio.toggleMicMute()
+            }
+
+            Repeater {
+                model: root.sources.length > 1 ? root.sources : []
+
+                ListRow {
+                    required property var modelData
+
+                    width: parent.width
+                    glyph: 0xF036C
+                    text: root.label(modelData)
+                    selected: Pipewire.defaultAudioSource === modelData
+                    onClicked: Pipewire.preferredDefaultAudioSource = modelData
+                }
+            }
+
+            Heading {
+                visible: root.streams.length > 0
+                text: "apps"
+            }
+
+            Repeater {
+                model: ScriptModel {
+                    values: root.streams
+                }
+
+                Item {
+                    id: stream
+
+                    required property var modelData
+                    property bool born: false
+
+                    width: parent.width
+                    height: born ? row.implicitHeight + 8 : 0
+                    opacity: born ? 1 : 0
+                    clip: true
+                    Component.onCompleted: born = true
+
+                    Behavior on height {
+                        Spring {
+                            calm: true
+                        }
                     }
-                    onToggled: stream.modelData.audio.muted = !stream.modelData.audio.muted
+
+                    Behavior on opacity {
+                        Fade {}
+                    }
+
+                    VolumeRow {
+                        id: row
+
+                        y: 4
+                        width: parent.width
+                        icon: root.appIcon(stream.modelData)
+                        glyph: stream.modelData.isSink ? 0xF075A : 0xF036C
+                        label: root.appName(stream.modelData) + (stream.modelData.isSink ? "" : " (recording)")
+                        detail: stream.modelData.properties["media.name"] ?? ""
+                        level: root.level(stream.modelData)
+                        muted: stream.modelData.audio?.muted ?? false
+                        onMoved: level => {
+                            stream.modelData.audio.muted = false;
+                            stream.modelData.audio.volume = level;
+                        }
+                        onToggled: stream.modelData.audio.muted = !stream.modelData.audio.muted
+                    }
                 }
             }
         }

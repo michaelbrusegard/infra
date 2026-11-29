@@ -43,7 +43,7 @@ BarItem {
         text: root.when
     }
 
-    peek: Column {
+    view: Column {
         spacing: 2
 
         Label {

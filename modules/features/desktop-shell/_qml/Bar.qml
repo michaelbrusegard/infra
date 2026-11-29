@@ -4,7 +4,7 @@ import Quickshell.Hyprland
 import Quickshell.Wayland
 
 // The bar on one screen: three islands, which items fill as Config.bar lists
-// them. At most one item is pinned open per screen.
+// them. At most one item is held open from a key per screen.
 PanelWindow {
     id: bar
 
