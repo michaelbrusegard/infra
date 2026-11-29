@@ -2,6 +2,7 @@
   hosts.forte = {
     system = "x86_64-linux";
     users = [ "michaelbrusegard" ];
+    update.role = "workstation";
   };
 
   flake.modules.nixos.forte = {

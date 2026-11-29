@@ -70,15 +70,24 @@ let
   darwinHosts = lib.filterAttrs (_: isDarwin) config.hosts;
   deployHosts = lib.filterAttrs (_: host: host.deploy != null) config.hosts;
 
+  attribute =
+    name: host:
+    if isDarwin host then
+      "darwinConfigurations.${name}.system"
+    else
+      "nixosConfigurations.${name}.config.system.build.toplevel";
+
   ciHost = name: host: {
     inherit name;
     inherit (host) system;
     deployed = host.deploy != null;
-    attribute =
-      if isDarwin host then
-        "darwinConfigurations.${name}.system"
-      else
-        "nixosConfigurations.${name}.config.system.build.toplevel";
+    attribute = attribute name host;
+  };
+
+  fleetHost = name: host: {
+    inherit (host.update) role ssh;
+    inherit (host) system;
+    attribute = attribute name host;
   };
 in
 {
@@ -123,6 +132,28 @@ in
               );
               default = null;
             };
+            update = mkOption {
+              type = types.nullOr (
+                types.submodule {
+                  options = {
+                    role = mkOption {
+                      type = types.enum [
+                        "workstation"
+                        "mac"
+                        "server"
+                        "router"
+                        "cluster"
+                      ];
+                    };
+                    ssh = mkOption {
+                      type = types.nullOr types.str;
+                      default = null;
+                    };
+                  };
+                }
+              );
+              default = null;
+            };
           };
         }
       )
@@ -133,6 +164,7 @@ in
     ci.hosts = lib.mapAttrsToList (_: names: ciHost (lib.head names) config.hosts.${lib.head names}) (
       lib.groupBy (name: config.hosts.${name}.configuration) (lib.attrNames config.hosts)
     );
+    fleet.hosts = lib.mapAttrs fleetHost (lib.filterAttrs (_: host: host.update != null) config.hosts);
     nixosConfigurations = lib.mapAttrs mkNixos nixosHosts;
     darwinConfigurations = lib.mapAttrs mkDarwin darwinHosts;
     colmena = {
