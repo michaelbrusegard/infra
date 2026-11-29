@@ -46,10 +46,12 @@ Singleton {
         // wf-recorder also exits cleanly when stopped before its first frame,
         // so the file has to exist and hold something.
         onExited: code => {
-            if (root.recording && code === 0)
+            if (root.recording && code === 0) {
+                written.file = root.file;
                 written.exec([Config.coreutils + "/test", "-s", root.file]);
-            else if (root.recording)
+            } else if (root.recording) {
                 root.failed();
+            }
             root.recording = false;
         }
     }
@@ -57,9 +59,11 @@ Singleton {
     Process {
         id: written
 
+        property string file
+
         onExited: code => {
             if (code === 0)
-                saved.exec([Config.notifySend, "-a", "Screen recording", "-i", "video-x-generic", "Recording saved", root.file.split("/").pop()]);
+                saved.exec([Config.notifySend, "-a", "Screen recording", "-i", "video-x-generic", "Recording saved", written.file.split("/").pop()]);
             else
                 root.failed();
         }
