@@ -43,6 +43,9 @@
         };
         systemd.services.save-timezone = {
           description = "Remember the time zone";
+          # Anything written to /etc starts it, and a burst such as a switch
+          # must not hit the start limit, which would stop the watch for good.
+          unitConfig.StartLimitIntervalSec = 0;
           serviceConfig.Type = "oneshot";
           script = ''
             zone=$(${timedatectl} show --property=Timezone --value)
