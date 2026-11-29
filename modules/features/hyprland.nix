@@ -63,7 +63,8 @@
     }:
     let
       inherit (lib.generators) mkLuaInline;
-      inherit ((import ./theme/_palette.nix)) colors accent;
+      inherit ((import ./theme/_palette.nix)) colors;
+      windows = import ./theme/_windows.nix;
       hex = name: "0xff${lib.removePrefix "#" colors.${name}}";
 
       newTerminal = "${lib.getExe pkgs.ghostty} +new-window";
@@ -329,13 +330,13 @@
             };
 
             general = {
-              border_size = 2;
-              gaps_in = 3;
-              gaps_out = 6;
+              border_size = windows.border.width;
+              gaps_in = windows.gaps.inner;
+              gaps_out = windows.gaps.outer;
               resize_on_border = true;
               no_focus_fallback = true;
-              "col.active_border" = hex accent;
-              "col.inactive_border" = hex "surface1";
+              "col.active_border" = hex windows.border.active;
+              "col.inactive_border" = hex windows.border.inactive;
             };
 
             decoration = {

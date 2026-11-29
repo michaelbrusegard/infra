@@ -6,6 +6,7 @@
     }:
     let
       home = config.users.users.${config.system.primaryUser}.home;
+      inherit (import ./theme/_windows.nix) gaps;
     in
     {
       services = {
@@ -15,15 +16,17 @@
             config-version = 2;
 
             gaps = {
+              # Hyprland pads every window by the inner gap, so neighbours sit two
+              # of them apart; AeroSpace's inner gap is the whole space between.
               inner = {
-                horizontal = 6;
-                vertical = 6;
+                horizontal = 2 * gaps.inner;
+                vertical = 2 * gaps.inner;
               };
               outer = {
-                left = 6;
-                bottom = 6;
-                top = 6;
-                right = 6;
+                left = gaps.outer;
+                bottom = gaps.outer;
+                top = gaps.outer;
+                right = gaps.outer;
               };
             };
 
