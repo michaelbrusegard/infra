@@ -2,6 +2,51 @@ let
   palette = import ../theme/_palette.nix;
   wallpaper = ../../../wallpapers/golden-gate.png;
 
+  # Screenshots, copying text or a QR code off the screen, and the recorder
+  # the shell drives. Hyprland binds call it by name.
+  mkCapture =
+    pkgs:
+    pkgs.writeShellApplication {
+      name = "screen-capture";
+      runtimeInputs = with pkgs; [
+        coreutils
+        gnused
+        grim
+        slurp
+        wayfreeze
+        wf-recorder
+        wl-clipboard
+        zbar
+        jq
+        libnotify
+        hyprland
+        (tesseract.override {
+          enableLanguages = [
+            "eng"
+            "nor"
+          ];
+        })
+      ];
+      text = builtins.readFile ./capture.sh;
+    };
+
+  # Events and tasks from the calendars vdirsyncer keeps in sync, and the
+  # reminders the launcher creates there.
+  mkAgenda =
+    pkgs: calendars:
+    let
+      script = pkgs.writers.writePython3 "agenda" {
+        libraries = with pkgs.python3Packages; [
+          icalendar
+          recurring-ical-events
+        ];
+        flakeIgnore = [ "E501" ];
+      } (builtins.readFile ./agenda.py);
+    in
+    pkgs.writeShellScriptBin "agenda" ''
+      PATH=${pkgs.coreutils}/bin exec ${script} "${calendars}" "$@"
+    '';
+
   # The QML reads palette colours, tool paths and the session through a
   # generated Config singleton, so the same files serve the shell and greeter.
   mkShellDir =
@@ -11,6 +56,8 @@ let
       user,
       host,
       session,
+      capture ? "",
+      agenda ? "",
     }:
     let
       str = value: builtins.toJSON "${value}";
@@ -61,6 +108,8 @@ let
             readonly property string notifySend: ${str (lib.getExe pkgs.libnotify)}
             readonly property string systemctl: ${str (lib.getExe' pkgs.systemd "systemctl")}
             readonly property string gdbus: ${str (lib.getExe' pkgs.glib.bin "gdbus")}
+            readonly property string capture: ${str capture}
+            readonly property string agenda: ${str agenda}
         }
       '';
     in
@@ -154,15 +203,176 @@ in
       ...
     }:
     let
+      capture = mkCapture pkgs;
+      agenda = mkAgenda pkgs "${config.home.homeDirectory}/${config.accounts.calendar.basePath}";
       shellDir = mkShellDir {
         inherit pkgs lib;
         user = config.home.username;
         host = osConfig.networking.hostName;
         session = [ ];
+        capture = lib.getExe capture;
+        agenda = lib.getExe agenda;
       };
+
+      qs = cmd: "${lib.getExe pkgs.quickshell} ipc call ${cmd}";
+
+      shortcuts = pkgs.writeShellApplication {
+        name = "keyboard-shortcuts";
+        runtimeInputs = [
+          pkgs.jq
+          pkgs.gnused
+          pkgs.hyprland
+          config.programs.vicinae.package
+        ];
+        text = ''
+          set -- ${pkgs.writeText "shortcuts.json" (builtins.toJSON config.local.shortcuts)}
+          ${builtins.readFile ./shortcuts.sh}
+        '';
+      };
+
+      # Launcher commands: each is a script Vicinae lists by its title.
+      command =
+        {
+          title,
+          run,
+          description,
+          arguments ? [ ],
+          keywords ? [ ],
+        }:
+        lib.concatLines (
+          [
+            "#!${pkgs.bash}/bin/bash"
+            "# @vicinae.schemaVersion 1"
+            "# @vicinae.title ${title}"
+            "# @vicinae.mode silent"
+            "# @vicinae.description ${description}"
+          ]
+          ++ lib.optional (keywords != [ ]) "# @vicinae.keywords ${builtins.toJSON keywords}"
+          ++ lib.imap1 (i: a: "# @vicinae.argument${toString i} ${builtins.toJSON a}") arguments
+          ++ [ run ]
+        );
+      commands = {
+        keyboard-shortcuts = {
+          title = "Keyboard Shortcuts";
+          description = "Search the shortcuts of the desktop and every app";
+          keywords = [
+            "keys"
+            "keybinds"
+            "cheatsheet"
+          ];
+          run = "exec ${lib.getExe shortcuts}";
+        };
+        timer = {
+          title = "Timer";
+          description = "Count down in the island, for example 25m, 1h30m or 90s";
+          arguments = [
+            {
+              type = "text";
+              placeholder = "25m";
+            }
+            {
+              type = "text";
+              placeholder = "label";
+              optional = true;
+            }
+          ];
+          run = ''exec ${qs "timer start"} "$1" "''${2:-}"'';
+        };
+        cancel-timer = {
+          title = "Cancel Timer";
+          description = "Stop the running timer";
+          run = "exec ${qs "timer cancel"}";
+        };
+        remind = {
+          title = "Remind Me";
+          description = "Add a reminder to the tasks on the mail server, for example 15:00, tomorrow 9:00 or 20m";
+          keywords = [
+            "reminder"
+            "task"
+            "todo"
+          ];
+          arguments = [
+            {
+              type = "text";
+              placeholder = "when";
+            }
+            {
+              type = "text";
+              placeholder = "what";
+            }
+          ];
+          run = ''
+            if when=$(${lib.getExe agenda} remind "$1" "$2" 2>&1); then
+              ${qs "agenda refresh"}
+              ${lib.getExe pkgs.libnotify} -a Reminders "Reminder set" "$2 · $when"
+              ${lib.getExe' pkgs.systemd "systemctl"} --user start --no-block vdirsyncer.service
+            else
+              ${lib.getExe pkgs.libnotify} -a Reminders "Could not set the reminder" "$when"
+            fi
+          '';
+        };
+        record-with-audio = {
+          title = "Record Screen with Audio";
+          description = "Record an area or a screen with the sound that is playing";
+          keywords = [ "screen recording" ];
+          run = "exec ${qs "recorder startWithAudio"}";
+        };
+        do-not-disturb = {
+          title = "Toggle Do Not Disturb";
+          description = "Hold notifications in the notification center";
+          keywords = [ "dnd" ];
+          run = "exec ${qs "notifications toggleDnd"}";
+        };
+        keep-awake = {
+          title = "Toggle Keep Awake";
+          description = "Stop the screen from locking and the machine from sleeping";
+          keywords = [
+            "caffeine"
+            "inhibit"
+          ];
+          run = "exec ${qs "session toggleKeepAwake"}";
+        };
+        wifi = {
+          title = "Toggle Wi-Fi";
+          description = "Turn Wi-Fi on or off";
+          keywords = [ "wireless" ];
+          run = "exec ${qs "network toggleWifi"}";
+        };
+        bluetooth = {
+          title = "Toggle Bluetooth";
+          description = "Turn Bluetooth on or off";
+          run = "exec ${qs "network toggleBluetooth"}";
+        };
+      }
+      //
+        lib.mapAttrs'
+          (profile: label: {
+            name = "power-${profile}";
+            value = {
+              title = "Power Profile: ${label}";
+              description = "Switch the power profile to ${lib.toLower label}";
+              keywords = [ "battery" ];
+              run = "exec ${qs "session setPowerProfile ${profile}"}";
+            };
+          })
+          {
+            saver = "Power Saver";
+            balanced = "Balanced";
+            performance = "Performance";
+          };
     in
     {
-      home.packages = [ pkgs.quickshell ];
+      home.packages = [
+        pkgs.quickshell
+        capture
+        agenda
+        shortcuts
+      ];
+
+      xdg.dataFile = lib.mapAttrs' (name: c: {
+        name = "vicinae/scripts/${name}.sh";
+        value.text = command c;
+      }) commands;
 
       # As the default config, `qs ipc call <target> <function>` reaches the
       # running shell without naming its path.

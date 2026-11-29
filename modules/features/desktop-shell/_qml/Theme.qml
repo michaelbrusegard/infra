@@ -14,6 +14,7 @@ Singleton {
     readonly property color red: Config.red
     readonly property color green: Config.green
     readonly property color yellow: Config.yellow
+    readonly property color focusRing: Qt.rgba(1, 1, 1, 0.55)
 
     readonly property string font: "Geist"
     readonly property string mono: "GeistMono Nerd Font"

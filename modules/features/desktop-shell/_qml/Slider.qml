@@ -12,7 +12,13 @@ Rectangle {
     height: 32
     radius: 16
     color: Qt.rgba(1, 1, 1, 0.08)
+    border.width: activeFocus ? 1 : 0
+    border.color: Theme.focusRing
     clip: true
+
+    activeFocusOnTab: true
+    Keys.onLeftPressed: root.moved(Math.max(0, root.value - 0.05))
+    Keys.onRightPressed: root.moved(Math.min(1, root.value + 0.05))
 
     Rectangle {
         width: Math.max(root.height, root.width * Math.max(0, Math.min(1, root.value)))

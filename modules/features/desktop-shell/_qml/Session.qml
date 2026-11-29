@@ -2,8 +2,11 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
+import Quickshell.Bluetooth
 import Quickshell.Io
+import Quickshell.Networking
 import Quickshell.Services.Polkit
+import Quickshell.Services.UPower
 
 Singleton {
     id: root
@@ -28,6 +31,30 @@ Singleton {
         function setGaming(on: bool): void {
             root.gaming = on;
             Osd.show("gaming");
+        }
+
+        function setPowerProfile(name: string): void {
+            const profile = ({
+                    saver: PowerProfile.PowerSaver,
+                    balanced: PowerProfile.Balanced,
+                    performance: PowerProfile.Performance
+                })[name];
+            if (profile !== undefined)
+                PowerProfiles.profile = profile;
+        }
+    }
+
+    IpcHandler {
+        target: "network"
+
+        function toggleWifi(): void {
+            Networking.wifiEnabled = !Networking.wifiEnabled;
+        }
+
+        function toggleBluetooth(): void {
+            const adapter = Bluetooth.defaultAdapter;
+            if (adapter)
+                adapter.enabled = !adapter.enabled;
         }
     }
 }

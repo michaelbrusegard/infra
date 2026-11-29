@@ -18,7 +18,13 @@ Rectangle {
     radius: 16
     color: active ? Qt.alpha(Theme.accent, 0.18) : Qt.rgba(1, 1, 1, 0.06)
     border.width: 1
-    border.color: active ? Qt.alpha(Theme.accent, 0.35) : "transparent"
+    border.color: activeFocus ? Theme.focusRing : active ? Qt.alpha(Theme.accent, 0.35) : "transparent"
+
+    // Space toggles; Return opens the section when there is one.
+    activeFocusOnTab: true
+    Keys.onSpacePressed: root.toggled()
+    Keys.onReturnPressed: root.expandable ? root.expand() : root.toggled()
+    Keys.onEnterPressed: root.expandable ? root.expand() : root.toggled()
 
     Behavior on color {
         ColorAnimation {

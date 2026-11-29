@@ -93,6 +93,79 @@ in
         clearBrowsingData = "";
       };
 
+      # The Keyboard Shortcuts command: the changed keys above, written out,
+      # and the Chromium ones Ardia keeps.
+      shortcutNames = {
+        "tabSwitcher:forward" = "Switch tabs";
+        "tabSwitcher:backward" = "Switch tabs backwards";
+        openSplitPane = "Split the page right";
+        openSplitPaneBelow = "Split the page below";
+        moveSplitPaneLeft = "Move the split left";
+        moveSplitPaneRight = "Move the split right";
+        moveSplitPaneUp = "Move the split up";
+        moveSplitPaneDown = "Move the split down";
+        downloads = "Downloads";
+        javaScriptConsole = "JavaScript console";
+        devTools = "Developer tools";
+        emailPageLocation = "Email the page link";
+        jumpToSelection = "Jump to the selection";
+      };
+      glyphs = {
+        "⌘" = "Cmd";
+        "⌃" = "Ctrl";
+        "⌥" = "Option";
+        "⇧" = "Shift";
+      };
+      spell =
+        combo:
+        let
+          key =
+            lib.replaceStrings
+              (
+                lib.attrNames glyphs
+                ++ [
+                  "⇥"
+                  "-"
+                ]
+              )
+              (
+                map (_: "") (lib.attrNames glyphs)
+                ++ [
+                  "Tab"
+                  "−"
+                ]
+              )
+              combo;
+          mods = lib.filter (g: lib.hasInfix g combo) [
+            "⌘"
+            "⌃"
+            "⌥"
+            "⇧"
+          ];
+        in
+        lib.concatStringsSep "+" (map (g: glyphs.${g}) mods ++ [ key ]);
+      shortcutList =
+        lib.mapAttrs' (action: combo: lib.nameValuePair (spell combo) shortcutNames.${action}) (
+          lib.filterAttrs (_: combo: combo != "") shortcuts
+        )
+        // {
+          "Cmd+T" = "New tab";
+          "Cmd+W" = "Close the tab";
+          "Cmd+Shift+T" = "Reopen the closed tab";
+          "Cmd+N" = "New window";
+          "Cmd+Shift+N" = "New private window";
+          "Cmd+L" = "Address bar";
+          "Cmd+R" = "Reload";
+          "Cmd+F" = "Find on the page";
+          "Cmd+[" = "Back";
+          "Cmd+]" = "Forward";
+          "Cmd+1–8" = "Go to tab 1 to 8";
+          "Cmd+9" = "Last tab";
+          "Cmd+=" = "Zoom in";
+          "Cmd+−" = "Zoom out";
+          "Cmd+0" = "Actual size";
+        };
+
       # Only the solid roles: the white overlays Ardia draws hovers and plates
       # with sit as well on Catppuccin as on its own greys. Both machines run
       # dark, so the light appearance stays Ardia's.
@@ -148,6 +221,12 @@ in
       config = lib.mkMerge (
         [
           {
+            local.shortcuts.ardia = {
+              name = "Ardia";
+              class = "^ardia$";
+              keys = shortcutList;
+            };
+
             # The Mac gets Ardia from its Homebrew cask.
             home.packages = lib.optional (!isDarwin) ardia;
 

@@ -114,7 +114,11 @@
               # A running Ghostty opens another window; otherwise launching it opens
               # the first one.
               alt-enter = "exec-and-forget osascript -e 'tell application \"Ghostty\"' -e 'if running then new window' -e 'activate' -e 'end tell'";
-              alt-shift-enter = "exec-and-forget /usr/bin/open ${home}";
+              alt-b = "exec-and-forget /usr/bin/open -a Ardia";
+              alt-f = "exec-and-forget /usr/bin/open ${home}";
+
+              alt-minus = "resize smart -40";
+              alt-equal = "resize smart +40";
             };
           };
         };

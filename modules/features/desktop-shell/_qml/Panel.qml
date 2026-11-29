@@ -11,7 +11,7 @@ Item {
 
     width: holder.implicitWidth + 32
     height: holder.implicitHeight + 32
-    visible: card.opacity > 0
+    visible: root.open || card.opacity > 0
 
     Behavior on height {
         NumberAnimation {

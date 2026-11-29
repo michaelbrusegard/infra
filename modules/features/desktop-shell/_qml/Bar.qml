@@ -16,14 +16,16 @@ PanelWindow {
     }
     implicitHeight: Theme.barHeight + 720
 
-    property string panel: ""
+    readonly property string panel: Panels.screen === modelData.name ? Panels.name : ""
     exclusiveZone: Theme.barHeight
     color: "transparent"
 
     // Overlay while a polkit prompt is up, so a fullscreen window cannot hide it.
     WlrLayershell.layer: island.wantsKeyboard ? WlrLayer.Overlay : WlrLayer.Top
     WlrLayershell.namespace: "desktop-shell-bar"
-    WlrLayershell.keyboardFocus: island.wantsKeyboard ? WlrKeyboardFocus.Exclusive : panel !== "" ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+    // A panel takes the keyboard while it is open, so one opened from a key
+    // can be driven from the keys.
+    WlrLayershell.keyboardFocus: island.wantsKeyboard || panel !== "" ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
     mask: Region {
         Region {
@@ -51,7 +53,7 @@ PanelWindow {
     HyprlandFocusGrab {
         windows: [bar]
         active: bar.panel !== ""
-        onCleared: bar.panel = ""
+        onCleared: Panels.close()
     }
 
     IdleInhibitor {
@@ -104,7 +106,7 @@ PanelWindow {
         width: right.width
         height: right.height
         cursorShape: Qt.PointingHandCursor
-        onClicked: bar.panel = bar.panel === "settings" ? "" : "settings"
+        onClicked: Panels.toggle("settings", bar.modelData.name)
     }
 
     Pill {
@@ -115,14 +117,25 @@ PanelWindow {
 
         Status {
             bar: bar
-            onDateClicked: bar.panel = bar.panel === "center" ? "" : "center"
+            onDateClicked: Panels.toggle("center", bar.modelData.name)
         }
     }
 
+    // Tab, Shift+Tab and the up and down arrows walk the panel; Escape closes it.
     FocusScope {
         anchors.fill: parent
         focus: bar.panel !== ""
-        Keys.onEscapePressed: bar.panel = ""
+        Keys.onEscapePressed: Panels.close()
+        Keys.onUpPressed: event => {
+            const item = bar.activeFocusItem?.nextItemInFocusChain(false);
+            if (item)
+                item.forceActiveFocus(Qt.BacktabFocusReason);
+        }
+        Keys.onDownPressed: event => {
+            const item = bar.activeFocusItem?.nextItemInFocusChain(true);
+            if (item)
+                item.forceActiveFocus(Qt.TabFocusReason);
+        }
 
         Panel {
             id: settings

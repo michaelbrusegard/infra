@@ -14,7 +14,14 @@ Rectangle {
 
     height: 38
     radius: 12
-    color: hover.hovered ? Qt.rgba(1, 1, 1, 0.07) : "transparent"
+    color: hover.hovered || activeFocus ? Qt.rgba(1, 1, 1, 0.07) : "transparent"
+    border.width: activeFocus ? 1 : 0
+    border.color: Theme.focusRing
+
+    activeFocusOnTab: true
+    Keys.onSpacePressed: root.clicked()
+    Keys.onReturnPressed: root.clicked()
+    Keys.onEnterPressed: root.clicked()
 
     HoverHandler {
         id: hover

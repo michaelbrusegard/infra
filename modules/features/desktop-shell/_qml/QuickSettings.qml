@@ -59,14 +59,18 @@ Column {
             root.adapter.discovering = root.searching;
     }
 
-    onOpenChanged: if (!open) {
+    onOpenChanged: {
+        if (open) {
+            wifiTile.forceActiveFocus();
+            return;
+        }
         root.section = "";
         root.askPassword = null;
     }
     onSearchingChanged: reconcileDiscovery()
     onAskPasswordChanged: if (askPassword === null) {
         psk.text = "";
-        root.forceActiveFocus();
+        wifiTile.forceActiveFocus();
     }
 
     width: 372
@@ -101,6 +105,8 @@ Column {
         rowSpacing: 10
 
         Toggle {
+            id: wifiTile
+
             width: (root.width - 10) / 2
             glyph: !Networking.wifiEnabled ? 0xF05AA : root.network ? root.strength(root.network.signalStrength) : 0xF092F
             title: "Wi-Fi"
@@ -164,6 +170,12 @@ Column {
             height: 32
             radius: 16
             color: root.section === "sound" || soundHover.hovered ? Qt.rgba(1, 1, 1, 0.1) : Qt.rgba(1, 1, 1, 0.06)
+            border.width: activeFocus ? 1 : 0
+            border.color: Theme.focusRing
+
+            activeFocusOnTab: true
+            Keys.onSpacePressed: root.toggleSection("sound")
+            Keys.onReturnPressed: root.toggleSection("sound")
 
             Text {
                 anchors.centerIn: parent
@@ -239,6 +251,12 @@ Column {
                     height: parent.height
                     radius: height / 2
                     color: current ? Theme.text : "transparent"
+                    border.width: activeFocus ? 1 : 0
+                    border.color: Theme.focusRing
+
+                    activeFocusOnTab: visible
+                    Keys.onSpacePressed: PowerProfiles.profile = segment.modelData.profile
+                    Keys.onReturnPressed: PowerProfiles.profile = segment.modelData.profile
                     visible: modelData.profile !== PowerProfile.Performance || PowerProfiles.hasPerformanceProfile
 
                     Behavior on color {

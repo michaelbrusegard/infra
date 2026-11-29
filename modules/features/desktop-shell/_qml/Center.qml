@@ -1,12 +1,16 @@
 import QtQuick
 import Quickshell
+import Quickshell.Io
 
-// The month and the notifications that went by unseen.
+// The month with the picked day's events, and the notifications that went by
+// unseen.
 Column {
     id: root
 
     property bool open: false
     property date shown: new Date()
+    property date selected: new Date()
+    property var monthEvents: []
 
     readonly property date today: clock.date
     readonly property int firstDay: Qt.locale().firstDayOfWeek % 7
@@ -18,6 +22,30 @@ Column {
             length: 42
         }, (_, i) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + i));
     }
+
+    function sameDay(a, b) {
+        return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+    }
+
+    function eventsOn(day) {
+        const start = new Date(day.getFullYear(), day.getMonth(), day.getDate());
+        const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 1);
+        return root.monthEvents.filter(e => {
+            const from = new Date(e.start);
+            const to = new Date(e.end);
+            return e.allDay ? from < end && to > start : from >= start && from < end;
+        });
+    }
+
+    function loadMonth() {
+        if (!Agenda.available || !root.open)
+            return;
+        const last = root.days[root.days.length - 1];
+        month.command = [Config.agenda, "events", Qt.formatDate(root.days[0], "yyyy-MM-dd"), Qt.formatDate(new Date(last.getFullYear(), last.getMonth(), last.getDate() + 1), "yyyy-MM-dd")];
+        month.running = true;
+    }
+
+    onShownChanged: loadMonth()
 
     function ago(time) {
         const minutes = Math.floor((clock.date - time) / 60000);
@@ -42,8 +70,29 @@ Column {
 
     onOpenChanged: if (open) {
         root.shown = new Date();
+        root.selected = new Date();
         Notifs.unseen = 0;
+        root.forceActiveFocus();
+        root.loadMonth();
     }
+
+    Process {
+        id: month
+
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    root.monthEvents = JSON.parse(text);
+                } catch (e) {
+                    root.monthEvents = [];
+                }
+            }
+        }
+    }
+
+    // Left and right page through the months.
+    Keys.onLeftPressed: root.shown = new Date(root.shown.getFullYear(), root.shown.getMonth() - 1, 1)
+    Keys.onRightPressed: root.shown = new Date(root.shown.getFullYear(), root.shown.getMonth() + 1, 1)
 
     width: 340
     spacing: 12
@@ -143,6 +192,8 @@ Column {
                 required property date modelData
                 readonly property bool isToday: modelData.toDateString() === root.today.toDateString()
                 readonly property bool inMonth: modelData.getMonth() === root.shown.getMonth()
+                readonly property bool picked: root.sameDay(modelData, root.selected)
+                readonly property bool busy: root.eventsOn(modelData).length > 0
 
                 width: root.width / 7
                 height: 34
@@ -153,6 +204,23 @@ Column {
                     height: 30
                     radius: 15
                     color: cell.isToday ? Theme.accent : "transparent"
+                    border.width: cell.picked && !cell.isToday ? 1 : 0
+                    border.color: Qt.rgba(1, 1, 1, 0.3)
+                }
+
+                Rectangle {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: 1
+                    width: 4
+                    height: 4
+                    radius: 2
+                    visible: cell.busy
+                    color: cell.inMonth ? Theme.subtext : Theme.muted
+                }
+
+                TapHandler {
+                    onTapped: root.selected = cell.modelData
                 }
 
                 Text {
@@ -165,6 +233,65 @@ Column {
                         "tnum": 1
                     }
                     text: cell.modelData.getDate()
+                }
+            }
+        }
+    }
+
+    Column {
+        id: agenda
+
+        readonly property var events: root.eventsOn(root.selected)
+
+        width: root.width
+        spacing: 4
+        visible: Agenda.available
+
+        Text {
+            leftPadding: 6
+            color: Theme.muted
+            font.family: Theme.mono
+            font.pixelSize: 10
+            text: (root.sameDay(root.selected, root.today) ? "today" : Qt.formatDate(root.selected, "dddd d MMMM").toLowerCase())
+        }
+
+        Text {
+            leftPadding: 6
+            visible: agenda.events.length === 0
+            color: Theme.muted
+            font.family: Theme.font
+            font.pixelSize: 12
+            text: "No events"
+        }
+
+        Repeater {
+            model: agenda.events
+
+            Row {
+                required property var modelData
+
+                width: agenda.width
+                leftPadding: 6
+                spacing: 10
+
+                Text {
+                    width: 52
+                    color: Theme.subtext
+                    font.family: Theme.font
+                    font.pixelSize: 12
+                    font.features: {
+                        "tnum": 1
+                    }
+                    text: parent.modelData.allDay ? "all day" : Qt.formatTime(new Date(parent.modelData.start), "HH:mm")
+                }
+
+                Text {
+                    width: agenda.width - 74
+                    elide: Text.ElideRight
+                    color: Theme.text
+                    font.family: Theme.font
+                    font.pixelSize: 12
+                    text: parent.modelData.title
                 }
             }
         }

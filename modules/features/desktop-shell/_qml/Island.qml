@@ -22,8 +22,14 @@ Item {
             return "notification";
         if (hoverOpen)
             return "dashboard";
+        if (Recorder.recording)
+            return "recording";
         if (Media.active && peeking)
             return "peek";
+        if (Countdown.running)
+            return "timer";
+        if (Agenda.next)
+            return "event";
         if (Media.active)
             return "playing";
         return "idle";
@@ -32,6 +38,9 @@ Item {
             idle: Qt.size(96, Theme.pill),
             playing: Qt.size(176, Theme.pill),
             peek: Qt.size(320, 60),
+            recording: Qt.size(132, Theme.pill),
+            timer: Qt.size(Math.max(132, timerRow.implicitWidth + 28), Theme.pill),
+            event: Qt.size(Math.min(340, eventRow.implicitWidth + 28), Theme.pill),
             osd: Qt.size(272, Theme.pill),
             notification: Qt.size(392, Math.max(68, notificationBody.implicitHeight + 28)),
             dashboard: Qt.size(424, dashboard.implicitHeight + 32),
@@ -100,6 +109,13 @@ Item {
         id: clock
 
         precision: SystemClock.Minutes
+    }
+
+    SystemClock {
+        id: seconds
+
+        enabled: root.mode === "recording"
+        precision: SystemClock.Seconds
     }
 
     component Fade: Item {
@@ -288,6 +304,128 @@ Item {
                 anchors.rightMargin: 12
                 anchors.verticalCenter: parent.verticalCenter
                 playing: Media.player?.isPlaying ?? false
+            }
+        }
+
+        Fade {
+            when: "recording"
+
+            Row {
+                anchors.centerIn: parent
+                spacing: 10
+
+                Rectangle {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 9
+                    height: 9
+                    radius: 4.5
+                    color: Theme.red
+
+                    SequentialAnimation on opacity {
+                        running: root.mode === "recording"
+                        loops: Animation.Infinite
+
+                        NumberAnimation {
+                            to: 0.35
+                            duration: 700
+                            easing.type: Easing.InOutSine
+                        }
+
+                        NumberAnimation {
+                            to: 1
+                            duration: 700
+                            easing.type: Easing.InOutSine
+                        }
+                    }
+                }
+
+                Label {
+                    anchors.verticalCenter: parent.verticalCenter
+                    font.weight: Font.DemiBold
+                    font.features: {
+                        "tnum": 1
+                    }
+                    text: root.time(Math.max(0, seconds.date - Recorder.started) / 1000)
+                }
+            }
+
+            MouseArea {
+                anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
+                onClicked: Recorder.stop()
+            }
+        }
+
+        Fade {
+            when: "timer"
+
+            Row {
+                id: timerRow
+
+                anchors.centerIn: parent
+                spacing: 8
+
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    color: Theme.accent
+                    font.family: Theme.iconFont
+                    font.pixelSize: 14
+                    text: Theme.glyph(0xF13AB)
+                }
+
+                Label {
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: Countdown.label !== ""
+                    width: Math.min(implicitWidth, 160)
+                    color: Theme.subtext
+                    text: Countdown.label
+                }
+
+                Label {
+                    anchors.verticalCenter: parent.verticalCenter
+                    font.weight: Font.DemiBold
+                    font.features: {
+                        "tnum": 1
+                    }
+                    text: Countdown.format(Countdown.remaining)
+                }
+            }
+        }
+
+        Fade {
+            when: "event"
+
+            Row {
+                id: eventRow
+
+                readonly property real minutes: Agenda.next ? Math.round((Date.parse(Agenda.next.start) - clock.date) / 60000) : 0
+
+                anchors.centerIn: parent
+                spacing: 8
+
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    color: Theme.accent
+                    font.family: Theme.iconFont
+                    font.pixelSize: 14
+                    text: Theme.glyph(0xF16E1)
+                }
+
+                Label {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.min(implicitWidth, 220)
+                    font.weight: Font.DemiBold
+                    text: Agenda.next?.title ?? ""
+                }
+
+                Label {
+                    anchors.verticalCenter: parent.verticalCenter
+                    color: Theme.subtext
+                    font.features: {
+                        "tnum": 1
+                    }
+                    text: eventRow.minutes > 0 ? "in " + eventRow.minutes + "m" : "now"
+                }
             }
         }
 
@@ -739,10 +877,53 @@ Item {
                         text: Notifs.current?.body ?? ""
                         visible: text !== ""
                     }
+
+                    Row {
+                        readonly property var actions: (Notifs.current?.actions ?? []).filter(a => a.identifier !== "default")
+
+                        topPadding: 6
+                        spacing: 6
+                        visible: actions.length > 0
+
+                        Repeater {
+                            model: parent.actions
+
+                            Rectangle {
+                                id: action
+
+                                required property var modelData
+
+                                width: actionLabel.implicitWidth + 24
+                                height: 26
+                                radius: 13
+                                color: actionHover.hovered ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(1, 1, 1, 0.08)
+
+                                Label {
+                                    id: actionLabel
+
+                                    anchors.centerIn: parent
+                                    font.pixelSize: 12
+                                    font.weight: Font.Medium
+                                    text: action.modelData.text
+                                }
+
+                                HoverHandler {
+                                    id: actionHover
+
+                                    cursorShape: Qt.PointingHandCursor
+                                }
+
+                                TapHandler {
+                                    onTapped: Notifs.invokeAction(action.modelData)
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
             MouseArea {
+                z: -1
                 anchors.fill: parent
                 acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
                 onClicked: mouse => mouse.button === Qt.LeftButton ? Notifs.invokeCurrent() : Notifs.dismissCurrent()

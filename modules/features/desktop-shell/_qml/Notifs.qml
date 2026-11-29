@@ -74,12 +74,18 @@ Singleton {
         notification?.dismiss();
     }
 
+    function invokeAction(action) {
+        const notification = root.current;
+        action.invoke();
+        if (root.current === notification)
+            root.dismissCurrent();
+    }
+
     function invokeCurrent() {
         const notification = root.current;
         if (notification === null)
             return;
-        const action = notification.actions.find(a => a.identifier === "default") ?? notification.actions[0];
-        action?.invoke();
+        notification.actions.find(a => a.identifier === "default")?.invoke();
         if (root.current === notification)
             root.dismissCurrent();
     }

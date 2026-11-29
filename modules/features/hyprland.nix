@@ -63,21 +63,6 @@
       nc = lib.getExe pkgs.netcat-openbsd;
       kanataPort = toString osConfig.services.kanata.keyboards.default.port;
       systemctl = lib.getExe' pkgs.systemd "systemctl";
-      screenshot = pkgs.writeShellScript "screenshot" ''
-        set -eu
-        dir="$HOME/Pictures"
-        file="$dir/$(date +%Y-%m-%d_%H-%M-%S).png"
-        if [ "$1" = area ]; then
-          region=$(${lib.getExe pkgs.slurp}) || exit 0
-          ${lib.getExe pkgs.grim} -g "$region" "$file"
-        else
-          output=$(${lib.getExe' osConfig.programs.hyprland.package "hyprctl"} -j activeworkspace | ${lib.getExe pkgs.jq} -r .monitor)
-          ${lib.getExe pkgs.grim} -o "$output" "$file"
-        fi
-        ${lib.getExe' pkgs.wl-clipboard "wl-copy"} --type image/png < "$file"
-        ${lib.getExe pkgs.libnotify} -a Screenshot -i "$file" "Screenshot saved" "$(basename "$file")"
-      '';
-
       exec = cmd: mkLuaInline ''hl.dsp.exec_cmd("${cmd}")'';
       execRaw = cmd: mkLuaInline "hl.dsp.exec_cmd([[${cmd}]])";
       movefocus = dir: mkLuaInline ''hl.dsp.focus({ direction = "${dir}" })'';
@@ -94,19 +79,17 @@
       drag = mkLuaInline "hl.dsp.window.drag()";
       resizeMouse = mkLuaInline "hl.dsp.window.resize()";
 
-      bind = key: dsp: {
+      # The description is what the Keyboard Shortcuts command lists.
+      bindFlags = flags: description: key: dsp: {
         _args = [
           key
           dsp
+          (flags // { inherit description; })
         ];
       };
-      bindFlags = flags: key: dsp: {
-        _args = [
-          key
-          dsp
-          flags
-        ];
-      };
+      bind = bindFlags { };
+      bindRepeat = bindFlags { repeating = true; };
+      bindRelease = bindFlags { release = true; };
       bindLocked = bindFlags { locked = true; };
       bindLockedRepeat = bindFlags {
         locked = true;
@@ -114,6 +97,12 @@
       };
       bindMouse = bindFlags { mouse = true; };
       bindUninhibited = bindFlags { dont_inhibit = true; };
+
+      resize =
+        x: y: mkLuaInline "hl.dsp.window.resize({ x = ${toString x}, y = ${toString y}, relative = true })";
+      toggleScratchpad = mkLuaInline ''hl.dsp.workspace.toggle_special("scratchpad")'';
+      toScratchpad = mkLuaInline ''hl.dsp.window.move({ workspace = "special:scratchpad", follow = false })'';
+      vicinae = link: execRaw ''vicinae deeplink "vicinae://launch/${link}"'';
 
       workspaces = lib.range 1 9;
 
@@ -124,7 +113,7 @@
         else
           null;
       lidBinds = lib.optionals (lidSwitch != null && lidMonitor != null) [
-        (bindLocked "switch:on:${lidSwitch.name}" (exec "qs ipc call lock lock"))
+        (bindLocked "Lock when the lid closes" "switch:on:${lidSwitch.name}" (exec "qs ipc call lock lock"))
       ];
 
       workspaceRules = [
@@ -267,7 +256,7 @@
             hl.config({ input = { touchpad = { disable_while_typing = not gaming } } })
             syncKanata(hl.get_active_window())
             hl.exec_cmd("qs ipc call session setGaming " .. tostring(gaming))
-          end)
+          end, { description = "Gaming mode" })
         '';
 
         settings = {
@@ -345,54 +334,76 @@
           };
 
           bind = [
-            (bind "ALT + H" (movefocus "left"))
-            (bind "ALT + J" (movefocus "down"))
-            (bind "ALT + K" (movefocus "up"))
-            (bind "ALT + L" (movefocus "right"))
+            (bind "Focus the window on the left" "ALT + H" (movefocus "left"))
+            (bind "Focus the window below" "ALT + J" (movefocus "down"))
+            (bind "Focus the window above" "ALT + K" (movefocus "up"))
+            (bind "Focus the window on the right" "ALT + L" (movefocus "right"))
 
-            (bind "ALT + SHIFT + H" (movewindow "left"))
-            (bind "ALT + SHIFT + J" (movewindow "down"))
-            (bind "ALT + SHIFT + K" (movewindow "up"))
-            (bind "ALT + SHIFT + L" (movewindow "right"))
+            (bind "Move the window left" "ALT + SHIFT + H" (movewindow "left"))
+            (bind "Move the window down" "ALT + SHIFT + J" (movewindow "down"))
+            (bind "Move the window up" "ALT + SHIFT + K" (movewindow "up"))
+            (bind "Move the window right" "ALT + SHIFT + L" (movewindow "right"))
+
+            (bindRepeat "Narrow the window" "ALT + minus" (resize (-40) 0))
+            (bindRepeat "Widen the window" "ALT + equal" (resize 40 0))
+            (bindRepeat "Shorten the window" "ALT + SHIFT + minus" (resize 0 (-40)))
+            (bindRepeat "Heighten the window" "ALT + SHIFT + equal" (resize 0 40))
           ]
-          ++ map (n: bind "ALT + ${toString n}" (focusWorkspace n)) workspaces
-          ++ map (n: bind "ALT + SHIFT + ${toString n}" (moveToWorkspace n)) workspaces
+          ++ map (n: bind "Go to workspace ${toString n}" "ALT + ${toString n}" (focusWorkspace n)) workspaces
+          ++ map (
+            n:
+            bind "Move the window to workspace ${toString n}" "ALT + SHIFT + ${toString n}" (moveToWorkspace n)
+          ) workspaces
           ++ [
-            (bind "ALT + 0" togglefloating)
+            (bind "Float or tile the window" "ALT + 0" togglefloating)
+            (bind "Fullscreen" "CTRL + SUPER + F" fullscreenToggle)
+            (bind "Show or hide the scratchpad" "ALT + grave" toggleScratchpad)
+            (bind "Send the window to the scratchpad" "ALT + SHIFT + grave" toScratchpad)
+            (bind "Close the window" "CTRL + Q" closewindow)
+            (bind "Force quit the window" "CTRL + SHIFT + Q" killwindow)
+            (bindUninhibited "Let the window take the desktop shortcuts" "ALT + ESCAPE" toggleShortcutsInhibit)
 
-            (bind "ALT + RETURN" (exec newTerminal))
-            (bind "ALT + SHIFT + RETURN" (exec "folio"))
-            (bind "CTRL + SPACE" (exec "vicinae toggle"))
-            (bind "CTRL + SHIFT + V" (execRaw ''vicinae deeplink "vicinae://launch/clipboard/history"''))
-            (bind "CTRL + Q" closewindow)
-            (bind "CTRL + SHIFT + Q" killwindow)
-            (bind "CTRL + SUPER + Q" (exec "qs ipc call lock lock"))
-            (bind "CTRL + SUPER + S" (exec "${systemctl} suspend"))
-            (bind "CTRL + SUPER + F" fullscreenToggle)
-            (bindUninhibited "ALT + ESCAPE" toggleShortcutsInhibit)
-            (bind "CTRL + SHIFT + 3" (exec "${screenshot} output"))
-            (bind "CTRL + SHIFT + 4" (exec "${screenshot} area"))
+            (bind "New terminal window" "ALT + RETURN" (exec newTerminal))
+            (bind "Browser" "ALT + B" (exec "ardia"))
+            (bind "Files" "ALT + F" (exec "folio"))
+            (bind "Launcher" "CTRL + SPACE" (exec "vicinae toggle"))
+            (bind "Switch windows" "CTRL + Tab" (vicinae "wm/switch-windows"))
+            (bind "Clipboard history" "CTRL + SUPER + V" (vicinae "clipboard/history"))
+            (bind "Emoji and symbols" "CTRL + SUPER + SPACE" (vicinae "core/search-emojis"))
+            (bind "Search keyboard shortcuts" "CTRL + SHIFT + slash" (exec "keyboard-shortcuts"))
+            (bind "Quick settings" "CTRL + SUPER + C" (exec "qs ipc call panels toggle settings"))
+            (bind "Calendar and notifications" "CTRL + SUPER + N" (exec "qs ipc call panels toggle center"))
+            (bind "Dictate (hold)" "ALT + SPACE" (exec "vicinae dictation start"))
+            (bindRelease "Dictate (hold)" "ALT + SPACE" (exec "vicinae dictation stop"))
+
+            (bind "Lock the screen" "CTRL + SUPER + Q" (exec "qs ipc call lock lock"))
+            (bind "Sleep" "CTRL + SUPER + S" (exec "${systemctl} suspend"))
+
+            (bind "Screenshot of the screen" "CTRL + SHIFT + 3" (exec "screen-capture screen"))
+            (bind "Screenshot of an area" "CTRL + SHIFT + 4" (exec "screen-capture area"))
+            (bind "Start or stop a screen recording" "CTRL + SHIFT + 5" (exec "qs ipc call recorder toggle"))
+            (bind "Copy text or a QR code from the screen" "CTRL + SHIFT + 2" (exec "screen-capture text"))
+            (bind "Pick a colour" "XF86Launch1" (exec "${lib.getExe pkgs.hyprpicker} -a"))
             # T3 Code snapshot on both Shift keys. A key is not yet a modifier
             # when its own press is matched, so these fire only when the other
             # Shift is already held.
-            (bind "SHIFT + Shift_L" (global "com.t3tools.T3Code:capture-window"))
-            (bind "SHIFT + Shift_R" (global "com.t3tools.T3Code:capture-window"))
+            (bind "T3 Code snapshot" "SHIFT + Shift_L" (global "com.t3tools.T3Code:capture-window"))
+            (bind "T3 Code snapshot" "SHIFT + Shift_R" (global "com.t3tools.T3Code:capture-window"))
 
-            (bindLockedRepeat "XF86AudioRaiseVolume" (exec "qs ipc call audio up"))
-            (bindLockedRepeat "XF86AudioLowerVolume" (exec "qs ipc call audio down"))
-            (bindLockedRepeat "XF86MonBrightnessUp" (exec "qs ipc call brightness up"))
-            (bindLockedRepeat "XF86MonBrightnessDown" (exec "qs ipc call brightness down"))
-            (bindLocked "XF86KbdLightOnOff" (exec "qs ipc call brightness keyboard"))
-            (bindLocked "XF86Launch1" (exec "${lib.getExe pkgs.hyprpicker} -a"))
-            (bindLocked "XF86AudioMute" (exec "qs ipc call audio mute"))
-            (bindLocked "XF86AudioMicMute" (exec "qs ipc call audio micmute"))
-            (bindLocked "XF86AudioPlay" (exec "qs ipc call media playPause"))
-            (bindLocked "XF86AudioPause" (exec "qs ipc call media playPause"))
-            (bindLocked "XF86AudioNext" (exec "qs ipc call media next"))
-            (bindLocked "XF86AudioPrev" (exec "qs ipc call media previous"))
+            (bindLockedRepeat "Volume up" "XF86AudioRaiseVolume" (exec "qs ipc call audio up"))
+            (bindLockedRepeat "Volume down" "XF86AudioLowerVolume" (exec "qs ipc call audio down"))
+            (bindLockedRepeat "Brighter" "XF86MonBrightnessUp" (exec "qs ipc call brightness up"))
+            (bindLockedRepeat "Dimmer" "XF86MonBrightnessDown" (exec "qs ipc call brightness down"))
+            (bindLocked "Keyboard backlight" "XF86KbdLightOnOff" (exec "qs ipc call brightness keyboard"))
+            (bindLocked "Mute" "XF86AudioMute" (exec "qs ipc call audio mute"))
+            (bindLocked "Mute the microphone" "XF86AudioMicMute" (exec "qs ipc call audio micmute"))
+            (bindLocked "Play or pause" "XF86AudioPlay" (exec "qs ipc call media playPause"))
+            (bindLocked "Play or pause" "XF86AudioPause" (exec "qs ipc call media playPause"))
+            (bindLocked "Next track" "XF86AudioNext" (exec "qs ipc call media next"))
+            (bindLocked "Previous track" "XF86AudioPrev" (exec "qs ipc call media previous"))
 
-            (bindMouse "ALT + mouse:272" drag)
-            (bindMouse "ALT + mouse:273" resizeMouse)
+            (bindMouse "Move the window" "ALT + mouse:272" drag)
+            (bindMouse "Resize the window" "ALT + mouse:273" resizeMouse)
           ]
           ++ lidBinds;
 

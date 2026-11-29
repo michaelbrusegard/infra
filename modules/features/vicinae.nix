@@ -41,41 +41,61 @@ in
       };
       app = "${pkgs.brewCasks.vicinae}/Applications/Vicinae.app";
     in
-    lib.mkMerge (
-      [
-        (lib.mkIf (!isDarwin) {
-          # The clipboard history only records while the server runs.
-          programs.vicinae = {
-            enable = true;
-            package = vicinae;
-            systemd.enable = true;
-          };
-        })
-
-        (lib.mkIf isDarwin {
-          home.packages = [ pkgs.brewCasks.vicinae ];
-
-          # Started from its binary rather than open(1) so the server gets the
-          # overrides, and kept alive like the Linux service.
-          launchd.agents.vicinae = {
-            enable = true;
-            config = {
-              ProgramArguments = [ "${app}/Contents/MacOS/Vicinae" ];
-              EnvironmentVariables.VICINAE_OVERRIDES = "${overrides}";
-              RunAtLoad = true;
-              KeepAlive = true;
-              ProcessType = "Interactive";
-              LimitLoadToSessionType = "Aqua";
+    {
+      # Each app's own shortcuts, for the Keyboard Shortcuts command. Keys use
+      # the physical names: Cmd, Ctrl, Option and Shift.
+      options.local.shortcuts = lib.mkOption {
+        type = lib.types.attrsOf (
+          lib.types.submodule {
+            options = {
+              name = lib.mkOption { type = lib.types.str; };
+              class = lib.mkOption {
+                type = lib.types.str;
+                description = "Regex matched against the focused window's class.";
+              };
+              keys = lib.mkOption { type = lib.types.attrsOf lib.types.str; };
             };
-          };
-        })
-      ]
-      ++ lib.optional (homePersistenceRoot != null) {
-        home.persistence.${homePersistenceRoot}.directories = [
-          ".config/vicinae"
-          # Clipboard history, frecency and installed extensions.
-          ".local/share/vicinae"
-        ];
-      }
-    );
+          }
+        );
+        default = { };
+      };
+
+      config = lib.mkMerge (
+        [
+          (lib.mkIf (!isDarwin) {
+            # The clipboard history only records while the server runs.
+            programs.vicinae = {
+              enable = true;
+              package = vicinae;
+              systemd.enable = true;
+            };
+          })
+
+          (lib.mkIf isDarwin {
+            home.packages = [ pkgs.brewCasks.vicinae ];
+
+            # Started from its binary rather than open(1) so the server gets the
+            # overrides, and kept alive like the Linux service.
+            launchd.agents.vicinae = {
+              enable = true;
+              config = {
+                ProgramArguments = [ "${app}/Contents/MacOS/Vicinae" ];
+                EnvironmentVariables.VICINAE_OVERRIDES = "${overrides}";
+                RunAtLoad = true;
+                KeepAlive = true;
+                ProcessType = "Interactive";
+                LimitLoadToSessionType = "Aqua";
+              };
+            };
+          })
+        ]
+        ++ lib.optional (homePersistenceRoot != null) {
+          home.persistence.${homePersistenceRoot}.directories = [
+            ".config/vicinae"
+            # Clipboard history, frecency and installed extensions.
+            ".local/share/vicinae"
+          ];
+        }
+      );
+    };
 }

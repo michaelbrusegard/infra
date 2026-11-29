@@ -10,6 +10,33 @@ in
       ...
     }:
     {
+      # From Folio's README, in physical keys: Folio's Ctrl is the Cmd key.
+      local.shortcuts.folio = {
+        name = "Folio";
+        class = "^folio";
+        keys = {
+          "Space" = "Preview";
+          "Backspace" = "Up a folder";
+          "Cmd+L" = "Type a path";
+          "/" = "Search here and below";
+          "Cmd+C" = "Copy";
+          "Cmd+X" = "Cut";
+          "Cmd+V" = "Paste";
+          "F2" = "Rename";
+          "Delete" = "Move to the trash";
+          "Cmd+Shift+N" = "New folder";
+          "Cmd+P" = "Pin the folder";
+          "Cmd+N" = "New window";
+          "Cmd+Option+N" = "Split the window";
+          "Cmd+1" = "Column view";
+          "Cmd+2" = "List view";
+          "Cmd+3" = "Grid view";
+          "Option+Return" = "Open with, rename, share and more";
+          "Tab" = "Sidebar, panes and details";
+          "?" = "Every other shortcut";
+        };
+      };
+
       home = {
         packages = [ pkgs.folio ];
       }
