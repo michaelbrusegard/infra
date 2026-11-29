@@ -76,6 +76,8 @@
           basePath = ".local/share/calendars";
           accounts.asgard = {
             primary = true;
+            # The server's own calendar; the holiday ones are only read.
+            primaryCollection = "Personal";
             remote = {
               type = "caldav";
               url = davUrl;
