@@ -11,6 +11,7 @@ import recurring_ical_events
 from icalendar import Alarm, Calendar, Todo, vText
 
 ROOT = Path(sys.argv[1]).expanduser()
+CONTACTS = Path(sys.argv[2]).expanduser()
 with open("/etc/localtime", "rb") as zone:
     LOCAL = ZoneInfo.from_file(zone)
 
@@ -60,7 +61,51 @@ def events(start, end):
                         "end": moment(finish.dt if finish else begin.dt).isoformat(),
                     }
                 )
+    found += birthdays(start, end)
     return sorted(found, key=lambda e: (e["start"], not e["allDay"]))
+
+
+def contact_birthdays():
+    for card in sorted(CONTACTS.glob("*/*/*.vcf")):
+        text = re.sub(r"\r?\n[ \t]", "", card.read_text(errors="replace"))
+        name = re.search(r"^FN[^:]*:(.+)$", text, re.MULTILINE)
+        born = re.search(r"^BDAY([^:]*):(.+)$", text, re.MULTILINE)
+        if not name or not born:
+            continue
+        parts = re.fullmatch(r"(\d{4}|--)-?(\d{2})-?(\d{2})", born.group(2).strip())
+        if not parts:
+            continue
+        year = (
+            None if parts[1] == "--" or "OMIT-YEAR" in born.group(1) else int(parts[1])
+        )
+        yield name.group(1).strip(), year, int(parts[2]), int(parts[3])
+
+
+def birthdays(start, end):
+    found = []
+    for name, year, month, day in contact_birthdays():
+        for this in range(start.year, end.year + 1):
+            if month == 2 and day == 29:
+                day_this = (
+                    29 if this % 4 == 0 and (this % 100 or this % 400 == 0) else 28
+                )
+            else:
+                day_this = day
+            begin = datetime(this, month, day_this, tzinfo=LOCAL)
+            if not start - timedelta(days=1) < begin < end:
+                continue
+            found.append(
+                {
+                    "title": f"{name} turns {this - year}"
+                    if year
+                    else f"{name}'s birthday",
+                    "calendar": "Birthdays",
+                    "allDay": True,
+                    "start": begin.isoformat(),
+                    "end": (begin + timedelta(days=1)).isoformat(),
+                }
+            )
+    return found
 
 
 def tasks():
@@ -84,17 +129,10 @@ def tasks():
 
 
 def task_collection():
-    known = collections()
-    if not known:
-        sys.exit("no synced calendars")
-    for collection in known:
-        if re.search(r"task|todo|remind", display_name(collection), re.IGNORECASE):
+    for collection in collections():
+        if collection.name == "default":
             return collection
-    for collection in known:
-        for _, calendar in calendars(collection):
-            if calendar.walk("VTODO"):
-                return collection
-    return next((c for c in known if c.name == "default"), known[0])
+    sys.exit("the Personal calendar has not synced yet")
 
 
 def parse_when(text):
@@ -160,8 +198,8 @@ def complete(uid):
 
 
 def main():
-    command = sys.argv[2] if len(sys.argv) > 2 else ""
-    args = sys.argv[3:]
+    command = sys.argv[3] if len(sys.argv) > 3 else ""
+    args = sys.argv[4:]
     if command == "upcoming":
         now = datetime.now(tz=LOCAL)
         print(
@@ -179,7 +217,7 @@ def main():
         complete(args[0])
     else:
         sys.exit(
-            "usage: agenda ROOT upcoming | events FROM TO | remind WHEN TEXT | done UID"
+            "usage: agenda CALENDARS CONTACTS upcoming | events FROM TO | remind WHEN TEXT | done UID"
         )
 
 

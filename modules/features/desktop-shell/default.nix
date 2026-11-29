@@ -45,10 +45,10 @@ let
       text = builtins.readFile ./capture.sh;
     };
 
-  # Events and tasks from the calendars vdirsyncer keeps in sync, and the
-  # reminders the launcher creates there.
+  # Events and tasks from the calendars vdirsyncer keeps in sync, birthdays
+  # from its contacts, and the reminders the launcher creates there.
   mkAgenda =
-    pkgs: calendars:
+    pkgs: calendars: contacts:
     let
       script = pkgs.writers.writePython3 "agenda" {
         libraries = with pkgs.python3Packages; [
@@ -59,7 +59,7 @@ let
       } (builtins.readFile ./agenda.py);
     in
     pkgs.writeShellScriptBin "agenda" ''
-      PATH=${pkgs.coreutils}/bin exec ${script} "${calendars}" "$@"
+      PATH=${pkgs.coreutils}/bin exec ${script} "${calendars}" "${contacts}" "$@"
     '';
 
   # The QML reads palette colours, tool paths and the session through a
@@ -240,7 +240,7 @@ in
     }:
     let
       capture = mkCapture pkgs;
-      agenda = mkAgenda pkgs config.accounts.calendar.basePath;
+      agenda = mkAgenda pkgs config.accounts.calendar.basePath config.accounts.contact.basePath;
       shellDir = mkShellDir {
         inherit pkgs lib;
         user = config.home.username;
