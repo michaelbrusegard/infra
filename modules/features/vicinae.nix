@@ -259,8 +259,9 @@ in
       app = "${pkgs.brewCasks.vicinae}/Applications/Vicinae.app";
     in
     {
-      # Each app's own shortcuts, for the Keyboard Shortcuts command. Keys use
-      # the physical names: Cmd, Ctrl, Option and Shift.
+      # Shortcuts the Keyboard Shortcuts command knows exactly, by app. An app
+      # with none here is looked up by Claude when it is focused. Keys use the
+      # physical names: Cmd, Ctrl, Option and Shift.
       options.local.shortcuts = lib.mkOption {
         type = lib.types.attrsOf (
           lib.types.submodule {
@@ -270,7 +271,19 @@ in
                 type = lib.types.str;
                 description = "Regex matched against the focused window's class.";
               };
-              keys = lib.mkOption { type = lib.types.attrsOf lib.types.str; };
+              keys = lib.mkOption {
+                type = lib.types.attrsOf lib.types.str;
+                default = { };
+              };
+              command = lib.mkOption {
+                type = lib.types.nullOr lib.types.str;
+                default = null;
+                description = ''
+                  A program that prints the app's full list as JSON, objects with
+                  keys, action and section, the keys in Linux names (Ctrl, Alt,
+                  Super). Its output is kept until the app's version changes.
+                '';
+              };
             };
           }
         );
