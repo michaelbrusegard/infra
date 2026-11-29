@@ -155,17 +155,9 @@
 
       xdg.configFile."craft-agents/apps.json".source = everyApp;
 
-      programs = {
-        mcp = {
-          enable = true;
-          servers.craft = {
-            command = lib.getExe pkgs.craft-ai-mcp;
-            args = [ "--stdio" ];
-          };
-        };
-        antigravity-cli.enableMcpIntegration = true;
-        claude-code.enableMcpIntegration = true;
-        opencode.enableMcpIntegration = true;
+      agents.mcpServers.craft = {
+        command = lib.getExe pkgs.craft-ai-mcp;
+        args = [ "--stdio" ];
       };
     };
 }

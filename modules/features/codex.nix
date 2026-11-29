@@ -4,15 +4,19 @@ let
   # Codex's own file for project trust and TUI state.
   codex =
     {
+      config,
       pkgs,
       lib,
       ...
     }:
     let
       gateway = "https://ai.asgard.michaelbrusegard.com";
+      # The servers every other harness gets, from modules/features/ai/mcp.nix.
+      mcpServers = lib.mergeAttrsList (
+        lib.mapAttrsToList (_: home: home.agents.mcpServers or { }) config.home-manager.users
+      );
     in
     {
-      environment.systemPackages = [ pkgs.images ];
       environment.etc."codex/config.toml".source = (pkgs.formats.toml { }).generate "codex-config.toml" {
         # Codex is the reviewer harness; Claude Code writes the code.
         model = "gpt-6.2-sol";
@@ -42,23 +46,7 @@ let
         mcp_oauth_credentials_store = "file";
         features.api_key_model_discovery = true;
         features.memories = false;
-        # Codex's native image tool requires first-party provider/auth metadata.
-        # Keep device authentication and expose the gateway's Images API via MCP.
-        mcp_servers = {
-          images = {
-            command = lib.getExe pkgs.images;
-            args = [ "serve" ];
-            tool_timeout_sec = 660;
-          };
-        }
-        # The gateway to the Craft apps. It is registered here and not through
-        # Home Manager, which would replace Codex's own ~/.codex/config.toml.
-        // lib.optionalAttrs (pkgs ? craft-ai-mcp) {
-          craft = {
-            command = lib.getExe pkgs.craft-ai-mcp;
-            args = [ "--stdio" ];
-          };
-        };
+        mcp_servers = lib.mapAttrs (_: server: removeAttrs server [ "codex" ] // server.codex) mcpServers;
         memories = {
           generate_memories = false;
           use_memories = false;
