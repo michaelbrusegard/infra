@@ -15,7 +15,7 @@ class MCPTests(unittest.IsolatedAsyncioTestCase):
 
         server = StdioServerParameters(
             command=sys.executable,
-            args=[str(Path(__file__).with_name("ai_images.py")), "serve"],
+            args=[str(Path(__file__).with_name("images.py")), "serve"],
         )
         async with (
             stdio_client(server) as streams,

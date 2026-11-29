@@ -11,7 +11,7 @@
     }:
     {
       checks = lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
-        inherit (config.packages) ai-images keyboard-tests;
+        inherit (config.packages) images keyboard-tests;
         smtp-edge = pkgs.callPackage ../../packages/smtp-edge/source-check.nix { };
         smtp-backup = pkgs.callPackage ../../packages/smtp-backup/test.nix {
           smtpBackupModule = inputs.self.modules.nixos.smtp-backup;

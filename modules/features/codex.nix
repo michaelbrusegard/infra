@@ -10,10 +10,9 @@ let
     }:
     let
       gateway = "https://ai.asgard.michaelbrusegard.com";
-      aiImages = pkgs.callPackage ../../packages/ai-images { };
     in
     {
-      environment.systemPackages = [ aiImages ];
+      environment.systemPackages = [ pkgs.images ];
       environment.etc."codex/config.toml".source = (pkgs.formats.toml { }).generate "codex-config.toml" {
         # Codex is the reviewer harness; Claude Code writes the code.
         model = "gpt-6.2-sol";
@@ -46,8 +45,8 @@ let
         # Codex's native image tool requires first-party provider/auth metadata.
         # Keep device authentication and expose the gateway's Images API via MCP.
         mcp_servers = {
-          ai_images = {
-            command = lib.getExe aiImages;
+          images = {
+            command = lib.getExe pkgs.images;
             args = [ "serve" ];
             tool_timeout_sec = 660;
           };

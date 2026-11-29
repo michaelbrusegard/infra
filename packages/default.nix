@@ -13,7 +13,7 @@ pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
   stalwart-native-scim = pkgs.callPackage ./stalwart-oss { };
 }
 // {
-  ai-images = pkgs.callPackage ./ai-images { };
+  images = pkgs.callPackage ./images { };
   blender-mcp = pkgs.callPackage ./blender-mcp { };
   bulwark-desktop = pkgs.callPackage ./bulwark-desktop { };
   inherit qmk-firmware wooting-60he-v2;

@@ -3,7 +3,7 @@ let
   python = pkgs.python3.withPackages (ps: [ ps.mcp ]);
 in
 pkgs.stdenvNoCC.mkDerivation {
-  pname = "ai-images";
+  pname = "images";
   version = "1.0.0";
   src = ./.;
   nativeBuildInputs = [ pkgs.makeWrapper ];
@@ -14,13 +14,13 @@ pkgs.stdenvNoCC.mkDerivation {
     ${python.interpreter} -m unittest discover -v
   '';
   installPhase = ''
-    install -Dm644 ai_images.py $out/libexec/ai-images/ai_images.py
-    makeWrapper ${python.interpreter} $out/bin/ai-images \
-      --add-flags "$out/libexec/ai-images/ai_images.py"
+    install -Dm644 images.py $out/libexec/images/images.py
+    makeWrapper ${python.interpreter} $out/bin/images \
+      --add-flags "$out/libexec/images/images.py"
   '';
   meta = {
     description = "Generate and edit images through the shared NetBird AI gateway";
-    mainProgram = "ai-images";
+    mainProgram = "images";
     platforms = pkgs.lib.platforms.unix;
   };
 }

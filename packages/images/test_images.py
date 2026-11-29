@@ -7,7 +7,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from unittest.mock import patch
 
-import ai_images
+import images
 
 PNG = base64.b64decode(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a+l8AAAAASUVORK5CYII="
@@ -48,13 +48,13 @@ class ImageClientTests(unittest.TestCase):
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
         gateway = patch.object(
-            ai_images, "GATEWAY", f"http://127.0.0.1:{server.server_port}/v1"
+            images, "GATEWAY", f"http://127.0.0.1:{server.server_port}/v1"
         )
         gateway.start()
         self.addCleanup(gateway.stop)
 
     def test_generation_uses_gateway_and_saves_returned_png(self):
-        result = ai_images.request_image("Paint a beach", str(self.output))
+        result = images.request_image("Paint a beach", str(self.output))
         path, headers, body = self.requests[0]
         self.assertEqual(path, "/v1/images/generations")
         self.assertEqual(headers["Authorization"], "Bearer netbird")
@@ -70,7 +70,7 @@ class ImageClientTests(unittest.TestCase):
         second = self.output.with_name("style.png")
         first.write_bytes(PNG)
         second.write_bytes(PNG + b"distinct-reference")
-        ai_images.request_image(
+        images.request_image(
             "Image 1 is the target; image 2 is the style",
             str(self.output),
             [str(first), str(second)],
@@ -90,19 +90,19 @@ class ImageClientTests(unittest.TestCase):
     def test_policy_denial_preserves_status_and_creates_no_output(self):
         self.status = 403
         with self.assertRaisesRegex(RuntimeError, "HTTP 403.*model not allowed"):
-            ai_images.request_image("test", str(self.output))
+            images.request_image("test", str(self.output))
         self.assertFalse(self.output.exists())
 
     def test_redirect_is_not_followed(self):
         self.status = 302
         with self.assertRaisesRegex(ValueError, "redirected"):
-            ai_images.request_image("test", str(self.output))
+            images.request_image("test", str(self.output))
         self.assertFalse(self.output.exists())
 
     def test_existing_file_is_rejected_before_spending_quota(self):
         self.output.write_bytes(b"existing work")
         with self.assertRaisesRegex(ValueError, "already exists"):
-            ai_images.request_image("test", str(self.output))
+            images.request_image("test", str(self.output))
         self.assertEqual(self.requests, [])
         self.assertEqual(self.output.read_bytes(), b"existing work")
 
@@ -110,15 +110,15 @@ class ImageClientTests(unittest.TestCase):
         reference = self.output.with_name("private.txt")
         reference.write_text("not image data")
         with self.assertRaisesRegex(ValueError, "Expected a PNG"):
-            ai_images.request_image("test", str(self.output), [str(reference)])
+            images.request_image("test", str(self.output), [str(reference)])
         self.assertEqual(self.requests, [])
 
     def test_oversized_request_is_rejected_before_upload(self):
         with (
-            patch.object(ai_images, "MAX_REQUEST_BYTES", 10),
+            patch.object(images, "MAX_REQUEST_BYTES", 10),
             self.assertRaisesRegex(ValueError, "exceeds 30 MiB"),
         ):
-            ai_images.request_image("test", str(self.output))
+            images.request_image("test", str(self.output))
         self.assertEqual(self.requests, [])
 
 

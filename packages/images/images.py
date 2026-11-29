@@ -155,7 +155,7 @@ def request_image(
 def serve():
     from mcp.server.fastmcp import FastMCP
 
-    server = FastMCP("Asgard images")
+    server = FastMCP("images")
 
     @server.tool()
     def generate_image(
