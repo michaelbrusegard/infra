@@ -16,20 +16,21 @@ in
 
       # Vicinae rewrites settings.json from its own settings window, so these
       # go in as an override file it reads on top, and settings.json stays its.
-      overrides = (pkgs.formats.json { }).generate "vicinae-overrides.json" (
-        {
-          theme = lib.genAttrs [ "light" "dark" ] (_: {
-            name = theme;
-          });
-          telemetry.system_info = false;
-          # Nix updates it, not Vicinae.
-          updates.show_notice = false;
-        }
-        // lib.optionalAttrs isDarwin {
-          # Spotlight gives Cmd+Space up in system.nix. Linux binds it in Hyprland.
-          global_shortcuts.toggle = "cmd+space";
-        }
-      );
+      overrides = (pkgs.formats.json { }).generate "vicinae-overrides.json" {
+        # Left on auto, Vicinae guesses the icon theme and can land on the
+        # Bibata cursors.
+        theme = lib.genAttrs [ "light" "dark" ] (_: {
+          name = theme;
+          icon_theme = "Papirus-Dark";
+        });
+        font.normal.family = "Geist";
+        telemetry.system_info = false;
+        # Nix updates it, not Vicinae.
+        updates.show_notice = false;
+        # Spotlight gives Cmd+Space up in system.nix. Linux binds the key in
+        # Hyprland, so Vicinae's own default there, Alt+Space, stays off.
+        global_shortcuts.toggle = if isDarwin then "cmd+space" else "";
+      };
 
       vicinae = pkgs.symlinkJoin {
         inherit (pkgs.vicinae) name version meta;
@@ -69,6 +70,13 @@ in
               package = vicinae;
               systemd.enable = true;
             };
+
+            # The welcome window only sets up what Nix already has. Vicinae
+            # writes this file when the window is finished, hence the force.
+            xdg.stateFile."vicinae/onboarding.json" = {
+              text = builtins.toJSON { version = 1; };
+              force = true;
+            };
           })
 
           (lib.mkIf isDarwin {
@@ -94,6 +102,8 @@ in
             ".config/vicinae"
             # Clipboard history, frecency and installed extensions.
             ".local/share/vicinae"
+            # Window position, news already seen and the welcome window's state.
+            ".local/state/vicinae"
           ];
         }
       );
