@@ -46,6 +46,7 @@
             (lib.lowPrio slack)
             bulwark-desktop
             bitwarden-cli
+            rapidraw
           ]
           ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [
             mattermost-desktop
@@ -92,6 +93,8 @@
             ".config/transmission"
             ".config/feishin"
             ".config/rustdesk"
+            ".config/io.github.CyberTimon.RapidRAW"
+            ".local/share/io.github.CyberTimon.RapidRAW"
             "Manafish"
           ];
         };
