@@ -12,8 +12,71 @@ in
     }:
     let
       inherit (pkgs.stdenv.hostPlatform) isDarwin;
-      # Vicinae ships Catppuccin's themes, named after the file.
-      theme = "catppuccin-${palette.flavor}";
+      inherit (palette) colors;
+
+      # The desktop shell's look: true black, a faint white hairline and
+      # selection as a faint white overlay. Vicinae replaces the alpha of its
+      # fills, so a translucent colour would turn solid; a reference with an
+      # opacity mixes the text into the black instead.
+      overlay = opacity: {
+        name = "colors.core.foreground";
+        inherit opacity;
+      };
+      theme = "oled";
+      themeFile = (pkgs.formats.toml { }).generate "${theme}.toml" {
+        meta = {
+          name = "OLED";
+          description = "True black with Catppuccin ${palette.flavor} text, matching the desktop shell.";
+          variant = "dark";
+        };
+        colors = {
+          core = {
+            background = "#000000";
+            secondary_background = "colors.core.background";
+            foreground = colors.text;
+            border = overlay 0.08;
+            accent = colors.${palette.accent};
+            accent_foreground = "colors.core.background";
+          };
+          main_window = {
+            border = "colors.core.border";
+            # Transparent, so the window has the shell's single hairline.
+            outer_border = "#00000000";
+            footer.background = "colors.core.background";
+          };
+          accents = {
+            inherit (colors)
+              blue
+              green
+              red
+              yellow
+              ;
+            magenta = colors.pink;
+            orange = colors.peach;
+            purple = colors.mauve;
+            cyan = colors.teal;
+          };
+          text = {
+            muted = colors.subtext0;
+            placeholder = colors.overlay0;
+            links.default = "colors.core.accent";
+          };
+          input = {
+            background = overlay 0.06;
+            border_focus = overlay 0.2;
+          };
+          list.item = {
+            selection.background = overlay 0.12;
+            hover.background = overlay 0.06;
+          };
+          grid.item = {
+            background = overlay 0.06;
+            selection.outline = overlay 0.55;
+            hover.outline = overlay 0.2;
+          };
+          loading.bar = "colors.core.accent";
+        };
+      };
 
       # Dictation runs Parakeet locally. Vicinae counts a model as installed
       # when a file of its catalogue size sits in its models folder, so Nix
@@ -109,6 +172,17 @@ in
           icon_theme = if isDarwin then "auto" else "Papirus-Dark";
         });
         font.normal.family = "Geist";
+        # Opaque, unblurred and as round as the shell's panels, so the black
+        # stays black.
+        launcher_window = {
+          opacity = 1;
+          material = "none";
+          rounding = 22;
+          client_side_decorations = {
+            enabled = true;
+            border_width = 1;
+          };
+        };
         # Opened from its key; its settings are a launcher command.
         tray.enabled = false;
         telemetry.system_info = false;
@@ -179,6 +253,7 @@ in
         [
           {
             home.file.".local/share/vicinae/models/${dictationModel.file.name}".source = dictationModel.file;
+            home.file.".local/share/vicinae/themes/${theme}.toml".source = themeFile;
           }
 
           (lib.mkIf (!isDarwin) {
