@@ -98,7 +98,7 @@ let
             readonly property string wallpaper: ${str wallpaper}
             readonly property string user: ${str user}
             readonly property string host: ${str host}
-            readonly property string snowflake: ${str "${pkgs.plymouth-nixos-connect}/share/plymouth/themes/nixos-connect/2x/progress-80.png"}
+            readonly property string snowflake: ${str "${pkgs.plymouth-nixos-connect}/share/plymouth/themes/nixos-connect/2x/logo.png"}
             readonly property var session: ${builtins.toJSON session}
             readonly property string brightnessctl: ${str (lib.getExe pkgs.brightnessctl)}
             readonly property string systemdInhibit: ${str (lib.getExe' pkgs.systemd "systemd-inhibit")}
@@ -113,13 +113,10 @@ let
         }
       '';
     in
-    pkgs.runCommand "desktop-shell" { nativeBuildInputs = [ pkgs.qt6.qtshadertools ]; } ''
+    pkgs.runCommand "desktop-shell" { } ''
       cp -r ${./_qml} $out
       chmod -R u+w $out
       cp ${config} $out/Config.qml
-      for shader in $out/shaders/*.frag; do
-        qsb --qt6 -o "$shader.qsb" "$shader"
-      done
     '';
 in
 {

@@ -3,13 +3,10 @@
   stdenvNoCC,
   python3,
   nixos-icons,
-  # Side length of the logo in pixels on a normal screen; screens taller than
-  # 1600 pixels get a set at twice this.
-  logoSize ? 260,
 }:
 stdenvNoCC.mkDerivation {
   pname = "plymouth-nixos-connect";
-  version = "1.0";
+  version = "2.0";
 
   src = lib.fileset.toSource {
     root = ./.;
@@ -30,7 +27,7 @@ stdenvNoCC.mkDerivation {
     runHook preBuild
     python3 -I generate.py \
       ${nixos-icons}/share/icons/hicolor/scalable/apps/nix-snowflake-white.svg \
-      frames ${toString logoSize}
+      assets
     runHook postBuild
   '';
 
@@ -38,13 +35,14 @@ stdenvNoCC.mkDerivation {
     runHook preInstall
     theme=$out/share/plymouth/themes/nixos-connect
     mkdir -p $theme
-    cp -r frames/1x frames/2x $theme/
+    cp -r assets/1x assets/2x $theme/
     substitute nixos-connect.script $theme/nixos-connect.script \
-      --replace-fail @frames@ "$(cat frames/frames)"
+      --replace-fail @introFrames@ "$(cat assets/intro-frames)" \
+      --replace-fail @loopFrames@ "$(cat assets/loop-frames)"
     cat > $theme/nixos-connect.plymouth <<EOF
     [Plymouth Theme]
     Name=NixOS Connect
-    Description=The NixOS snowflake drawn in and out lambda by lambda on true black
+    Description=The NixOS snowflake sketched in on true black
     ModuleName=script
 
     [script]
@@ -55,7 +53,7 @@ stdenvNoCC.mkDerivation {
   '';
 
   meta = {
-    description = "Plymouth theme drawing the NixOS snowflake in and out on true black";
+    description = "Plymouth theme showing the NixOS snowflake on true black";
     platforms = lib.platforms.linux;
   };
 }

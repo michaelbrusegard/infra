@@ -335,11 +335,16 @@ Item {
         opacity: 1 - root.settled
     }
 
-    Snowflake {
+    // The boot splash's 2x logo, drawn at one image pixel per screen pixel on
+    // a 2x screen so it lines up with where Plymouth left it.
+    Image {
         anchors.centerIn: parent
         visible: root.intro === "boot"
-        width: 260
-        height: 260
+        source: "file://" + Config.snowflake
+        width: implicitWidth / 2
+        height: implicitHeight / 2
+        smooth: true
+        mipmap: true
         scale: 1 - 0.15 * root.settled
         opacity: 1 - root.settled
     }

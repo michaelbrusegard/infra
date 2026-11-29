@@ -1,5 +1,14 @@
-// The NixOS snowflake drawn in and out lambda by lambda on true black.
-// Frames come at 30 per second; Plymouth refreshes 50 times a second.
+// The NixOS snowflake on true black. The six lambdas glide in as pencil
+// outlines, lock and are inked, then rest on the solid logo. Between rests
+// they fade back to outlines, turn one step and are inked again. While asking
+// for the passphrase the logo holds solid, and the animation resumes from the
+// rest afterwards.
+//
+// Plymouth refreshes 50 times a second and time is counted in those ticks.
+// The frames are drawn at 25 per second, one every other tick.
+
+count.in = @introFrames@;
+count.loop = @loopFrames@;
 
 Window.SetBackgroundTopColor(0, 0, 0);
 Window.SetBackgroundBottomColor(0, 0, 0);
@@ -8,60 +17,178 @@ screen.w = Window.GetWidth(0);
 screen.h = Window.GetHeight(0);
 
 if (screen.h > 1600) {
+    u = 2;
     set = "2x/";
     font = "Geist 22";
 } else {
+    u = 1;
     set = "1x/";
     font = "Geist 11";
 }
 
-for (i = 0; i < @frames@; i++)
-    logo.frames[i] = Image(set + "progress-" + i + ".png");
+cx = Window.GetX() + screen.w / 2;
+cy = Window.GetY() + screen.h / 2;
 
+intro = count.in * 2;
+still = 150;
+cycle = still + count.loop * 2;
+
+fun ease(x) {
+    x = Math.Clamp(x, 0, 1);
+    return x * x * (3 - 2 * x);
+}
+
+// 1 at t = 0, 0 half a period later, 1 again after a full period.
+fun wave(t, period) {
+    return 0.5 + 0.5 * Math.Cos(2 * Math.Pi * t / period);
+}
+
+// Frames load on first use so the splash shows without waiting for them all.
+cache = null;
+fun play(name, t) {
+    key = name + "-" + Math.Min(Math.Int(t / 2), count[name] - 1);
+    if (!cache[key])
+        cache[key] = Image(set + key + ".png");
+    return cache[key];
+}
+
+fun put(sprite, image, opacity) {
+    sprite.SetImage(image);
+    sprite.SetX(Math.Int(cx - image.GetWidth() / 2));
+    sprite.SetY(Math.Int(cy - image.GetHeight() / 2));
+    sprite.SetOpacity(opacity);
+}
+
+logo.image = Image(set + "logo.png");
 logo.sprite = Sprite();
-logo.sprite.SetX(Window.GetX() + screen.w / 2 - logo.frames[0].GetWidth() / 2);
-logo.sprite.SetY(Window.GetY() + screen.h / 2 - logo.frames[0].GetHeight() / 2);
-logo.bottom = Window.GetY() + screen.h / 2 + logo.frames[0].GetHeight() / 2;
+put(logo.sprite, logo.image, 0);
+logo.sprite.SetZ(5);
+logo.bottom = cy + logo.image.GetHeight() / 2;
+
+piece = Sprite();
+piece.SetZ(3);
+piece.SetOpacity(0);
+
+// Returns whether the solid logo should show instead of a frame.
+fun draw(t, h) {
+    if (t < intro) {
+        put(piece, play("in", t), 1 - h);
+        return 0;
+    }
+    lt = (t - intro) % cycle;
+    if (lt < still) {
+        piece.SetOpacity(0);
+        return 1;
+    }
+    put(piece, play("loop", lt - still), 1 - h);
+    return 0;
+}
+
+label.image = Image.Text("Enter passphrase", 0.65, 0.68, 0.78, 1, font);
+label.sprite = Sprite(label.image);
+label.sprite.SetX(Math.Int(cx - label.image.GetWidth() / 2));
+label.sprite.SetY(Math.Int(logo.bottom + 48 * u));
+label.sprite.SetZ(10);
+label.sprite.SetOpacity(0);
+row = logo.bottom + 48 * u + label.image.GetHeight() + 24 * u;
+caps.image = Image.Text("Caps Lock is on", 0.65, 0.68, 0.78, 1, font);
+caps.sprite = Sprite(caps.image);
+caps.sprite.SetX(Math.Int(cx - caps.image.GetWidth() / 2));
+caps.sprite.SetY(Math.Int(row + 24 * u));
+caps.sprite.SetZ(10);
+caps.sprite.SetOpacity(0);
+bullet.image = Image(set + "bullet.png");
+caret.image = Image(set + "caret.png");
+caret.sprite = Sprite(caret.image);
+caret.sprite.SetX(Math.Int(cx - caret.image.GetWidth() / 2));
+caret.sprite.SetY(Math.Int(row - caret.image.GetHeight() / 2));
+caret.sprite.SetZ(10);
+caret.sprite.SetOpacity(0);
+bullets = null;
+bullets.count = 0;
+message = null;
 
 tick = 0;
+vt = 0;
+prompting = 0;
+shown = 0;
 
 fun refresh_callback() {
-    logo.sprite.SetImage(logo.frames[Math.Int(tick * 3 / 5) % @frames@]);
+    if (prompting)
+        shown = Math.Min(1, shown + 1 / 20);
+    else
+        shown = Math.Max(0, shown - 1 / 20);
+    h = ease(shown);
+    // Once the prompt hides the drawing completely, resume from the solid rest.
+    if (shown >= 1)
+        vt = intro;
+    else if (shown <= 0)
+        vt++;
+
+    logo.sprite.SetOpacity(Math.Max(h, draw(vt, h)));
+
+    label.sprite.SetOpacity(h);
+    for (i = 0; i < bullets.count; i++)
+        bullets[i].SetOpacity(h);
+    caret.sprite.SetOpacity(h * (0.35 + 0.65 * wave(tick, 55)));
+    if (prompting && Plymouth.GetCapslockState())
+        caps.sprite.SetOpacity(h);
+    else
+        caps.sprite.SetOpacity(0);
+
     tick++;
 }
 Plymouth.SetRefreshFunction(refresh_callback);
 
-bullet.image = Image.Text("•", 1, 1, 1, 1, font);
-prompt = null;
-bullets = null;
-message = null;
-
-fun password_callback(text, count) {
-    prompt.image = Image.Text("Passphrase", 0.55, 0.55, 0.55, 1, font);
-    prompt.sprite = Sprite(prompt.image);
-    prompt.sprite.SetX(Window.GetX() + screen.w / 2 - prompt.image.GetWidth() / 2);
-    prompt.sprite.SetY(logo.bottom + prompt.image.GetHeight());
-
+fun password_callback(text, n) {
+    prompting = 1;
     bullets = null;
-    width = count * bullet.image.GetWidth();
-    for (i = 0; i < count; i++) {
-        bullets[i].sprite = Sprite(bullet.image);
-        bullets[i].sprite.SetX(Window.GetX() + screen.w / 2 - width / 2 + i * bullet.image.GetWidth());
-        bullets[i].sprite.SetY(logo.bottom + 3 * prompt.image.GetHeight());
+    n = Math.Min(n, 24);
+    bullets.count = n;
+    step = 11 * u;
+    gap = 8 * u;
+    total = caret.image.GetWidth();
+    if (n > 0)
+        total = n * step - (step - bullet.image.GetWidth()) + gap + total;
+    left = cx - total / 2;
+    for (i = 0; i < n; i++) {
+        bullets[i] = Sprite(bullet.image);
+        bullets[i].SetX(Math.Int(left + i * step));
+        bullets[i].SetY(Math.Int(row - bullet.image.GetHeight() / 2));
+        bullets[i].SetZ(10);
+        bullets[i].SetOpacity(ease(shown));
     }
+    caret.sprite.SetX(Math.Int(left + total - caret.image.GetWidth()));
 }
 Plymouth.SetDisplayPasswordFunction(password_callback);
 
 fun normal_callback() {
-    prompt = null;
-    bullets = null;
+    prompting = 0;
 }
 Plymouth.SetDisplayNormalFunction(normal_callback);
 
-fun message_callback(text) {
-    message.image = Image.Text(text, 0.55, 0.55, 0.55, 1, font);
-    message.sprite = Sprite(message.image);
-    message.sprite.SetX(Window.GetX() + screen.w / 2 - message.image.GetWidth() / 2);
-    message.sprite.SetY(Window.GetY() + screen.h - 3 * message.image.GetHeight());
+fun display_message_callback(text) {
+    image = Image.Text(text, 0.65, 0.68, 0.78, 1, font);
+    message = Sprite(image);
+    message.SetX(Math.Int(cx - image.GetWidth() / 2));
+    message.SetY(Math.Int(Window.GetY() + screen.h - 72 * u - image.GetHeight()));
 }
-Plymouth.SetMessageFunction(message_callback);
+Plymouth.SetDisplayMessageFunction(display_message_callback);
+
+fun hide_message_callback(text) {
+    message = null;
+}
+Plymouth.SetHideMessageFunction(hide_message_callback);
+
+// Plymouth draws once more after this, so the greeter takes over from the
+// solid logo wherever the animation was.
+fun quit_callback() {
+    piece.SetOpacity(0);
+    logo.sprite.SetOpacity(1);
+    label.sprite.SetOpacity(0);
+    caret.sprite.SetOpacity(0);
+    caps.sprite.SetOpacity(0);
+    bullets = null;
+    message = null;
+}
+Plymouth.SetQuitFunction(quit_callback);
