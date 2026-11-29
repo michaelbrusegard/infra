@@ -1,5 +1,6 @@
 let
   palette = import ../theme/_palette.nix;
+  windows = import ../theme/_windows.nix;
   wallpaper = ../../../wallpapers/golden-gate.png;
 
   # Screenshots, copying text or a QR code off the screen, and the recorder
@@ -58,6 +59,11 @@ let
       session,
       capture ? "",
       agenda ? "",
+      bar ? {
+        left = [ ];
+        middle = [ ];
+        right = [ ];
+      },
     }:
     let
       str = value: builtins.toJSON "${value}";
@@ -100,6 +106,8 @@ let
             readonly property string host: ${str host}
             readonly property string snowflake: ${str "${pkgs.plymouth-nixos-connect}/share/plymouth/themes/nixos-connect/2x/logo.png"}
             readonly property var session: ${builtins.toJSON session}
+            readonly property int gap: ${toString windows.gaps.outer}
+            readonly property var bar: ${builtins.toJSON bar}
             readonly property string brightnessctl: ${str (lib.getExe pkgs.brightnessctl)}
             readonly property string systemdInhibit: ${str (lib.getExe' pkgs.systemd "systemd-inhibit")}
             readonly property string coreutils: ${str "${pkgs.coreutils}/bin"}
@@ -212,6 +220,7 @@ in
         session = [ ];
         capture = lib.getExe capture;
         agenda = lib.getExe agenda;
+        inherit (config.local.desktopShell) bar;
       };
 
       qs = cmd: "${lib.getExe pkgs.quickshell} ipc call ${cmd}";
@@ -319,7 +328,7 @@ in
         };
         do-not-disturb = {
           title = "Toggle Do Not Disturb";
-          description = "Hold notifications in the notification center";
+          description = "Hold notifications in the bar";
           keywords = [ "dnd" ];
           run = "exec ${qs "notifications toggleDnd"}";
         };
@@ -360,53 +369,106 @@ in
             balanced = "Balanced";
             performance = "Performance";
           };
+      item = lib.types.enum [
+        "workspaces"
+        "app"
+        "clock"
+        "event"
+        "media"
+        "notifications"
+        "timer"
+        "recording"
+        "resources"
+        "weather"
+        "tray"
+        "wifi"
+        "bluetooth"
+        "sound"
+        "display"
+        "power"
+      ];
+      region =
+        default:
+        lib.mkOption {
+          type = lib.types.listOf item;
+          inherit default;
+        };
     in
     {
-      home.packages = [
-        pkgs.quickshell
-        capture
-        agenda
-        shortcuts
-      ];
-
-      xdg.dataFile = lib.mapAttrs' (name: c: {
-        name = "vicinae/scripts/${name}.sh";
-        value.text = command c;
-      }) commands;
-
-      # As the default config, `qs ipc call <target> <function>` reaches the
-      # running shell without naming its path.
-      xdg.configFile.quickshell.source = shellDir;
-
-      systemd.user.services.desktop-shell = {
-        Unit = {
-          Description = "Desktop shell";
-          PartOf = [ "graphical-session.target" ];
-          After = [ "graphical-session.target" ];
-          X-Restart-Triggers = [ "${shellDir}" ];
-        };
-        Service = {
-          ExecStart = lib.getExe pkgs.quickshell;
-          Restart = "on-failure";
-          RestartSec = 1;
-        };
-        Install.WantedBy = [ "graphical-session.target" ];
+      # Which island each bar item sits in, in order. `tray` stands for every
+      # tray icon, each its own item.
+      options.local.desktopShell.bar = {
+        left = region [
+          "workspaces"
+          "app"
+        ];
+        middle = region [
+          "media"
+          "recording"
+          "clock"
+          "event"
+          "timer"
+          "notifications"
+        ];
+        right = region [
+          "resources"
+          "weather"
+          "tray"
+          "wifi"
+          "bluetooth"
+          "sound"
+          "display"
+          "power"
+        ];
       };
 
-      # BlueZ needs an agent to pair; this one answers for devices that pair
-      # without a code, which the quick settings panel can then connect.
-      systemd.user.services.bluetooth-agent = lib.mkIf osConfig.hardware.bluetooth.enable {
-        Unit = {
-          Description = "Bluetooth pairing agent";
-          PartOf = [ "graphical-session.target" ];
-          After = [ "graphical-session.target" ];
+      config = {
+        home.packages = [
+          pkgs.quickshell
+          capture
+          agenda
+          shortcuts
+        ];
+
+        xdg.dataFile = lib.mapAttrs' (name: c: {
+          name = "vicinae/scripts/${name}.sh";
+          value.text = command c;
+        }) commands;
+
+        # As the default config, `qs ipc call <target> <function>` reaches the
+        # running shell without naming its path.
+        xdg.configFile.quickshell.source = shellDir;
+
+        systemd.user.services.desktop-shell = {
+          Unit = {
+            Description = "Desktop shell";
+            PartOf = [ "graphical-session.target" ];
+            After = [ "graphical-session.target" ];
+            X-Restart-Triggers = [ "${shellDir}" ];
+          };
+          Service = {
+            ExecStart = lib.getExe pkgs.quickshell;
+            Restart = "on-failure";
+            RestartSec = 1;
+          };
+          Install.WantedBy = [ "graphical-session.target" ];
         };
-        Service = {
-          ExecStart = "${lib.getExe' pkgs.bluez-tools "bt-agent"} --capability=NoInputNoOutput";
-          Restart = "on-failure";
-          RestartSec = 5;
+
+        # BlueZ needs an agent to pair; this one answers for devices that pair
+        # without a code, which the Bluetooth item can then connect.
+        systemd.user.services.bluetooth-agent = lib.mkIf osConfig.hardware.bluetooth.enable {
+          Unit = {
+            Description = "Bluetooth pairing agent";
+            PartOf = [ "graphical-session.target" ];
+            After = [ "graphical-session.target" ];
+          };
+          Service = {
+            ExecStart = "${lib.getExe' pkgs.bluez-tools "bt-agent"} --capability=NoInputNoOutput";
+            Restart = "on-failure";
+            RestartSec = 5;
+          };
+          Install.WantedBy = [ "graphical-session.target" ];
         };
-        Install.WantedBy = [ "graphical-session.target" ];
       };
     };
 }

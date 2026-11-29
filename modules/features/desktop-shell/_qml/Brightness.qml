@@ -4,27 +4,26 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
+// Steps move a target straight away and the write catches up, so holding a
+// key never drops a step while brightnessctl is still running. The keyboard
+// backlight works the same way from the level read at start.
 Singleton {
     id: root
 
     property real value: 0
     property bool available: false
-    property real keyboard: 0
     property bool pending: false
 
-    function parse(output) {
-        const fields = output.trim().split(",");
-        if (fields.length < 4)
-            return;
-        root.available = true;
-        root.value = parseInt(fields[3]) / 100;
-    }
+    property string keyboardDevice: ""
+    property int keyboardLevel: 0
+    property int keyboardMax: 0
+    property bool keyboardPending: false
+    readonly property bool keyboardAvailable: keyboardMax > 0
+    readonly property real keyboard: keyboardMax > 0 ? keyboardLevel / keyboardMax : 0
 
-    // Steps move a target straight away and the write catches up, so holding
-    // the key never drops a step while brightnessctl is still running.
     function step(delta) {
         root.set(root.value + delta);
-        Osd.show("brightness");
+        Islands.poke("display");
     }
 
     function set(level) {
@@ -37,11 +36,43 @@ Singleton {
         setter.running = true;
     }
 
+    function setKeyboard(level) {
+        if (!root.keyboardAvailable)
+            return;
+        root.keyboardLevel = Math.max(0, Math.min(root.keyboardMax, level));
+        if (keyboardSetter.running) {
+            root.keyboardPending = true;
+            return;
+        }
+        keyboardSetter.command = [Config.brightnessctl, "--device=" + root.keyboardDevice, "set", String(root.keyboardLevel)];
+        keyboardSetter.running = true;
+    }
+
+    function cycleKeyboard() {
+        root.setKeyboard((root.keyboardLevel + 1) % (root.keyboardMax + 1));
+        Islands.poke("display");
+    }
+
+    function refresh() {
+        if (!setter.running && !reader.running)
+            reader.running = true;
+        if (!keyboardSetter.running && !keyboardReader.running)
+            keyboardReader.running = true;
+    }
+
     Process {
+        id: reader
+
         running: true
         command: [Config.brightnessctl, "--class=backlight", "-m"]
         stdout: StdioCollector {
-            onStreamFinished: root.parse(text)
+            onStreamFinished: {
+                const fields = text.trim().split(",");
+                if (fields.length < 4 || setter.running)
+                    return;
+                root.available = true;
+                root.value = parseInt(fields[3]) / 100;
+            }
         }
     }
 
@@ -57,23 +88,27 @@ Singleton {
     Process {
         id: keyboardReader
 
+        running: true
         command: [Config.brightnessctl, "--device=*::kbd_backlight", "-m"]
         stdout: StdioCollector {
             onStreamFinished: {
                 const fields = text.trim().split(",");
-                if (fields.length < 5)
+                if (fields.length < 5 || keyboardSetter.running)
                     return;
-                const max = parseInt(fields[4]);
-                const next = (parseInt(fields[2]) + 1) % (max + 1);
-                keyboardSetter.exec([Config.brightnessctl, "--device=" + fields[0], "set", String(next)]);
-                root.keyboard = max > 0 ? next / max : 0;
-                Osd.show("keyboard");
+                root.keyboardDevice = fields[0];
+                root.keyboardLevel = parseInt(fields[2]);
+                root.keyboardMax = parseInt(fields[4]);
             }
         }
     }
 
     Process {
         id: keyboardSetter
+
+        onExited: if (root.keyboardPending) {
+            root.keyboardPending = false;
+            root.setKeyboard(root.keyboardLevel);
+        }
     }
 
     IpcHandler {
@@ -88,7 +123,7 @@ Singleton {
         }
 
         function keyboard(): void {
-            keyboardReader.running = true;
+            root.cycleKeyboard();
         }
     }
 }

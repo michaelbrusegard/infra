@@ -7,6 +7,8 @@ Singleton {
     readonly property color black: "#000000"
     readonly property color raised: "#0c0c0f"
     readonly property color line: Qt.rgba(1, 1, 1, 0.08)
+    readonly property color hover: Qt.rgba(1, 1, 1, 0.07)
+    readonly property color track: Qt.rgba(1, 1, 1, 0.1)
     readonly property color text: Config.text
     readonly property color subtext: Config.subtext0
     readonly property color muted: Config.overlay0
@@ -20,9 +22,27 @@ Singleton {
     readonly property string mono: "GeistMono Nerd Font"
     readonly property string iconFont: "GeistMono Nerd Font"
 
-    readonly property int gap: 6
+    // The windows' outer gap, so the islands line up with the windows and sit
+    // the same distance above them as windows sit apart.
+    readonly property int gap: Config.gap
     readonly property int pill: 28
     readonly property int barHeight: gap + pill
+    readonly property int radius: 20
+    readonly property int pad: 14
+    readonly property int itemPad: 8
+
+    // One motion language for the bar. Sizes and positions spring, and a
+    // spring retargeted mid-flight keeps its velocity, so moving between items
+    // glides instead of restarting. Content cross-fades: the outgoing view
+    // is gone before the incoming one arrives, so text never doubles.
+    readonly property real spring: 3.5
+    readonly property real damping: 0.32
+    readonly property int fadeIn: 200
+    readonly property int fadeOut: 80
+    readonly property int fadeGap: 80
+    readonly property int peekDelay: 90
+    readonly property int leaveDelay: 220
+    readonly property int alertTime: 1600
 
     readonly property int fast: 160
     readonly property int smooth: 380

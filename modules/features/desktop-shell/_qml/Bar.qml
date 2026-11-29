@@ -3,10 +3,43 @@ import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Wayland
 
+// The bar on one screen: three islands, which items fill as Config.bar lists
+// them. At most one item is pinned open per screen.
 PanelWindow {
     id: bar
 
     required property ShellScreen modelData
+
+    property Item openItem: null
+    readonly property bool focused: Wm.focusedScreen === modelData.name
+    readonly property var islands: [left, middle, right]
+
+    function find(name) {
+        for (const island of bar.islands)
+            for (const item of island.items)
+                if (item.name === name)
+                    return item;
+        return null;
+    }
+
+    function open(name, toggle) {
+        const item = bar.find(name);
+        if (!item)
+            return;
+        if (toggle)
+            item.island.toggle(item);
+        else
+            item.island.pin(item);
+    }
+
+    // Left and right, when the focused control does not take them, move the
+    // open expansion to the neighbouring item.
+    function step(from, delta) {
+        const shown = left.items.concat(middle.items, right.items).filter(i => i.shown).sort((a, b) => a.center - b.center);
+        const next = shown[shown.indexOf(from) + delta];
+        if (next)
+            next.island.pin(next);
+    }
 
     screen: modelData
     anchors {
@@ -15,46 +48,68 @@ PanelWindow {
         right: true
     }
     implicitHeight: Theme.barHeight + 720
-
-    readonly property string panel: Panels.screen === modelData.name ? Panels.name : ""
     exclusiveZone: Theme.barHeight
     color: "transparent"
 
-    // Overlay while a polkit prompt or a panel is up, so a fullscreen window
-    // cannot hide what has the keyboard.
-    WlrLayershell.layer: island.wantsKeyboard || panel !== "" ? WlrLayer.Overlay : WlrLayer.Top
+    // The keyboard while something is open, so an expansion opened from a key
+    // can be driven from the keys. Only a prompt that demands an answer moves
+    // to the overlay, where a fullscreen window cannot hide it; the layer stays
+    // put for everything else, so opening never remaps the surface.
+    WlrLayershell.layer: openItem?.demanding ? WlrLayer.Overlay : WlrLayer.Top
     WlrLayershell.namespace: "desktop-shell-bar"
-    // A panel takes the keyboard while it is open, so one opened from a key
-    // can be driven from the keys.
-    WlrLayershell.keyboardFocus: island.wantsKeyboard || panel !== "" ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: openItem ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+
+    onOpenItemChanged: {
+        if (!openItem) {
+            grab.active = false;
+            return;
+        }
+        Qt.callLater(() => bar.openItem?.stage.forceActiveFocus());
+        if (!grab.active)
+            arm.restart();
+    }
 
     mask: Region {
         Region {
-            item: left
+            item: left.shape
         }
 
         Region {
-            item: island
+            item: middle.shape
         }
 
         Region {
-            item: right
-        }
-
-        Region {
-            item: settings.visible ? settings : null
-        }
-
-        Region {
-            item: center.visible ? center : null
+            item: right.shape
         }
     }
 
-    // Clicking anywhere outside the bar closes an open panel.
+    // A click outside the bar closes what is open. The grab starts once the
+    // click that opened it and the focus change it brings have settled, and a
+    // clear that still lands in that window arms it again instead of closing.
     HyprlandFocusGrab {
+        id: grab
+
+        property real since: 0
+
         windows: [bar]
-        active: bar.panel !== ""
-        onCleared: Panels.close()
+        onActiveChanged: if (active)
+            since = Date.now()
+        onCleared: {
+            if (!bar.openItem)
+                return;
+            if (Date.now() - since < 300)
+                arm.restart();
+            else
+                bar.openItem = null;
+        }
+    }
+
+    Timer {
+        id: arm
+
+        interval: 120
+        onTriggered: if (bar.openItem)
+            grab.active = true
     }
 
     IdleInhibitor {
@@ -62,104 +117,44 @@ PanelWindow {
         enabled: Session.keepAwake
     }
 
-    Pill {
-        id: left
+    Connections {
+        target: Islands
 
-        x: Theme.gap
-        y: Theme.gap
-        padding: 4
-
-        Workspaces {
-            screen: bar.modelData
+        function onRequested(name, toggle) {
+            if (bar.focused)
+                bar.open(name, toggle);
         }
 
-        Text {
-            anchors.verticalCenter: parent.verticalCenter
-            visible: Session.gaming
-            color: Theme.accent
-            font.family: Theme.iconFont
-            font.pixelSize: 14
-            text: Theme.glyph(0xF0297)
+        function onCloseRequested() {
+            bar.openItem = null;
         }
 
-        ActiveApp {
-            screen: bar.modelData
-        }
-
-        Item {
-            width: 4
-            height: 1
+        function onPoked(name) {
+            bar.find(name)?.poke();
         }
     }
 
     Island {
-        id: island
+        id: left
 
-        anchors.horizontalCenter: parent.horizontalCenter
-        y: Theme.gap
-        focusedScreen: Hyprland.focusedMonitor?.name === bar.modelData.name
+        bar: bar
+        side: "left"
+        names: Config.bar.left
     }
 
-    // Clicks on the status pill that no icon takes open quick settings.
-    MouseArea {
-        x: right.x
-        y: right.y
-        width: right.width
-        height: right.height
-        cursorShape: Qt.PointingHandCursor
-        onClicked: Panels.toggle("settings", bar.modelData.name)
+    Island {
+        id: middle
+
+        bar: bar
+        side: "middle"
+        names: Config.bar.middle.concat(["polkit"])
     }
 
-    Pill {
+    Island {
         id: right
 
-        x: bar.width - width - Theme.gap
-        y: Theme.gap
-
-        Status {
-            bar: bar
-            onDateClicked: Panels.toggle("center", bar.modelData.name)
-        }
-    }
-
-    // Tab, Shift+Tab and the up and down arrows walk the panel; Escape closes it.
-    FocusScope {
-        anchors.fill: parent
-        focus: bar.panel !== ""
-        Keys.onEscapePressed: Panels.close()
-        Keys.onUpPressed: event => {
-            const item = Window.window?.activeFocusItem?.nextItemInFocusChain(false);
-            if (item)
-                item.forceActiveFocus(Qt.BacktabFocusReason);
-        }
-        Keys.onDownPressed: event => {
-            const item = Window.window?.activeFocusItem?.nextItemInFocusChain(true);
-            if (item)
-                item.forceActiveFocus(Qt.TabFocusReason);
-        }
-
-        Panel {
-            id: settings
-
-            x: bar.width - width - Theme.gap
-            y: Theme.barHeight + Theme.gap
-            open: bar.panel === "settings"
-
-            QuickSettings {
-                open: settings.open
-            }
-        }
-
-        Panel {
-            id: center
-
-            x: bar.width - width - Theme.gap
-            y: Theme.barHeight + Theme.gap
-            open: bar.panel === "center"
-
-            Center {
-                open: center.open
-            }
-        }
+        bar: bar
+        side: "right"
+        names: Config.bar.right
     }
 }

@@ -25,12 +25,12 @@ Singleton {
 
         function toggleKeepAwake(): void {
             root.keepAwake = !root.keepAwake;
-            Osd.show("keepAwake");
+            Islands.poke("power");
         }
 
         function setGaming(on: bool): void {
             root.gaming = on;
-            Osd.show("gaming");
+            Islands.poke("power");
         }
 
         function setPowerProfile(name: string): void {

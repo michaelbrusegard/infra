@@ -112,7 +112,7 @@ Singleton {
 
         function toggleDnd(): void {
             root.dnd = !root.dnd;
-            Osd.show("dnd");
+            Islands.poke("notifications");
         }
 
         function dismiss(): void {

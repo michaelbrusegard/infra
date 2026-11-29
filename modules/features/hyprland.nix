@@ -447,8 +447,8 @@
             (bind "Clipboard history" "CTRL + SUPER + V" (vicinae "clipboard/history"))
             (bind "Emoji and symbols" "CTRL + SUPER + SPACE" (vicinae "core/search-emojis"))
             (bind "Search keyboard shortcuts" "CTRL + SHIFT + slash" (exec "keyboard-shortcuts"))
-            (bind "Quick settings" "CTRL + SUPER + C" (exec "qs ipc call panels toggle settings"))
-            (bind "Calendar and notifications" "CTRL + SUPER + N" (exec "qs ipc call panels toggle center"))
+            (bind "Calendar" "CTRL + SUPER + C" (exec "qs ipc call bar toggle clock"))
+            (bind "Notifications" "CTRL + SUPER + N" (exec "qs ipc call bar toggle notifications"))
             (bind "Dictate (hold)" "ALT + SPACE" (exec "vicinae dictation start"))
             (bindRelease "Dictate (hold)" "ALT + SPACE" (exec "vicinae dictation stop"))
 

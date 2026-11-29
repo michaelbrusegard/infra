@@ -1,6 +1,6 @@
 import QtQuick
 
-// One line in an expanded quick settings section.
+// One line in an expansion: a network, a device, an output.
 Rectangle {
     id: root
 
@@ -14,7 +14,7 @@ Rectangle {
 
     height: 38
     radius: 12
-    color: hover.hovered || activeFocus ? Qt.rgba(1, 1, 1, 0.07) : "transparent"
+    color: hover.hovered || activeFocus ? Theme.hover : "transparent"
     border.width: activeFocus ? 1 : 0
     border.color: Theme.focusRing
 

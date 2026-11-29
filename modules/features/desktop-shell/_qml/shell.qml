@@ -7,7 +7,7 @@ import Quickshell
 ShellRoot {
     // Singletons are created on first use; touching them here starts the
     // notification server and registers every IPC target at launch.
-    readonly property var services: [Agenda, Audio, Battery, Brightness, Countdown, Media, Notifs, Panels, Recorder, Session, SysInfo, Weather]
+    readonly property var services: [Agenda, Audio, Battery, Brightness, Countdown, Media, Notifs, Islands, Recorder, Session, SysInfo, Weather]
 
     // A reload would recreate the lock unlocked; the service restarts instead.
     settings.watchFiles: false

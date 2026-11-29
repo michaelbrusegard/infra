@@ -4,11 +4,12 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// One timer at a time, started from the launcher and shown in the island.
+// One timer at a time, started from the launcher and shown in the bar.
 Singleton {
     id: root
 
     property real end: 0
+    property real length: 0
     property string label: ""
     property real now: Date.now()
 
@@ -71,6 +72,7 @@ Singleton {
                 return;
             root.now = Date.now();
             root.label = label;
+            root.length = length;
             root.end = root.now + length;
         }
 
