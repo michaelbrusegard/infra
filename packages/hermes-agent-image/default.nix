@@ -42,48 +42,6 @@ let
     pythonPackages.youtube-transcript-api
   ]);
 
-  blogwatcherRelease =
-    {
-      x86_64-linux = {
-        arch = "amd64";
-        hash = "sha256-DYBO+f+6Z6H6taBtzo+SC2f6i93+hOQIZ8nRICr0Qzk=";
-      };
-      aarch64-linux = {
-        arch = "arm64";
-        hash = "sha256-0vc0FXu8KS53Zoz7s60lvE46YkaySUnetdWqiut7Z4A=";
-      };
-    }
-    .${pkgs.stdenv.hostPlatform.system}
-      or (throw "blogwatcher-cli is unsupported on ${pkgs.stdenv.hostPlatform.system}");
-
-  blogwatcherCli = pkgs.stdenvNoCC.mkDerivation {
-    pname = "blogwatcher-cli";
-    version = "0.2.1";
-    src = pkgs.fetchurl {
-      url = "https://github.com/JulienTant/blogwatcher-cli/releases/download/v0.2.1/blogwatcher-cli_linux_${blogwatcherRelease.arch}.tar.gz";
-      inherit (blogwatcherRelease) hash;
-    };
-    sourceRoot = ".";
-    installPhase = ''
-      runHook preInstall
-      install -Dm755 blogwatcher-cli "$out/bin/blogwatcher-cli"
-      runHook postInstall
-    '';
-  };
-
-  jupyterLiveKernelScript = pkgs.fetchurl {
-    url = "https://raw.githubusercontent.com/hamelsmu/hamelnb/192f491fd388bbc190bcaa95542c5d5f98dae2ab/skills/jupyter-live-kernel/scripts/jupyter_live_kernel.py";
-    hash = "sha256-wE4PMp5QglawRmlKjR6i0tLldTuCIYy/Z9etAAG9n0Q=";
-  };
-
-  jupyterLiveKernel = pkgs.writeShellApplication {
-    name = "jupyter-live-kernel";
-    runtimeInputs = [ pythonTools ];
-    text = ''
-      exec python3 ${jupyterLiveKernelScript} "$@"
-    '';
-  };
-
   nodeTools = pkgs.buildNpmPackage {
     pname = "hermes-agent-node-tools";
     version = "1.0.0";
@@ -108,7 +66,6 @@ let
       agentBrowser
       bashInteractive
       bind
-      blogwatcherCli
       cacert
       coreutils
       curl
@@ -121,7 +78,6 @@ let
       gnutar
       himalaya
       imagemagick
-      jupyterLiveKernel
       jq
       kubectl
       kubernetes-helm

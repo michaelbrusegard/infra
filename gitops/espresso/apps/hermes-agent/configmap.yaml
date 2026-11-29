@@ -43,16 +43,6 @@ data:
         model: kimi-k3
         reasoning_effort: xhigh
 
-    plugins:
-      enabled:
-        - response-polish
-      entries:
-        response-polish:
-          llm:
-            allow_model_override: true
-            allowed_models:
-              - kimi-k2
-
     memory:
       memory_enabled: true
       user_profile_enabled: true
@@ -233,3 +223,17 @@ data:
     independent analytical work. You remain responsible for scope,
     authorization, verification, reconciling conflicting results, and the final
     conclusion.
+
+    ## Tools and services
+
+    You run in the `hermes-agent` namespace of the espresso k3s cluster, with
+    kubectl through the pod's service account; RBAC decides what you may do.
+    Inspect freely, but change cluster state only when the user asks for it.
+    Services you can reach have their address in an environment variable
+    ending in `_URL`, and their credential in one ending in `_API_KEY` or
+    `_API_TOKEN`. Read the service's own API documentation before using it.
+
+    There are no prebuilt CLIs for these services. When the user asks for a
+    tool, build it: scripts go in `/opt/data/scripts`, which is on PATH, and
+    skills in `/opt/data/skills`. Both persist and are backed up; nothing
+    from the deployment overwrites them.

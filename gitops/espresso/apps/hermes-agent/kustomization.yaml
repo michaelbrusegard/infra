@@ -28,20 +28,6 @@ configMapGenerator:
       - browser-support.py=scripts/browser-support.py
       - browser-navigation-skill.md=skills/browser-navigation/SKILL.md
       - browser-support-skill.md=skills/browser-support/SKILL.md
-      - cluster-access-skill.md=skills/cluster-access/SKILL.md
-      - daily-digest.py=scripts/daily-digest.py
-      - healthlog=scripts/healthlog
-      - healthlog.py=scripts/healthlog.py
-      - healthlog-skill.md=skills/healthlog/SKILL.md
-      - jupyter-live-kernel-skill.md=skills/jupyter-live-kernel/SKILL.md
-      - mealie=scripts/mealie
-      - mealie.py=scripts/mealie.py
-      - mealie-skill.md=skills/mealie/SKILL.md
-      - media=scripts/media
-      - media.py=scripts/media.py
-      - media-skill.md=skills/media/SKILL.md
-      - response-polish-init.py=plugins/response-polish/__init__.py
-      - response-polish-plugin.yaml=plugins/response-polish/plugin.yaml
 
 generatorOptions:
   disableNameSuffixHash: true

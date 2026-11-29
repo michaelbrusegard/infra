@@ -4,12 +4,7 @@ metadata:
   name: media
   namespace: media
 spec:
-  endpointSelector:
-    matchExpressions:
-      - key: app
-        operator: NotIn
-        values:
-          - hermes-media-api
+  endpointSelector: {}
   ingress:
     # Kubelet HTTP probes and node-forwarded traffic
     - fromEntities:

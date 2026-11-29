@@ -18,7 +18,7 @@ spec:
       annotations:
         configmap.reloader.stakater.com/reload: hermes-agent-bootstrap,hermes-agent-skills
         hermes.michaelbrusegard.com/netbird-setup-key: hermes-agent
-        secret.reloader.stakater.com/reload: hermes-agent-env,hermes-alert-webhook,hermes-media-client,hermes-viewer-auth,mealie-api
+        secret.reloader.stakater.com/reload: hermes-agent-env,hermes-alert-webhook,hermes-viewer-auth,media-arr-env,mealie-api,seerr-api
       labels:
         app: hermes-agent
     spec:
@@ -112,13 +112,13 @@ spec:
             - sh
             - -c
             - |
-              mkdir -p /opt/data/workspace /opt/data/scripts /opt/data/plugins/response-polish
+              mkdir -p /opt/data/workspace /opt/data/scripts /opt/data/skills
               mkdir -p /opt/browser-files
-              mkdir -p /opt/data/skills/android-automation /opt/data/skills/mealie /opt/data/skills/media /opt/data/skills/browser-navigation /opt/data/skills/browser-support /opt/data/skills/cluster-access /opt/data/skills/healthlog
-              mkdir -p /opt/data/skills/data-science/jupyter-live-kernel
+              mkdir -p /opt/data/skills/android-automation /opt/data/skills/browser-navigation /opt/data/skills/browser-support
               install -m 0644 /bootstrap-config/config.yaml /opt/data/config.yaml
               install -m 0644 /bootstrap-config/AGENTS.md /opt/data/workspace/AGENTS.md
-              rm -rf /opt/data/hindsight
+              rm -rf /opt/data/hindsight /opt/data/plugins/response-polish /opt/data/skills/mealie /opt/data/skills/media /opt/data/skills/healthlog /opt/data/skills/cluster-access /opt/data/skills/data-science/jupyter-live-kernel
+              rm -f /opt/data/scripts/daily-digest.py /opt/data/scripts/healthlog /opt/data/scripts/healthlog.py /opt/data/scripts/mealie /opt/data/scripts/mealie.py /opt/data/scripts/media /opt/data/scripts/media.py
               install -m 0755 /bootstrap-skills/android /opt/data/scripts/android
               install -m 0755 /bootstrap-skills/android-companion /opt/data/scripts/android-companion
               install -m 0644 /bootstrap-skills/android-companion.py /opt/data/scripts/android-companion.py
@@ -128,23 +128,6 @@ spec:
               install -m 0644 /bootstrap-skills/browser-support.py /opt/data/scripts/browser-support.py
               install -m 0644 /bootstrap-skills/browser-navigation-skill.md /opt/data/skills/browser-navigation/SKILL.md
               install -m 0644 /bootstrap-skills/browser-support-skill.md /opt/data/skills/browser-support/SKILL.md
-              install -m 0644 /bootstrap-skills/cluster-access-skill.md /opt/data/skills/cluster-access/SKILL.md
-              install -m 0755 /bootstrap-skills/daily-digest.py /opt/data/scripts/daily-digest.py
-              install -m 0755 /bootstrap-skills/healthlog /opt/data/scripts/healthlog
-              install -m 0644 /bootstrap-skills/healthlog.py /opt/data/scripts/healthlog.py
-              install -m 0644 /bootstrap-skills/healthlog-skill.md /opt/data/skills/healthlog/SKILL.md
-              install -m 0755 /bootstrap-skills/mealie /opt/data/scripts/mealie
-              install -m 0644 /bootstrap-skills/mealie.py /opt/data/scripts/mealie.py
-              install -m 0644 /bootstrap-skills/mealie-skill.md /opt/data/skills/mealie/SKILL.md
-              install -m 0755 /bootstrap-skills/media /opt/data/scripts/media
-              install -m 0644 /bootstrap-skills/media.py /opt/data/scripts/media.py
-              install -m 0644 /bootstrap-skills/media-skill.md /opt/data/skills/media/SKILL.md
-              install -m 0644 /bootstrap-skills/response-polish-init.py /opt/data/plugins/response-polish/__init__.py
-              install -m 0644 /bootstrap-skills/response-polish-plugin.yaml /opt/data/plugins/response-polish/plugin.yaml
-              install -m 0644 /bootstrap-skills/jupyter-live-kernel-skill.md /opt/data/skills/data-science/jupyter-live-kernel/SKILL.md
-              if [ -f /opt/data/skills/espresso-cluster/SKILL.md ]; then
-                mv /opt/data/skills/espresso-cluster/SKILL.md /opt/data/skills/espresso-cluster/SKILL.md.pvc-backup
-              fi
               install -m 0640 /bootstrap-secret/.env /opt/data/.env
               chown -R 10000:10000 /opt/data
               chown 10000:10000 /opt/browser-files
@@ -234,20 +217,31 @@ spec:
                 secretKeyRef:
                   name: mealie-api
                   key: API_TOKEN
-            - name: HEALTHLOG_MCP_URL
-              value: http://healthlog.healthlog.svc.cluster.local:3000/mcp
-            - name: HEALTHLOG_MCP_TOKEN
+            - name: SONARR_URL
+              value: http://sonarr-internal.media.svc.cluster.local:8989
+            - name: SONARR_API_KEY
               valueFrom:
                 secretKeyRef:
-                  name: hermes-agent-env
-                  key: HEALTHLOG_MCP_TOKEN
-            - name: MEDIA_API_URL
-              value: http://hermes-media-api.media.svc.cluster.local:8080
-            - name: MEDIA_API_TOKEN
+                  name: media-arr-env
+                  key: SONARR_API_KEY
+            - name: RADARR_URL
+              value: http://radarr-internal.media.svc.cluster.local:7878
+            - name: RADARR_API_KEY
               valueFrom:
                 secretKeyRef:
-                  name: hermes-media-client
-                  key: MEDIA_API_TOKEN
+                  name: media-arr-env
+                  key: RADARR_API_KEY
+            - name: SEERR_URL
+              value: http://seerr-internal.media.svc.cluster.local:5055
+            - name: SEERR_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: seerr-api
+                  key: API_KEY
+            - name: MUSICGRABBER_URL
+              value: http://musicgrabber-internal.media.svc.cluster.local:8080
+            - name: PROMETHEUS_URL
+              value: http://kube-prometheus-stack-prometheus.monitoring.svc.cluster.local:9090
             - name: SEARXNG_URL
               value: http://searxng.searxng.svc.cluster.local:8080
             - name: BROWSER_CDP_URL

@@ -111,18 +111,25 @@ spec:
               protocol: TCP
     - toEndpoints:
         - matchLabels:
-            k8s:io.kubernetes.pod.namespace: healthlog
-            k8s:app: healthlog
-      toPorts:
-        - ports:
-            - port: "3000"
-              protocol: TCP
-    - toEndpoints:
+            k8s:io.kubernetes.pod.namespace: media
+            k8s:app: sonarr
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: media
-            k8s:app: hermes-media-api
+            k8s:app: radarr
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: media
+            k8s:app: seerr
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: media
+            k8s:app: musicgrabber
       toPorts:
         - ports:
+            - port: "8989"
+              protocol: TCP
+            - port: "7878"
+              protocol: TCP
+            - port: "5055"
+              protocol: TCP
             - port: "8080"
               protocol: TCP
     # searxng runs with hostNetwork (IPv6 source rotation), so it is reached

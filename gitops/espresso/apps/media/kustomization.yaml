@@ -21,8 +21,7 @@ resources:
   - jellyfin-statefulset.yaml
   - seerr-statefulset.yaml
   - flaresolverr-deployment.yaml
-  - hermes-media-api.yaml
-  - hermes-media-api-network-policy.yaml
+  - hermes-agent-network-policy.yaml
   - services.yaml
   - httproute.yaml
   - network-policy.yaml
@@ -41,10 +40,6 @@ configMapGenerator:
     files:
       - config.yaml=config/music-tagger.yaml
       - tagger.py=scripts/music-tagger.py
-  - name: hermes-media-api
-    namespace: media
-    files:
-      - hermes-media-api.py=scripts/hermes-media-api.py
   - name: listenbrainz-bridge-config
     namespace: media
     literals:

@@ -11,9 +11,6 @@
           "android"
           "android-companion"
           "browser-support"
-          "healthlog"
-          "mealie"
-          "media"
         ]
         ++ [
           ".github/scripts/commit-to-main.sh"
