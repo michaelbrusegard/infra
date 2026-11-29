@@ -44,6 +44,18 @@ in
           (lib.mkOrder 1000 ''
             bindkey -v
             export KEYTIMEOUT=1
+
+            # Oh My Posh writes the prompt out as text, so vi's command mode
+            # flips the prompt character here instead.
+            _prompt_vi_mode() {
+              if [[ $KEYMAP == vicmd ]]; then
+                PS1=''${PS1//❯/❮}
+              else
+                PS1=''${PS1//❮/❯}
+              fi
+              zle reset-prompt
+            }
+            zle -N zle-keymap-select _prompt_vi_mode
             bindkey '^Y' autosuggest-accept
             bindkey '^E' autosuggest-clear
 
@@ -100,65 +112,98 @@ in
         };
       };
 
-      programs.starship = {
+      # The same pure-style prompt Powerlevel10k drew: the directory and git
+      # status, then the prompt character on its own line, collapsing to just
+      # that character once a command runs.
+      programs.oh-my-posh = {
         enable = true;
         enableZshIntegration = true;
-        settings = {
-          add_newline = false;
-          format = "$directory$git_branch$git_state$git_status$fill$cmd_duration$python$username$hostname$line_break$character";
-          palette = "catppuccin";
-          palettes.catppuccin = palette.colors;
-          fill.symbol = " ";
-          directory = {
-            style = "blue";
-            truncation_length = 0;
-            truncate_to_repo = false;
+        settings =
+          let
+            failed = [ "{{ if gt .Code 0 }}p:red{{ end }}" ];
+          in
+          {
+            version = 3;
+            final_space = true;
+            palette = palette.colors;
+            blocks = [
+              {
+                type = "prompt";
+                alignment = "left";
+                segments = [
+                  {
+                    type = "path";
+                    style = "plain";
+                    foreground = "p:blue";
+                    template = "{{ .Path }}";
+                    properties.style = "full";
+                  }
+                  {
+                    type = "git";
+                    style = "plain";
+                    foreground = "p:overlay1";
+                    template = " {{ .HEAD }}{{ if or .Working.Changed .Staging.Changed }}*{{ end }}<p:sky>{{ if and (gt .Behind 0) (gt .Ahead 0) }} ⇣⇡{{ else if gt .Behind 0 }} ⇣{{ else if gt .Ahead 0 }} ⇡{{ end }}</>";
+                    properties = {
+                      fetch_status = true;
+                      branch_icon = "";
+                      commit_icon = "@";
+                    };
+                  }
+                ];
+              }
+              {
+                type = "prompt";
+                alignment = "right";
+                segments = [
+                  {
+                    type = "executiontime";
+                    style = "plain";
+                    foreground = "p:yellow";
+                    template = "{{ .FormattedMs }} ";
+                    properties = {
+                      threshold = 5000;
+                      style = "round";
+                    };
+                  }
+                  {
+                    type = "python";
+                    style = "plain";
+                    foreground = "p:overlay1";
+                    template = "{{ if .Venv }}{{ .Venv }} {{ end }}";
+                    properties = {
+                      display_mode = "environment";
+                      fetch_version = false;
+                    };
+                  }
+                  {
+                    type = "session";
+                    style = "plain";
+                    foreground = "p:overlay1";
+                    template = "{{ if or .SSHSession .Root }}{{ .UserName }}@{{ .HostName }}{{ end }}";
+                  }
+                ];
+              }
+              {
+                type = "prompt";
+                alignment = "left";
+                newline = true;
+                segments = [
+                  {
+                    type = "text";
+                    style = "plain";
+                    foreground = "p:mauve";
+                    foreground_templates = failed;
+                    template = "❯";
+                  }
+                ];
+              }
+            ];
+            transient_prompt = {
+              foreground = "p:mauve";
+              foreground_templates = failed;
+              template = "❯ ";
+            };
           };
-          git_branch = {
-            format = "[$branch]($style)";
-            style = "overlay1";
-          };
-          git_state.style = "overlay1";
-          git_status = {
-            format = "[$all_status]($style)[$ahead_behind]($ahead_behind_style) ";
-            style = "overlay1";
-            ahead_behind_style = "sky";
-            modified = "*";
-            staged = "*";
-            untracked = "*";
-            deleted = "*";
-            renamed = "*";
-            conflicted = "*";
-            stashed = "";
-            ahead = " ⇡";
-            behind = " ⇣";
-            diverged = " ⇣⇡";
-          };
-          cmd_duration = {
-            format = "[$duration]($style) ";
-            style = "yellow";
-            min_time = 5000;
-          };
-          python = {
-            format = "[$virtualenv]($style) ";
-            style = "overlay1";
-          };
-          username = {
-            format = "[$user]($style)";
-            style_user = "overlay1";
-            style_root = "text";
-          };
-          hostname = {
-            format = "[@$hostname]($style)";
-            style = "overlay1";
-          };
-          character = {
-            success_symbol = "[❯](mauve)";
-            error_symbol = "[❯](red)";
-            vimcmd_symbol = "[❮](mauve)";
-            vimcmd_visual_symbol = "[❮](mauve)";
-          };
-        };
       };
 
       programs.tealdeer = {
