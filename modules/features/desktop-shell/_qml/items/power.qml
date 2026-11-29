@@ -9,7 +9,8 @@ BarItem {
 
     readonly property var battery: UPower.displayDevice
     readonly property bool laptop: battery?.isLaptopBattery ?? false
-    readonly property real level: battery?.percentage ?? 0
+    // Charging stops at the limit, so the limit reads as full.
+    readonly property real level: Math.min(1, (battery?.percentage ?? 0) * 100 / Config.chargeLimit)
     readonly property bool charging: battery?.state === UPowerDeviceState.Charging || battery?.state === UPowerDeviceState.FullyCharged
     readonly property var profiles: [
         {

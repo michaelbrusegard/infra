@@ -35,11 +35,16 @@ Singleton {
     }
 
     // Sync chatter from the OpenCloud client, which has no setting to turn
-    // it off. Its conflicts and errors still come through.
+    // it off. It sends as "OpenCloud Desktop"; its conflicts and errors still
+    // come through.
     function quiet(notification) {
-        if (notification.urgency === NotificationUrgency.Critical || notification.appName !== "OpenCloud" || notification.summary !== "Sync Activity")
+        const app = notification.appName + " " + notification.desktopEntry;
+        if (notification.urgency === NotificationUrgency.Critical || !/opencloud/i.test(app))
             return false;
-        return !/conflict|could not be synced|error/i.test(notification.body);
+        const text = notification.summary + " " + notification.body;
+        if (/conflict|could not|error|failed|clash|\blow\b/i.test(text))
+            return false;
+        return notification.summary === "Sync Activity" || /ha(s|ve) been (added|removed|updated|downloaded|uploaded)/i.test(text);
     }
 
     // History keeps plain copies: a notification object goes away once it closes.

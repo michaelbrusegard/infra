@@ -75,6 +75,7 @@ let
       agenda ? "",
       nvidiaSmi ? "",
       worldClocks ? [ ],
+      chargeLimit ? 100,
       bar ? {
         left = [ ];
         middle = [ ];
@@ -136,6 +137,7 @@ let
             readonly property string agenda: ${str agenda}
             readonly property string nvidiaSmi: ${str nvidiaSmi}
             readonly property var worldClocks: ${builtins.toJSON worldClocks}
+            readonly property int chargeLimit: ${toString chargeLimit}
         }
       '';
     in
@@ -203,20 +205,28 @@ in
       '';
     in
     {
-      environment.systemPackages = [ pkgs.bibata-cursors ];
-
-      security.polkit.enable = true;
-      security.pam.services.desktop-shell = { };
-
-      services.greetd = {
-        enable = true;
-        settings.default_session.command = toString greeter;
+      # The charge the battery is held at, which the bar shows as full.
+      options.local.battery.chargeLimit = lib.mkOption {
+        type = lib.types.ints.between 1 100;
+        default = 100;
       };
 
-      systemd.tmpfiles.settings.desktop-shell-greeter.${cacheDir}.d = {
-        user = "greeter";
-        group = "greeter";
-        mode = "0750";
+      config = {
+        environment.systemPackages = [ pkgs.bibata-cursors ];
+
+        security.polkit.enable = true;
+        security.pam.services.desktop-shell = { };
+
+        services.greetd = {
+          enable = true;
+          settings.default_session.command = toString greeter;
+        };
+
+        systemd.tmpfiles.settings.desktop-shell-greeter.${cacheDir}.d = {
+          user = "greeter";
+          group = "greeter";
+          mode = "0750";
+        };
       };
     };
 
@@ -239,6 +249,7 @@ in
         capture = lib.getExe capture;
         agenda = lib.getExe agenda;
         inherit (config.local.desktopShell) bar worldClocks;
+        chargeLimit = osConfig.local.battery.chargeLimit or 100;
         nvidiaSmi = lib.optionalString osConfig.hardware.nvidia.enabled (
           lib.getExe' osConfig.hardware.nvidia.package.bin "nvidia-smi"
         );

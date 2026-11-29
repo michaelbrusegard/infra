@@ -43,7 +43,7 @@ BarItem {
 
     flashWidth: 160
     name: "notifications"
-    shown: Notifs.unseen > 0 || Notifs.dnd || notification !== null || current
+    shown: true
     demanding: notification !== null && island.bar.focused
     viewWidth: 520
 

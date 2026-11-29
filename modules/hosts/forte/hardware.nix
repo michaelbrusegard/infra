@@ -7,6 +7,20 @@
       ...
     }:
     let
+      chargeLimit = toString config.local.battery.chargeLimit;
+
+      # power-profiles-daemon is the one the shell shows and changes, so it
+      # also follows the charger: performance on AC, power saver on battery.
+      # asusd only follows its platform profile for fans and EPP.
+      profileForPower = pkgs.writeShellScript "profile-for-power" ''
+        if [ "$(${lib.getExe' pkgs.coreutils "cat"} /sys/class/power_supply/ACAD/online 2>/dev/null)" = 1 ]; then
+          profile=performance
+        else
+          profile=power-saver
+        fi
+        exec ${lib.getExe' pkgs.power-profiles-daemon "powerprofilesctl"} set "$profile"
+      '';
+
       setKbdBacklightLow = pkgs.writeShellScript "set-kbd-backlight-low" ''
         echo 1 > /sys/class/leds/asus::kbd_backlight/brightness
       '';
@@ -144,6 +158,9 @@
         # The built-in keyboard reports its bottom row by PC position: Ctrl,
         # Win, Alt, AltGr. Kanata expects Mac meaning, as the QMK boards send,
         # so swap Win and Alt and make AltGr the right Cmd: Control, Option, Cmd.
+        udev.extraRules = ''
+          SUBSYSTEM=="power_supply", KERNEL=="ACAD", TAG+="systemd", ENV{SYSTEMD_WANTS}+="profile-for-power.service"
+        '';
         udev.extraHwdb = ''
           evdev:input:b0003v0B05p19B6*
            KEYBOARD_KEY_700e2=leftmeta
@@ -191,16 +208,16 @@
           '';
           asusdConfig.text = ''
             (
-                charge_control_end_threshold: 80,
-                base_charge_control_end_threshold: 80,
+                charge_control_end_threshold: ${chargeLimit},
+                base_charge_control_end_threshold: ${chargeLimit},
                 disable_nvidia_powerd_on_battery: true,
                 ac_command: "",
                 bat_command: "",
                 platform_profile_linked_epp: true,
                 platform_profile_on_battery: Quiet,
-                change_platform_profile_on_battery: true,
+                change_platform_profile_on_battery: false,
                 platform_profile_on_ac: Performance,
-                change_platform_profile_on_ac: true,
+                change_platform_profile_on_ac: false,
                 profile_quiet_epp: Power,
                 profile_balanced_epp: BalancePower,
                 profile_custom_epp: Performance,
@@ -251,6 +268,17 @@
         services.asus-shutdown = {
           restartIfChanged = false;
           serviceConfig.SendSIGKILL = true;
+        };
+
+        services.profile-for-power = {
+          description = "Pick the power profile for the power source";
+          wantedBy = [ "multi-user.target" ];
+          after = [ "power-profiles-daemon.service" ];
+          requires = [ "power-profiles-daemon.service" ];
+          serviceConfig = {
+            Type = "oneshot";
+            ExecStart = profileForPower;
+          };
         };
 
         services.systemd-hibernate.serviceConfig.ExecStartPre = "${ecHealthCheck}";

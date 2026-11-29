@@ -11,6 +11,8 @@
       dialpad
     ];
 
+    local.battery.chargeLimit = 80;
+
     system.stateVersion = "26.05";
   };
 }
