@@ -4,6 +4,7 @@ in
 {
   flake.modules.homeManager.vicinae =
     {
+      config,
       pkgs,
       lib,
       homePersistenceRoot ? null,
@@ -14,14 +15,25 @@ in
       # Vicinae ships Catppuccin's themes, named after the file.
       theme = "catppuccin-${palette.flavor}";
 
+      # Dictation runs Parakeet locally. Vicinae counts a model as installed
+      # when a file of its catalogue size sits in its models folder, so Nix
+      # downloads the same file it would.
+      dictationModel = {
+        id = "parakeet-tdt-0.6b-v3-q8_0";
+        file = pkgs.fetchurl {
+          url = "https://huggingface.co/ggml-org/parakeet-GGUF/resolve/35156454d1a39de06863303dd209fd2bed6ee079/ggml-parakeet-tdt-0.6b-v3-q8_0.bin";
+          sha256 = "4d64e9e96c2792186d072fde0034df0ad670cf680a2f53069052ead827fd600e";
+        };
+      };
+
       # Vicinae rewrites settings.json from its own settings window, so these
       # go in as an override file it reads on top, and settings.json stays its.
       overrides = (pkgs.formats.json { }).generate "vicinae-overrides.json" {
-        # Left on auto, Vicinae guesses the icon theme and can land on the
-        # Bibata cursors.
+        # Left on auto on Linux, Vicinae guesses the icon theme and can land on
+        # the Bibata cursors. The Mac keeps its own app icons.
         theme = lib.genAttrs [ "light" "dark" ] (_: {
           name = theme;
-          icon_theme = "Papirus-Dark";
+          icon_theme = if isDarwin then "auto" else "Papirus-Dark";
         });
         font.normal.family = "Geist";
         telemetry.system_info = false;
@@ -30,6 +42,35 @@ in
         # Spotlight gives Cmd+Space up in system.nix. Linux binds the key in
         # Hyprland, so Vicinae's own default there, Alt+Space, stays off.
         global_shortcuts.toggle = if isDarwin then "cmd+space" else "";
+
+        # Chat and Quick AI go through the signed-in Claude Code and Codex
+        # CLIs, so no API key has to live in Vicinae.
+        providers =
+          lib.recursiveUpdate
+            {
+              ai.preferences = {
+                providers = {
+                  claude = {
+                    type = "claude-code";
+                    fields.executable = lib.getExe' config.programs.claude-code.finalPackage "claude";
+                  };
+                  codex = {
+                    type = "codex";
+                    fields.executable = lib.getExe' config.programs.codex.package "codex";
+                  };
+                };
+                defaultModel = "claude:sonnet";
+              };
+              dictation.preferences.model = "local:${dictationModel.id}";
+            }
+            # Vicinae reads "cmd" as the Cmd key and "super" as Control. On Linux
+            # Hyprland holds these keys, so they appear in Keyboard Shortcuts.
+            (
+              lib.optionalAttrs isDarwin {
+                clipboard.entrypoints.history.shortcut = "cmd+super+v";
+                dictation.entrypoints.dictate.shortcut = "alt+space";
+              }
+            );
       };
 
       vicinae = pkgs.symlinkJoin {
@@ -63,6 +104,10 @@ in
 
       config = lib.mkMerge (
         [
+          {
+            home.file.".local/share/vicinae/models/${dictationModel.file.name}".source = dictationModel.file;
+          }
+
           (lib.mkIf (!isDarwin) {
             # The clipboard history only records while the server runs.
             programs.vicinae = {
