@@ -1,14 +1,12 @@
 import QtQuick
 import qs
 
-// CPU and GPU in two fixed slots that trade usage for temperature every few
-// seconds, so the island never changes width. Hovering shows a minute of
+// CPU, memory and GPU in fixed slots that show usage, CPU and GPU switching
+// to their temperature while they run hot, so the island never changes width. Hovering shows a minute of
 // history for the CPU, memory, the network and every GPU, the cores, the
 // disks and the programs using the most CPU and memory.
 BarItem {
     id: root
-
-    property bool showTemp: false
 
     function heat(t) {
         return t >= 90 ? Theme.red : t >= 80 ? Theme.yellow : Theme.text;
@@ -38,23 +36,19 @@ BarItem {
         SysInfo.watchGpus = current;
     }
 
-    Timer {
-        interval: 4000
-        repeat: true
-        running: true
-        onTriggered: root.showTemp = !root.showTemp
-    }
-
-    // One reading in the strip, which cross-fades between two values in the
-    // same width.
+    // One reading in the strip, which cross-fades to the temperature in the
+    // same width once it passes 80°, and back below 75°, so it doesn't flicker
+    // around the threshold.
     component Slot: Row {
         id: slot
 
         property int glyph
         property string usage
-        property string temperature
+        property real celsius: -1
+        property bool hot: false
         property color usageTint: Theme.text
-        property color temperatureTint: Theme.text
+
+        onCelsiusChanged: hot = hot ? celsius >= 75 : celsius >= 80
 
         anchors.verticalCenter: parent?.verticalCenter
         spacing: 4
@@ -73,7 +67,7 @@ BarItem {
 
             Label {
                 anchors.verticalCenter: parent.verticalCenter
-                opacity: root.showTemp && slot.temperature !== "" ? 0 : 1
+                opacity: slot.hot ? 0 : 1
                 color: slot.usageTint
                 font.pixelSize: 12
                 font.weight: Font.Medium
@@ -92,14 +86,14 @@ BarItem {
 
             Label {
                 anchors.verticalCenter: parent.verticalCenter
-                opacity: root.showTemp && slot.temperature !== "" ? 1 : 0
-                color: slot.temperatureTint
+                opacity: slot.hot ? 1 : 0
+                color: root.heat(slot.celsius)
                 font.pixelSize: 12
                 font.weight: Font.Medium
                 font.features: {
                     "tnum": 1
                 }
-                text: slot.temperature
+                text: root.degrees(slot.celsius)
 
                 Behavior on opacity {
                     NumberAnimation {
@@ -172,17 +166,21 @@ BarItem {
     Slot {
         glyph: 0xF061A
         usage: Math.round(SysInfo.cpu * 100) + "%"
-        temperature: root.degrees(SysInfo.cpuTemp)
+        celsius: SysInfo.cpuTemp
         usageTint: SysInfo.cpu >= 0.9 ? Theme.yellow : Theme.text
-        temperatureTint: root.heat(SysInfo.cpuTemp)
+    }
+
+    Slot {
+        glyph: 0xF035B
+        usage: Math.round(SysInfo.memory * 100) + "%"
+        usageTint: SysInfo.memory >= 0.95 ? Theme.red : SysInfo.memory >= 0.85 ? Theme.yellow : Theme.text
     }
 
     Slot {
         visible: SysInfo.mainGpu !== null
         glyph: 0xF08AE
         usage: Math.round(Math.max(0, SysInfo.gpu) * 100) + "%"
-        temperature: root.degrees(SysInfo.gpuTemp)
-        temperatureTint: root.heat(SysInfo.gpuTemp)
+        celsius: SysInfo.gpuTemp
     }
 
     view: Column {
