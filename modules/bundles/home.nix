@@ -23,6 +23,7 @@
       gnome-keyring
       groupware
       hyprland
+      pipewire
     ];
 
     mac.imports = with inputs.self.modules.homeManager; [
