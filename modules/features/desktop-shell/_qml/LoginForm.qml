@@ -1,6 +1,5 @@
 import QtQuick
 import Quickshell
-import Quickshell.Io
 
 // The lock screen and the greeter. The wallpaper fades into OLED black at the
 // bottom, where the clock, the date and a black password pill sit, styled like
@@ -14,10 +13,6 @@ Item {
     property bool busy: false
     property string message: ""
     property real progress: 0
-    property bool powerOpen: false
-    property string armed: ""
-
-    onPowerOpenChanged: root.armed = ""
 
     readonly property real settled: Math.max(0, Math.min(1, progress))
 
@@ -230,102 +225,6 @@ Item {
             }
         }
 
-        Pill {
-            anchors.right: parent.right
-            anchors.bottom: parent.bottom
-            anchors.margins: 32
-            width: power.implicitWidth + 12
-            height: 36
-
-            Behavior on width {
-                NumberAnimation {
-                    duration: Theme.smooth
-                    easing.type: Easing.OutBack
-                    easing.overshoot: Theme.overshoot
-                }
-            }
-
-            Row {
-                id: power
-
-                anchors.right: parent.right
-                anchors.rightMargin: 6
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: 2
-
-                Repeater {
-                    model: root.powerOpen ? [
-                        {
-                            glyph: 0xF04B2,
-                            action: "suspend"
-                        },
-                        {
-                            glyph: 0xF0709,
-                            action: "reboot"
-                        },
-                        {
-                            glyph: 0xF0425,
-                            action: "poweroff"
-                        },
-                        {
-                            glyph: 0xF0156,
-                            action: ""
-                        }
-                    ] : [
-                        {
-                            glyph: 0xF0425,
-                            action: ""
-                        }
-                    ]
-
-                    Rectangle {
-                        id: button
-
-                        required property var modelData
-                        readonly property bool armed: root.armed !== "" && root.armed === modelData.action
-
-                        width: 28
-                        height: 28
-                        radius: 14
-                        color: armed ? Qt.alpha(Theme.red, 0.25) : hover.hovered ? Qt.rgba(1, 1, 1, 0.12) : "transparent"
-
-                        Behavior on color {
-                            ColorAnimation {
-                                duration: Theme.fast
-                            }
-                        }
-
-                        Text {
-                            anchors.centerIn: parent
-                            color: button.armed ? Theme.red : Theme.subtext
-                            font.family: Theme.iconFont
-                            font.pixelSize: 15
-                            text: Theme.glyph(button.modelData.glyph)
-                        }
-
-                        HoverHandler {
-                            id: hover
-
-                            cursorShape: Qt.PointingHandCursor
-                        }
-
-                        TapHandler {
-                            onTapped: {
-                                const action = button.modelData.action;
-                                if (action === "")
-                                    root.powerOpen = !root.powerOpen;
-                                else if (action === "suspend" || button.armed)
-                                    runner.exec([Config.systemctl, action]);
-                                else {
-                                    root.armed = action;
-                                    disarm.restart();
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
     }
 
     Rectangle {
@@ -347,18 +246,6 @@ Item {
         mipmap: true
         scale: 1 - 0.15 * root.settled
         opacity: 1 - root.settled
-    }
-
-    Process {
-        id: runner
-    }
-
-    // Restart and power off need a second click within three seconds.
-    Timer {
-        id: disarm
-
-        interval: 3000
-        onTriggered: root.armed = ""
     }
 
     SequentialAnimation {
