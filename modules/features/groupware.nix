@@ -40,7 +40,14 @@
           frequency = "*:0/10";
         };
 
-        systemd.user.services.vdirsyncer.Service.ExecStartPre = "${lib.getExe pkgs.vdirsyncer} discover";
+        # A calendar added on the server makes discover ask whether to create
+        # it here, which a service cannot answer. Only the server's
+        # collections are synced, so yes only ever creates local folders.
+        systemd.user.services.vdirsyncer.Service.ExecStartPre = toString (
+          pkgs.writeShellScript "vdirsyncer-discover" ''
+            ${lib.getExe' pkgs.coreutils "yes"} | ${lib.getExe pkgs.vdirsyncer} discover
+          ''
+        );
 
         programs.khal = {
           enable = true;
