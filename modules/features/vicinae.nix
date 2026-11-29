@@ -220,9 +220,37 @@ in
         ];
       };
 
+      # nixpkgs builds whisper-cpp on llama-cpp's ggml, and Parakeet trips an
+      # assertion in ggml_view_3d on that ggml every time it loads a model.
+      # Vicinae only uses whisper-cpp's whisper and parakeet libraries, so it
+      # gets one built on the ggml whisper-cpp ships with.
+      whisperWithOwnGgml = lib.makeOverridable (
+        args:
+        (pkgs.whisper-cpp.override args).overrideAttrs (old: {
+          patches = lib.filter (patch: !(lib.hasInfix "llama-cpp" (patch.name or ""))) old.patches;
+          propagatedBuildInputs = [ ];
+          cmakeFlags =
+            lib.filter (
+              flag:
+              !(
+                lib.hasInfix "WHISPER_USE_SYSTEM_LLAMA" flag
+                || lib.hasInfix "WHISPER_BUILD_EXAMPLES" flag
+                || lib.hasInfix "WHISPER_BUILD_TESTS" flag
+              )
+            ) old.cmakeFlags
+            ++ [
+              (lib.cmakeBool "WHISPER_USE_SYSTEM_LLAMA" false)
+              (lib.cmakeBool "WHISPER_BUILD_EXAMPLES" false)
+              (lib.cmakeBool "WHISPER_BUILD_TESTS" false)
+            ];
+          doInstallCheck = false;
+        })
+      ) { };
+      vicinaePackage = pkgs.vicinae.override { whisper-cpp = whisperWithOwnGgml; };
+
       vicinae = pkgs.symlinkJoin {
-        inherit (pkgs.vicinae) name version meta;
-        paths = [ pkgs.vicinae ];
+        inherit (vicinaePackage) name version meta;
+        paths = [ vicinaePackage ];
         nativeBuildInputs = [ pkgs.makeWrapper ];
         postBuild = ''
           wrapProgram $out/bin/vicinae --set VICINAE_OVERRIDES ${overrides}

@@ -23,6 +23,7 @@ in
     quickshell
     rapidraw
     vicinae
+    whisper-cpp
     ;
 
   # The wrapper script this patches only exists in the Linux build.
