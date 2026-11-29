@@ -19,9 +19,10 @@ in
         chmod -R u+w "$out"
         patchShebangs "$out"
       '';
-      # Codex, Pi, and OpenCode read ~/.agents/skills; Claude Code reads only its
-      # own directory. Link skills one by one to leave room for unmanaged ones,
-      # and avoid the modules' skills options, which read the store at eval time.
+      # Codex, Pi, OpenCode, and Antigravity read ~/.agents/skills; Claude Code
+      # reads only its own directory. Link skills one by one to leave room for
+      # unmanaged ones, and avoid the modules' skills options, which read the
+      # store at eval time.
       skillFilesIn =
         directory: recursive:
         lib.mapAttrs' (
@@ -405,6 +406,7 @@ in
         antigravity-cli = {
           enable = true;
           package = direnvWrapped pkgs.antigravity-cli "agy";
+          context.AGENTS = agentInstructions;
         };
 
         claude-code = {
