@@ -59,7 +59,7 @@ let
       } (builtins.readFile ./agenda.py);
     in
     pkgs.writeShellScriptBin "agenda" ''
-      PATH=${pkgs.coreutils}/bin exec ${script} "${calendars}" "${contacts}" "$@"
+      PATH=${pkgs.coreutils}/bin AGENDA_BIRTHDAY_COLOR='${palette.colors.peach}' exec ${script} "${calendars}" "${contacts}" "$@"
     '';
 
   # The QML reads palette colours, tool paths and the session through a
@@ -361,6 +361,39 @@ in
               ${lib.getExe' pkgs.systemd "systemctl"} --user start --no-block vdirsyncer.service
             else
               ${lib.getExe pkgs.libnotify} -a Reminders "Could not set the reminder" "$when"
+            fi
+          '';
+        };
+        new-event = {
+          title = "New Event";
+          description = "Add an event to the Personal calendar, for example fri 18:00, tomorrow 9:30 or 5 dec for all day";
+          keywords = [
+            "calendar"
+            "event"
+            "meeting"
+          ];
+          arguments = [
+            {
+              type = "text";
+              placeholder = "when";
+            }
+            {
+              type = "text";
+              placeholder = "what";
+            }
+            {
+              type = "text";
+              placeholder = "1h";
+              optional = true;
+            }
+          ];
+          run = ''
+            if when=$(${lib.getExe agenda} add "$1" "$2" "''${3:-}" 2>&1); then
+              ${qs "agenda refresh"}
+              ${lib.getExe pkgs.libnotify} -a Calendar "Event added" "$2 · $when"
+              ${lib.getExe' pkgs.systemd "systemctl"} --user start --no-block vdirsyncer.service
+            else
+              ${lib.getExe pkgs.libnotify} -a Calendar "Could not add the event" "$when"
             fi
           '';
         };

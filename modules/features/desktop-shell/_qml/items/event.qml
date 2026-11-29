@@ -22,7 +22,7 @@ BarItem {
 
     Glyph {
         anchors.verticalCenter: parent.verticalCenter
-        color: Theme.accent
+        color: root.event?.color || Theme.accent
         code: 0xF16E1
     }
 

@@ -1,4 +1,5 @@
 import json
+import os
 import re
 import subprocess
 import sys
@@ -8,7 +9,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import recurring_ical_events
-from icalendar import Alarm, Calendar, Todo, vText
+from icalendar import Alarm, Calendar, Event, Todo, vText
 
 ROOT = Path(sys.argv[1]).expanduser()
 CONTACTS = Path(sys.argv[2]).expanduser()
@@ -23,6 +24,11 @@ def collections():
 def display_name(collection):
     name = collection / "displayname"
     return name.read_text().strip() if name.exists() else collection.name
+
+
+def colour(collection):
+    path = collection / "color"
+    return path.read_text().strip() if path.exists() else ""
 
 
 def calendars(collection):
@@ -45,6 +51,7 @@ def events(start, end):
     found = []
     for collection in collections():
         name = display_name(collection)
+        tint = colour(collection)
         for _, calendar in calendars(collection):
             for event in recurring_ical_events.of(calendar).between(start, end):
                 begin = event.get("DTSTART")
@@ -56,6 +63,7 @@ def events(start, end):
                     {
                         "title": str(event.get("SUMMARY", "")),
                         "calendar": name,
+                        "color": tint,
                         "allDay": all_day,
                         "start": moment(begin.dt).isoformat(),
                         "end": moment(finish.dt if finish else begin.dt).isoformat(),
@@ -100,6 +108,7 @@ def birthdays(start, end):
                     if year
                     else f"{name}'s birthday",
                     "calendar": "Birthdays",
+                    "color": os.environ.get("AGENDA_BIRTHDAY_COLOR", ""),
                     "allDay": True,
                     "start": begin.isoformat(),
                     "end": (begin + timedelta(days=1)).isoformat(),
@@ -171,12 +180,51 @@ def remind(when_text, title):
     alarm.add("DESCRIPTION", vText(title))
     alarm.add("TRIGGER", timedelta(0), parameters={"RELATED": "END"})
     todo.add_component(alarm)
+    save(uid, todo)
+    print(when.strftime("%a %d %b %H:%M"))
+
+
+def save(uid, component):
     calendar = Calendar()
     calendar.add("VERSION", "2.0")
     calendar.add("PRODID", "-//desktop-shell//agenda//EN")
-    calendar.add_component(todo)
+    calendar.add_component(component)
     (task_collection() / f"{uid}.ics").write_bytes(calendar.to_ical())
-    print(when.strftime("%a %d %b %H:%M"))
+
+
+def parse_length(text):
+    pattern = r"(\d+)\s*(h|hours?|m|mins?|minutes?)\b"
+    parts = re.findall(pattern, text.lower())
+    if not parts or re.sub(pattern, "", text.lower()).strip():
+        sys.exit(f"could not read the length: {text}")
+    return timedelta(
+        minutes=sum(int(n) * (60 if u.startswith("h") else 1) for n, u in parts)
+    )
+
+
+def add(when_text, title, length_text):
+    when = parse_when(when_text)
+    timed = re.search(
+        r"\d:\d|\d\s*(am|pm)\b|^\d{1,2}$|^(in\s+)?\d+\s*[mh]",
+        when_text.strip(),
+        re.IGNORECASE,
+    )
+    event = Event()
+    uid = str(uuid.uuid4())
+    event.add("UID", uid)
+    event.add("DTSTAMP", datetime.now(tz=UTC))
+    event.add("CREATED", datetime.now(tz=UTC))
+    event.add("SUMMARY", title)
+    if timed:
+        event.add("DTSTART", when.astimezone(UTC))
+        event.add("DTEND", (when + parse_length(length_text)).astimezone(UTC))
+        shown = when.strftime("%a %d %b %H:%M")
+    else:
+        event.add("DTSTART", when.date())
+        event.add("DTEND", when.date() + timedelta(days=1))
+        shown = when.strftime("%a %d %b") + ", all day"
+    save(uid, event)
+    print(shown)
 
 
 def complete(uid):
@@ -213,11 +261,13 @@ def main():
         print(json.dumps(events(start, end)))
     elif command == "remind" and len(args) >= 2:
         remind(args[0], " ".join(args[1:]))
+    elif command == "add" and len(args) >= 2:
+        add(args[0], args[1], args[2] if len(args) > 2 and args[2] else "1h")
     elif command == "done" and args:
         complete(args[0])
     else:
         sys.exit(
-            "usage: agenda CALENDARS CONTACTS upcoming | events FROM TO | remind WHEN TEXT | done UID"
+            "usage: agenda CALENDARS CONTACTS upcoming | events FROM TO | remind WHEN TEXT | add WHEN TITLE [LENGTH] | done UID"
         )
 
 

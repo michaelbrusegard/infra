@@ -281,7 +281,7 @@ BarItem {
                         width: 3
                         height: 14
                         radius: 1.5
-                        color: Theme.accent
+                        color: parent.modelData.color || Theme.accent
                     }
 
                     Label {
@@ -369,7 +369,7 @@ BarItem {
                         readonly property bool isToday: root.sameDay(modelData, root.today)
                         readonly property bool inMonth: modelData.getMonth() === root.shown.getMonth()
                         readonly property bool picked: root.sameDay(modelData, root.selected)
-                        readonly property bool busy: root.eventsOn(modelData).length > 0
+                        readonly property var events: root.eventsOn(modelData)
 
                         width: calendar.width / 7
                         height: 32
@@ -390,8 +390,8 @@ BarItem {
                             width: 4
                             height: 4
                             radius: 2
-                            visible: cell.busy
-                            color: cell.inMonth ? Theme.subtext : Theme.muted
+                            visible: cell.events.length > 0
+                            color: cell.inMonth ? cell.events[0]?.color || Theme.subtext : Theme.muted
                         }
 
                         HoverHandler {
