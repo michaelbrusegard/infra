@@ -52,39 +52,6 @@ resource "postgresql_extension" "immich_earthdistance" {
   depends_on = [postgresql_extension.immich_cube]
 }
 
-resource "postgresql_role" "hindsight" {
-  name                = "hindsight_app"
-  login               = true
-  password_wo         = var.hindsight_db_password
-  password_wo_version = 2
-}
-
-resource "postgresql_database" "hindsight" {
-  name  = "hindsight"
-  owner = postgresql_role.hindsight.name
-}
-
-resource "postgresql_grant" "hindsight_revoke_public_database_access" {
-  database    = postgresql_database.hindsight.name
-  role        = "public"
-  object_type = "database"
-  privileges  = []
-}
-
-resource "postgresql_grant" "hindsight_connect" {
-  database    = postgresql_database.hindsight.name
-  role        = postgresql_role.hindsight.name
-  object_type = "database"
-  privileges  = ["CONNECT", "CREATE", "TEMPORARY"]
-}
-
-resource "postgresql_extension" "hindsight_vector" {
-  name     = "vector"
-  database = postgresql_database.hindsight.name
-
-  depends_on = [postgresql_grant.hindsight_connect]
-}
-
 resource "postgresql_role" "mattermost" {
   name                = "mattermost_app"
   login               = true

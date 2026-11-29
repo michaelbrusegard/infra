@@ -23,7 +23,6 @@
       cliproxy = [ "pvc" ];
       hermes-agent = [ "pvc" ];
       healthlog = [ "postgres" ];
-      hindsight = [ "postgres" ];
       immich = [
         "postgres"
         "uploads"

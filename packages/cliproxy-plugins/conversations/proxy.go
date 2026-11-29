@@ -345,8 +345,6 @@ func clientOf(userAgent string) string {
 		return "pi"
 	case strings.HasPrefix(ua, "opencode/"):
 		return "opencode"
-	case strings.HasPrefix(ua, "hindsight/"):
-		return "hindsight"
 	}
 	return "other"
 }

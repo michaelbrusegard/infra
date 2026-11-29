@@ -54,7 +54,6 @@ data:
               - kimi-k2
 
     memory:
-      provider: hindsight
       memory_enabled: true
       user_profile_enabled: true
 
@@ -246,16 +245,3 @@ data:
     terminal:
       backend: local
       cwd: /opt/data/workspace
-  hindsight.json: |
-    {
-      "mode": "local_external",
-      "api_url": "http://hindsight.hindsight.svc.cluster.local:8888",
-      "bank_id": "hermes",
-      "memory_mode": "hybrid",
-      "recall_budget": "mid",
-      "recall_prefetch_method": "recall",
-      "recall_types": "observation,world,experience",
-      "auto_recall": true,
-      "auto_retain": true,
-      "retain_async": true
-    }

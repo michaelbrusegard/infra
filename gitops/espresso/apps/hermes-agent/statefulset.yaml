@@ -18,7 +18,7 @@ spec:
       annotations:
         configmap.reloader.stakater.com/reload: hermes-agent-bootstrap,hermes-agent-skills
         hermes.michaelbrusegard.com/netbird-setup-key: hermes-agent
-        secret.reloader.stakater.com/reload: hermes-agent-env,hermes-alert-webhook,hermes-media-client,hermes-viewer-auth,hindsight,mattermost-integrations,mattermost-outputs,mealie-api
+        secret.reloader.stakater.com/reload: hermes-agent-env,hermes-alert-webhook,hermes-media-client,hermes-viewer-auth,mattermost-integrations,mattermost-outputs,mealie-api
       labels:
         app: hermes-agent
     spec:
@@ -114,14 +114,13 @@ spec:
             - |
               mkdir -p /opt/data/workspace /opt/data/scripts /opt/data/plugins/response-polish
               mkdir -p /opt/browser-files
-              mkdir -p /opt/data/hindsight /opt/data/skills/android-automation /opt/data/skills/mealie /opt/data/skills/media /opt/data/skills/browser-navigation /opt/data/skills/browser-support /opt/data/skills/cluster-access /opt/data/skills/healthlog
+              mkdir -p /opt/data/skills/android-automation /opt/data/skills/mealie /opt/data/skills/media /opt/data/skills/browser-navigation /opt/data/skills/browser-support /opt/data/skills/cluster-access /opt/data/skills/healthlog
               mkdir -p /opt/data/skills/data-science/jupyter-live-kernel
               for file in /bootstrap-config/*; do
                 [ -f "$file" ] || continue
-                [ "$(basename "$file")" = hindsight.json ] && continue
                 install -m 0644 "$file" "/opt/data/$(basename "$file")"
               done
-              install -m 0644 /bootstrap-config/hindsight.json /opt/data/hindsight/config.json
+              rm -rf /opt/data/hindsight
               install -m 0755 /bootstrap-skills/android /opt/data/scripts/android
               install -m 0755 /bootstrap-skills/android-companion /opt/data/scripts/android-companion
               install -m 0644 /bootstrap-skills/android-companion.py /opt/data/scripts/android-companion.py
@@ -255,15 +254,6 @@ spec:
               # Required by the SDK; NetBird strips client authorization and
               # authenticates the request using the pod's tunnel identity.
               value: netbird
-            - name: HINDSIGHT_API_URL
-              value: http://hindsight.hindsight.svc.cluster.local:8888
-            - name: HINDSIGHT_MODE
-              value: local_external
-            - name: HINDSIGHT_API_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: hindsight
-                  key: API_KEY
             - name: MATTERMOST_URL
               value: http://mattermost.mattermost.svc.cluster.local:8065
             - name: MATTERMOST_TOKEN

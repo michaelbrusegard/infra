@@ -4,7 +4,6 @@ resources:
   - hermes-agent
   - cliproxy
   - clickhouse
-  - hindsight
   - healthlog
   - immich
   - media

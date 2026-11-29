@@ -47,11 +47,6 @@ locals {
       address = "cliproxy.${local.domain}"
       group   = "infra"
     }
-    hindsight = {
-      name    = "Hindsight"
-      address = "hindsight.${local.domain}"
-      group   = "infra"
-    }
     healthlog = {
       name    = "HealthLog"
       address = "health.${local.domain}"

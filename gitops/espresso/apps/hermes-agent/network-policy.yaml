@@ -93,14 +93,6 @@ spec:
                 path: "/api/v1/.*"
     - toEndpoints:
         - matchLabels:
-            k8s:io.kubernetes.pod.namespace: hindsight
-            k8s:app: hindsight
-      toPorts:
-        - ports:
-            - port: "8888"
-              protocol: TCP
-    - toEndpoints:
-        - matchLabels:
             k8s:io.kubernetes.pod.namespace: mattermost
             k8s:app: mattermost
       toPorts:

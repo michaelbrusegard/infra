@@ -415,17 +415,6 @@ data:
         "active": true
       },
       {
-        "name": "Hindsight",
-        "type": "port",
-        "parent_name": "apps[0]",
-        "hostname": "hindsight.hindsight.svc.cluster.local",
-        "port": 8888,
-        "interval": 60,
-        "max_retries": 3,
-        "retry_interval": 30,
-        "active": true
-      },
-      {
         "name": "Mattermost",
         "type": "http",
         "parent_name": "apps[0]",
