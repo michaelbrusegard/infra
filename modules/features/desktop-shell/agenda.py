@@ -94,7 +94,7 @@ def task_collection():
         for _, calendar in calendars(collection):
             if calendar.walk("VTODO"):
                 return collection
-    return known[0]
+    return next((c for c in known if c.name == "default"), known[0])
 
 
 def parse_when(text):
