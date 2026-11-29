@@ -5,7 +5,7 @@
   runCommand,
 }:
 let
-  agentBrowser = pkgs.callPackage ./agent-browser.nix { };
+  ardiaCli = pkgs.callPackage ./ardia-cli.nix { };
 
   markitdownPptxDependencies = with pkgs.python3Packages; [
     beautifulsoup4
@@ -65,7 +65,7 @@ let
     name = "hermes-agent-tools";
     paths = with pkgs; [
       android-tools
-      agentBrowser
+      ardiaCli
       bashInteractive
       bind
       cacert
@@ -109,7 +109,8 @@ let
   };
 
   root = runCommand "hermes-agent-root" { } ''
-    mkdir -p "$out/etc" "$out/opt/data/workspace" "$out/tmp"
+    mkdir -p "$out/etc" "$out/opt/data/workspace" "$out/opt/hermes" "$out/tmp"
+    ln -s ${ardiaCli}/share/ardia/skills "$out/opt/hermes/skills"
     cat > "$out/etc/passwd" <<'EOF'
     root:x:0:0:root:/root:/bin/bash
     hermes:x:10000:10000:Hermes Agent:/opt/data:/bin/bash

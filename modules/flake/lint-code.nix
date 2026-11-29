@@ -6,18 +6,14 @@
       ...
     }:
     let
-      shellScripts =
-        map (name: "gitops/espresso/apps/hermes-agent/scripts/${name}") [
-          "browser-support"
-        ]
-        ++ [
-          ".github/scripts/commit-to-main.sh"
-          "packages/craft-apps/update.sh"
-          "packages/update-release.sh"
-          "packages/hermes-agent-image/smoke-test.sh"
-          "packages/hermes-android-image/gralloc/build.sh"
-          "packages/hermes-android-image/run-android.sh"
-        ];
+      shellScripts = [
+        ".github/scripts/commit-to-main.sh"
+        "packages/craft-apps/update.sh"
+        "packages/update-release.sh"
+        "packages/hermes-agent-image/smoke-test.sh"
+        "packages/hermes-android-image/gralloc/build.sh"
+        "packages/hermes-android-image/run-android.sh"
+      ];
 
       goModule =
         name: src:
@@ -57,11 +53,6 @@
             python3 -m unittest discover -s ${dir} -p 'test_*.py' -v
             touch $out
           '';
-
-      hermesPython = pkgs.python3.withPackages (ps: [
-        ps.requests
-        ps.websocket-client
-      ]);
     in
     {
       treefmt = {
@@ -104,9 +95,6 @@
           python-test-review-diff = pythonTests "review-diff" pkgs.python3 "packages/review-diff";
           python-test-update-inputs = pythonTests "update-inputs" pkgs.python3 "packages/update-inputs";
           python-test-media = pythonTests "media" pkgs.python3 "gitops/espresso/apps/media/tests";
-          python-test-hermes-agent =
-            pythonTests "hermes-agent" hermesPython
-              "gitops/espresso/apps/hermes-agent/tests";
         }
       );
     };

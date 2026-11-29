@@ -16,7 +16,7 @@ spec:
   template:
     metadata:
       annotations:
-        configmap.reloader.stakater.com/reload: hermes-agent-bootstrap,hermes-agent-skills
+        configmap.reloader.stakater.com/reload: hermes-agent-bootstrap
         hermes.michaelbrusegard.com/netbird-setup-key: hermes-agent
         secret.reloader.stakater.com/reload: hermes-agent-env,hermes-alert-webhook,hermes-viewer-auth,media-arr-env,mealie-api,seerr-api
       labels:
@@ -114,15 +114,11 @@ spec:
             - |
               mkdir -p /opt/data/workspace /opt/data/scripts /opt/data/skills
               mkdir -p /opt/browser-files
-              mkdir -p /opt/data/skills/browser-navigation /opt/data/skills/browser-support
               install -m 0644 /bootstrap-config/config.yaml /opt/data/config.yaml
               install -m 0644 /bootstrap-config/AGENTS.md /opt/data/workspace/AGENTS.md
-              rm -rf /opt/data/hindsight /opt/data/plugins/response-polish /opt/data/skills/mealie /opt/data/skills/media /opt/data/skills/healthlog /opt/data/skills/cluster-access /opt/data/skills/data-science/jupyter-live-kernel /opt/data/skills/android-automation
-              rm -f /opt/data/scripts/daily-digest.py /opt/data/scripts/healthlog /opt/data/scripts/healthlog.py /opt/data/scripts/mealie /opt/data/scripts/mealie.py /opt/data/scripts/media /opt/data/scripts/media.py /opt/data/scripts/android /opt/data/scripts/android.py /opt/data/scripts/android-companion /opt/data/scripts/android-companion.py
-              install -m 0755 /bootstrap-skills/browser-support /opt/data/scripts/browser-support
-              install -m 0644 /bootstrap-skills/browser-support.py /opt/data/scripts/browser-support.py
-              install -m 0644 /bootstrap-skills/browser-navigation-skill.md /opt/data/skills/browser-navigation/SKILL.md
-              install -m 0644 /bootstrap-skills/browser-support-skill.md /opt/data/skills/browser-support/SKILL.md
+              rm -rf /opt/data/hindsight /opt/data/plugins/response-polish /opt/data/skills/mealie /opt/data/skills/media /opt/data/skills/healthlog /opt/data/skills/cluster-access /opt/data/skills/data-science/jupyter-live-kernel /opt/data/skills/android-automation /opt/data/skills/browser-navigation /opt/data/skills/browser-support
+              rm -f /opt/data/scripts/daily-digest.py /opt/data/scripts/healthlog /opt/data/scripts/healthlog.py /opt/data/scripts/mealie /opt/data/scripts/mealie.py /opt/data/scripts/media /opt/data/scripts/media.py /opt/data/scripts/android /opt/data/scripts/android.py /opt/data/scripts/android-companion /opt/data/scripts/android-companion.py /opt/data/scripts/browser-support /opt/data/scripts/browser-support.py
+              rm -rf /opt/browser/profile /opt/browser/policies /opt/browser/extensions-unpacked /opt/browser/chromium-extra-args /opt/browser-files/browser-supervisor
               install -m 0640 /bootstrap-secret/.env /opt/data/.env
               chown -R 10000:10000 /opt/data
               chown 10000:10000 /opt/browser-files
@@ -138,12 +134,12 @@ spec:
               mountPath: /opt/data
             - name: browser-files
               mountPath: /opt/browser-files
+            - name: browser-profile
+              mountPath: /opt/browser
             - name: bootstrap-config
               mountPath: /bootstrap-config
             - name: bootstrap-secret
               mountPath: /bootstrap-secret
-            - name: bootstrap-skills
-              mountPath: /bootstrap-skills
         - name: prepare-android
           image: ghcr.io/michaelbrusegard/hermes-android:sha-b56387c4ed5d8126400479782a3d3a619465d3d8@sha256:9f77579c4fdd8275a0261a85845bd3f6668dd4678f609e36491e1a3a6dc8629f
           command:
@@ -239,20 +235,14 @@ spec:
               value: http://kube-prometheus-stack-prometheus.monitoring.svc.cluster.local:9090
             - name: SEARXNG_URL
               value: http://searxng.searxng.svc.cluster.local:8080
-            - name: BROWSER_CDP_URL
-              value: http://127.0.0.1:9222
             - name: BROWSER_VIEW_URL
               value: https://browser.asgard.michaelbrusegard.com/vnc.html?autoconnect=true&resize=scale&view_only=false&reconnect=true
             - name: HERMES_ALLOW_PRIVATE_URLS
               value: "true"
-            - name: BROWSER_SHARED_PROFILE_SESSIONS
-              value: "true"
-            - name: BROWSER_FILES_ROOT
-              value: /opt/browser-files
-            - name: BROWSER_PROFILE_ROOT
-              value: /opt/browser
-            - name: BROWSER_POLICY_ROOT
-              value: /etc/chromium/policies/managed
+            - name: ARDIA_DATA_DIR
+              value: /opt/browser/ardia
+            - name: DO_NOT_TRACK
+              value: "1"
             - name: ADB_VENDOR_KEYS
               value: /opt/android/adb
             - name: ANDROID_SERIAL
@@ -307,10 +297,6 @@ spec:
               mountPath: /opt/browser-files
             - name: browser-profile
               mountPath: /opt/browser
-              readOnly: true
-            - name: browser-policies
-              mountPath: /etc/chromium/policies/managed
-              readOnly: true
             - name: android-data
               mountPath: /opt/android
               readOnly: true
@@ -330,22 +316,6 @@ spec:
                 - ALL
         - name: browser
           image: ghcr.io/michaelbrusegard/hermes-browser:sha-b56387c4ed5d8126400479782a3d3a619465d3d8@sha256:d68f414a50d11815a84b61363225f7b52b44852c1a2fcf9cfa87b33b00afaf0f
-          command:
-            - chromium
-          args:
-            - --ozone-platform=x11
-            - --window-size=1440,900
-            - --force-device-scale-factor=1
-            - --lang=en-US
-            - --use-gl=angle
-            - --use-angle=swiftshader-webgl
-            - --enable-unsafe-swiftshader
-            - --disable-component-update
-            - --no-first-run
-            - --no-default-browser-check
-            - --remote-debugging-port=9222
-            - --user-data-dir=/opt/browser/profile
-            - about:blank
           env:
             - name: HOME
               value: /opt/browser
@@ -363,20 +333,18 @@ spec:
           startupProbe:
             exec:
               command:
-                - curl
-                - --fail
-                - --silent
-                - http://127.0.0.1:9222/json/version
+                - test
+                - -S
+                - /opt/browser/ardia/ArdiaControl.sock
             periodSeconds: 5
             timeoutSeconds: 3
             failureThreshold: 24
           livenessProbe:
             exec:
               command:
-                - curl
-                - --fail
-                - --silent
-                - http://127.0.0.1:9222/json/version
+                - test
+                - -S
+                - /opt/browser/ardia/ArdiaControl.sock
             periodSeconds: 30
             timeoutSeconds: 5
           readinessProbe:
@@ -385,14 +353,12 @@ spec:
                 - curl
                 - --fail
                 - --silent
-                - http://127.0.0.1:9222/json/version
+                - http://127.0.0.1:6080/vnc.html
             periodSeconds: 10
             timeoutSeconds: 5
           volumeMounts:
             - name: browser-profile
               mountPath: /opt/browser
-            - name: browser-policies
-              mountPath: /etc/chromium/policies/managed
             - name: browser-files
               mountPath: /opt/browser-files
             - name: browser-tmp
@@ -706,9 +672,6 @@ spec:
             items:
               - key: .env
                 path: .env
-        - name: bootstrap-skills
-          configMap:
-            name: hermes-agent-skills
         - name: tmp
           emptyDir: {}
         - name: browser-tmp
@@ -719,8 +682,6 @@ spec:
           emptyDir:
             medium: Memory
             sizeLimit: 512Mi
-        - name: browser-policies
-          emptyDir: {}
         - name: android-data
           persistentVolumeClaim:
             claimName: hermes-android-data

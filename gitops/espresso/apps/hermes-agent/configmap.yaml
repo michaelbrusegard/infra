@@ -91,6 +91,8 @@ data:
               deliver: telegram
 
     agent:
+      disabled_toolsets:
+        - browser
       reasoning_effort: high
       reasoning_overrides:
         kimi-k2: none
@@ -108,17 +110,9 @@ data:
     web:
       backend: searxng
 
-    browser:
-      cloud_provider: local
-      cdp_url: http://127.0.0.1:9222
-      allow_private_urls: true
-      allow_unsafe_evaluate: true
-      restrict_evaluate: false
-      inactivity_timeout: 600
-      command_timeout: 1800
-      record_sessions: false
-
     skills:
+      external_dirs:
+        - /opt/hermes/skills
       disabled:
         - airtable
         - ascii-art
@@ -251,3 +245,8 @@ data:
     tool, build it: scripts go in `/opt/data/scripts`, which is on PATH, and
     skills in `/opt/data/skills`. Both persist and are backed up; nothing
     from the deployment overwrites them.
+
+    Browse with `ardia browse`, which drives the Ardia browser running next to
+    you; its downloads land in `/opt/browser-files`. Drive the Android phone
+    with the `mobile` MCP tools, or `adb` for anything they lack. The user can
+    watch either screen at `BROWSER_VIEW_URL` and `ANDROID_VIEW_URL`.

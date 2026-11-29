@@ -5,6 +5,7 @@ name: Hermes Agent Images
     branches:
       - main
     paths:
+      - packages/ardia/**
       - packages/hermes-agent-image/**
       - packages/hermes-browser-image/**
       - packages/chromium-seccomp-profile/**
@@ -12,6 +13,7 @@ name: Hermes Agent Images
       - gitops/espresso/apps/hermes-agent/tests/*_smoke.py
   pull_request:
     paths:
+      - packages/ardia/**
       - packages/hermes-agent-image/**
       - packages/hermes-browser-image/**
       - packages/chromium-seccomp-profile/**
@@ -66,7 +68,6 @@ jobs:
           # rebuild produce the same package.
           git apply --check ../../packages/hermes-agent-image/reproducible-bytecode.patch
           git apply ../../packages/hermes-agent-image/reproducible-bytecode.patch
-          install -m 0644 ../../packages/hermes-agent-image/browser_session_router.py tools/browser_session_router.py
           # Nix copies this directory as it is. The index and logs under .git
           # differ on every checkout, and left in place they change the agent
           # package, the image digest and so restart Hermes on every build.
