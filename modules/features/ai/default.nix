@@ -238,6 +238,18 @@ in
         # transcripts, which are kept for up to 5 years. Nix handles updates.
         CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC = "1";
       };
+      # OpenCode would also load ~/.claude/CLAUDE.md and ~/.claude/skills,
+      # which repeat the AGENTS.md and ~/.agents/skills it already reads.
+      opencodeWithoutClaude = pkgs.symlinkJoin {
+        inherit (pkgs.opencode) name version meta;
+        paths = [ pkgs.opencode ];
+        nativeBuildInputs = [ pkgs.makeWrapper ];
+        postBuild = ''
+          wrapProgram $out/bin/${pkgs.opencode.meta.mainProgram} \
+            --set OPENCODE_DISABLE_CLAUDE_CODE_PROMPT 1 \
+            --set OPENCODE_DISABLE_CLAUDE_CODE_SKILLS 1
+        '';
+      };
       claudeWithGateway = pkgs.symlinkJoin {
         inherit (pkgs.claude-code) name version meta;
         paths = [ pkgs.claude-code ];
@@ -360,7 +372,7 @@ in
 
         opencode = {
           enable = true;
-          package = direnvWrapped pkgs.opencode "opencode";
+          package = direnvWrapped opencodeWithoutClaude "opencode";
           # The module writes this straight to the config dir as AGENTS.md.
           context = agentInstructions;
           settings = {
@@ -585,6 +597,7 @@ in
           directories = [
             ".claude"
             ".codex"
+            ".gemini"
             ".pi"
             # V2 also writes cli.json and service credentials in the config
             # directory alongside Home Manager's declarative files.

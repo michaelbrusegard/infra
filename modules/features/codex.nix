@@ -46,7 +46,14 @@ let
         mcp_oauth_credentials_store = "file";
         features.api_key_model_discovery = true;
         features.memories = false;
-        mcp_servers = lib.mapAttrs (_: server: removeAttrs server [ "codex" ] // server.codex) mcpServers;
+        mcp_servers = lib.mapAttrs (
+          _: server:
+          removeAttrs server [
+            "codex"
+            "pi"
+          ]
+          // server.codex
+        ) mcpServers;
         memories = {
           generate_memories = false;
           use_memories = false;
