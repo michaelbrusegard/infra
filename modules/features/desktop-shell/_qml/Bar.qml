@@ -13,6 +13,7 @@ PanelWindow {
     property Item openItem: null
     readonly property bool focused: Wm.focusedScreen === modelData.name
     readonly property var islands: [left, middle, right]
+    readonly property Item flashing: left.flashing ?? middle.flashing ?? right.flashing
 
     function find(name) {
         for (const island of bar.islands)

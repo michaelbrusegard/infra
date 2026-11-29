@@ -24,6 +24,16 @@ Singleton {
         return window?.monitor === Hyprland.monitorFor(screen) ? window : null;
     }
 
+    // Whether a fullscreen window hides the bar on this screen. A maximised
+    // one leaves the bar showing.
+    function coversBar(screen) {
+        const workspace = Hyprland.monitorFor(screen)?.activeWorkspace;
+        if (!workspace?.hasFullscreen)
+            return false;
+        const mode = activeWindow(screen)?.lastIpcObject?.fullscreen;
+        return mode === undefined || (mode & 2) !== 0;
+    }
+
     function windows(workspace) {
         return workspace.toplevels.values;
     }
