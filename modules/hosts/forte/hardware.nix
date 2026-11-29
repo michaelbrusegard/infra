@@ -155,12 +155,14 @@
 
       services = {
         xserver.videoDrivers = [ "nvidia" ];
+        # The charger's device stays active when it is plugged or unplugged,
+        # so the profile is picked again on each change event instead.
+        udev.extraRules = ''
+          SUBSYSTEM=="power_supply", KERNEL=="ACAD", ACTION=="change", RUN+="${lib.getExe' config.systemd.package "systemctl"} --no-block start profile-for-power.service"
+        '';
         # The built-in keyboard reports its bottom row by PC position: Ctrl,
         # Win, Alt, AltGr. Kanata expects Mac meaning, as the QMK boards send,
         # so swap Win and Alt and make AltGr the right Cmd: Control, Option, Cmd.
-        udev.extraRules = ''
-          SUBSYSTEM=="power_supply", KERNEL=="ACAD", TAG+="systemd", ENV{SYSTEMD_WANTS}+="profile-for-power.service"
-        '';
         udev.extraHwdb = ''
           evdev:input:b0003v0B05p19B6*
            KEYBOARD_KEY_700e2=leftmeta
