@@ -215,7 +215,7 @@ in
           # Hyprland holds these keys, so they appear in Keyboard Shortcuts.
           (lib.optionalAttrs isDarwin {
             clipboard.entrypoints.history.shortcut = "cmd+super+v";
-            dictation.entrypoints.dictate.shortcut = "alt+space";
+            dictation.entrypoints.dictate.shortcut = "cmd+shift+space";
           })
         ];
       };

@@ -86,7 +86,8 @@
       movefocus = dir: mkLuaInline ''hl.dsp.focus({ direction = "${dir}" })'';
       movewindow = dir: mkLuaInline ''hl.dsp.window.move({ direction = "${dir}" })'';
       focusWorkspace = n: mkLuaInline "hl.dsp.focus({ workspace = ${toString n} })";
-      moveToWorkspace = n: mkLuaInline "hl.dsp.window.move({ workspace = ${toString n} })";
+      moveToWorkspace =
+        n: mkLuaInline "hl.dsp.window.move({ workspace = ${toString n}, follow = false })";
       togglefloating = mkLuaInline ''hl.dsp.window.float({ action = "toggle" })'';
       fullscreenToggle = mkLuaInline ''hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle" })'';
       # Toggles whether the focused window (RustDesk) can capture Hyprland binds.
@@ -107,7 +108,6 @@
       };
       bind = bindFlags { };
       bindRepeat = bindFlags { repeating = true; };
-      bindRelease = bindFlags { release = true; };
       bindLocked = bindFlags { locked = true; };
       bindLockedRepeat = bindFlags {
         locked = true;
@@ -449,8 +449,7 @@
             (bind "Search keyboard shortcuts" "CTRL + SHIFT + slash" (exec "keyboard-shortcuts"))
             (bind "Calendar" "CTRL + SUPER + C" (exec "qs ipc call bar toggle clock"))
             (bind "Notifications" "CTRL + SUPER + N" (exec "qs ipc call bar toggle notifications"))
-            (bind "Dictate (hold)" "ALT + SPACE" (exec "vicinae dictation start"))
-            (bindRelease "Dictate (hold)" "ALT + SPACE" (exec "vicinae dictation stop"))
+            (bind "Start or stop dictating" "CTRL + SHIFT + SPACE" (exec "vicinae dictation toggle"))
 
             (bind "Lock the screen" "CTRL + SUPER + Q" (exec "qs ipc call lock lock"))
             (bind "Sleep" "CTRL + SUPER + S" (exec "${systemctl} suspend"))
