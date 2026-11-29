@@ -90,9 +90,17 @@ Column {
         }
     }
 
-    // Left and right page through the months.
-    Keys.onLeftPressed: root.shown = new Date(root.shown.getFullYear(), root.shown.getMonth() - 1, 1)
-    Keys.onRightPressed: root.shown = new Date(root.shown.getFullYear(), root.shown.getMonth() + 1, 1)
+    // The arrows move the picked day, and the month follows it.
+    function pick(days) {
+        root.selected = new Date(root.selected.getFullYear(), root.selected.getMonth(), root.selected.getDate() + days);
+        if (root.selected.getMonth() !== root.shown.getMonth() || root.selected.getFullYear() !== root.shown.getFullYear())
+            root.shown = new Date(root.selected.getFullYear(), root.selected.getMonth(), 1);
+    }
+
+    Keys.onLeftPressed: root.pick(-1)
+    Keys.onRightPressed: root.pick(1)
+    Keys.onUpPressed: root.pick(-7)
+    Keys.onDownPressed: root.pick(7)
 
     width: 340
     spacing: 12

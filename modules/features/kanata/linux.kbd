@@ -61,8 +61,8 @@
 
 ;; Every Option key sends a real Alt, and Option+key types the us(mac) symbol
 ;; through AltGr as on a Mac. It stays Alt with Ctrl or Super held, so app
-;; shortcuts work, on the keys the window manager binds: hjkl and digits,
-;; which AeroSpace also takes on macOS, and in gaming mode.
+;; shortcuts work, on the keys the window manager binds: hjkl, digits, b, f,
+;; `, - and =, which AeroSpace also takes on macOS, and in gaming mode.
 (deftemplate option-symbol (key)
   (lalt $key) (ralt $key) (lctl rctl lmet rmet) (nomods)
 )
@@ -87,11 +87,9 @@
 
 (defoverridesv2
   (t! option-symbol a)
-  (t! option-symbol b)
   (t! option-symbol c)
   (t! option-symbol d)
   (t! option-symbol e)
-  (t! option-symbol f)
   (t! option-symbol g)
   (t! option-symbol i)
   (t! option-symbol m)
@@ -108,9 +106,6 @@
   (t! option-symbol x)
   (t! option-symbol y)
   (t! option-symbol z)
-  (t! option-symbol grv)
-  (t! option-symbol min)
-  (t! option-symbol eql)
   (t! option-symbol [)
   (t! option-symbol ])
   (t! option-symbol \)

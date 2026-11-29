@@ -20,8 +20,9 @@ PanelWindow {
     exclusiveZone: Theme.barHeight
     color: "transparent"
 
-    // Overlay while a polkit prompt is up, so a fullscreen window cannot hide it.
-    WlrLayershell.layer: island.wantsKeyboard ? WlrLayer.Overlay : WlrLayer.Top
+    // Overlay while a polkit prompt or a panel is up, so a fullscreen window
+    // cannot hide what has the keyboard.
+    WlrLayershell.layer: island.wantsKeyboard || panel !== "" ? WlrLayer.Overlay : WlrLayer.Top
     WlrLayershell.namespace: "desktop-shell-bar"
     // A panel takes the keyboard while it is open, so one opened from a key
     // can be driven from the keys.
@@ -127,12 +128,12 @@ PanelWindow {
         focus: bar.panel !== ""
         Keys.onEscapePressed: Panels.close()
         Keys.onUpPressed: event => {
-            const item = bar.activeFocusItem?.nextItemInFocusChain(false);
+            const item = Window.window?.activeFocusItem?.nextItemInFocusChain(false);
             if (item)
                 item.forceActiveFocus(Qt.BacktabFocusReason);
         }
         Keys.onDownPressed: event => {
-            const item = bar.activeFocusItem?.nextItemInFocusChain(true);
+            const item = Window.window?.activeFocusItem?.nextItemInFocusChain(true);
             if (item)
                 item.forceActiveFocus(Qt.TabFocusReason);
         }

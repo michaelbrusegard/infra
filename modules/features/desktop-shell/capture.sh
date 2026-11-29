@@ -14,8 +14,10 @@ freeze_and_select() {
     kill "$freezer" 2>/dev/null || true
     return 1
   fi
-  grim -g "$region" "$1"
+  local status=0
+  grim -g "$region" "$1" || status=$?
   kill "$freezer" 2>/dev/null || true
+  return "$status"
 }
 
 case "${1:-}" in

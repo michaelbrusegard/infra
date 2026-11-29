@@ -39,9 +39,11 @@ Singleton {
             }
         }
 
-        onExited: {
-            if (root.recording)
+        onExited: code => {
+            if (root.recording && code === 0)
                 saved.exec([Config.notifySend, "-a", "Screen recording", "-i", "video-x-generic", "Recording saved", root.file.split("/").pop()]);
+            else if (root.recording)
+                saved.exec([Config.notifySend, "-a", "Screen recording", "-u", "critical", "Recording failed", "The recorder stopped with an error"]);
             root.recording = false;
         }
     }

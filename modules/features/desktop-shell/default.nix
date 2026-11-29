@@ -204,7 +204,7 @@ in
     }:
     let
       capture = mkCapture pkgs;
-      agenda = mkAgenda pkgs "${config.home.homeDirectory}/${config.accounts.calendar.basePath}";
+      agenda = mkAgenda pkgs config.accounts.calendar.basePath;
       shellDir = mkShellDir {
         inherit pkgs lib;
         user = config.home.username;

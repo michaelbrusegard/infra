@@ -5,12 +5,14 @@ import sys
 import uuid
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import recurring_ical_events
 from icalendar import Alarm, Calendar, Todo, vText
 
 ROOT = Path(sys.argv[1]).expanduser()
-LOCAL = datetime.now().astimezone().tzinfo
+with open("/etc/localtime", "rb") as zone:
+    LOCAL = ZoneInfo.from_file(zone)
 
 
 def collections():
