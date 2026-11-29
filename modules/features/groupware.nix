@@ -44,11 +44,15 @@
 
         programs.khal = {
           enable = true;
+          # With an automatic time zone there is none to pin, and khal follows
+          # the system's.
           locale = {
-            default_timezone = osConfig.time.timeZone;
-            local_timezone = osConfig.time.timeZone;
             firstweekday = 0;
             weeknumbers = "left";
+          }
+          // lib.optionalAttrs (osConfig.time.timeZone != null) {
+            default_timezone = osConfig.time.timeZone;
+            local_timezone = osConfig.time.timeZone;
           };
         };
 

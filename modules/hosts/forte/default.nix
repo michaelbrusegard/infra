@@ -6,11 +6,10 @@
 
   flake.modules.nixos.forte = {
     imports = with inputs.self.modules.nixos; [
+      automatic-timezone
       desktop
       dialpad
     ];
-
-    time.timeZone = "America/Los_Angeles";
 
     system.stateVersion = "26.05";
   };

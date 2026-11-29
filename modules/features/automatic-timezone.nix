@@ -1,0 +1,58 @@
+{
+  flake.modules.nixos.automatic-timezone =
+    {
+      lib,
+      options,
+      pkgs,
+      ...
+    }:
+    let
+      dir = "/var/lib/automatic-timezone";
+      timedatectl = lib.getExe' pkgs.systemd "timedatectl";
+    in
+    lib.mkMerge [
+      {
+        services.automatic-timezoned.enable = true;
+
+        # The zone follows the location, and /etc/localtime sits on the wiped
+        # root where timedated replaces it, so it cannot be a bind mount. The
+        # last zone is kept instead and put back early in boot, so the clock is
+        # right before the machine is located again.
+        systemd.services.restore-timezone = {
+          description = "Restore the last time zone";
+          wantedBy = [ "multi-user.target" ];
+          after = [ "local-fs.target" ];
+          before = [
+            "automatic-timezoned.service"
+            "display-manager.service"
+          ];
+          serviceConfig.Type = "oneshot";
+          script = ''
+            zone=$(cat ${dir}/zone 2>/dev/null || true)
+            if [ -n "$zone" ] && [ -e "/etc/zoneinfo/$zone" ]; then
+              ln -sfn "/etc/zoneinfo/$zone" /etc/localtime
+            fi
+          '';
+        };
+
+        systemd.paths.save-timezone = {
+          wantedBy = [ "multi-user.target" ];
+          pathConfig.PathChanged = "/etc/localtime";
+        };
+        systemd.services.save-timezone = {
+          description = "Remember the time zone";
+          serviceConfig.Type = "oneshot";
+          script = ''
+            zone=$(${timedatectl} show --property=Timezone --value)
+            if [ -n "$zone" ]; then
+              mkdir -p ${dir}
+              printf '%s\n' "$zone" > ${dir}/zone
+            fi
+          '';
+        };
+      }
+      (lib.optionalAttrs (options.environment ? persistence) {
+        environment.persistence."/persistent".directories = [ dir ];
+      })
+    ];
+}
