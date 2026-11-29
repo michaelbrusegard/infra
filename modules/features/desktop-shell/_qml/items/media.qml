@@ -96,11 +96,13 @@ BarItem {
         }
 
         // A scrubber: dragging previews the time and seeks on release, a
-        // click jumps, and the wheel nudges by five seconds.
+        // click jumps, and the wheel nudges by five seconds. Without a known
+        // length Quickshell reports the position as one, so it stays hidden.
         Item {
             width: parent.width
             height: 20
-            visible: (root.player?.length ?? 0) > 0
+            visible: (root.player?.lengthSupported ?? false) && root.player.length > 0
+            enabled: visible
 
             Label {
                 id: elapsed
@@ -124,13 +126,10 @@ BarItem {
                 x: elapsed.width + 4
                 width: parent.width - elapsed.width - remaining.width - 8
                 live: false
-                // Without a length Quickshell reports the position as one, and
-                // without position support it refuses the seek.
-                readonly property bool known: root.player?.lengthSupported ?? false
-
-                enabled: known && (root.player?.canSeek ?? false) && root.player.positionSupported
+                // Without position support Quickshell refuses the seek.
+                enabled: (root.player?.canSeek ?? false) && root.player.positionSupported
                 step: 5 / Math.max(1, root.player?.length ?? 1)
-                value: known && root.player.length > 0 ? root.player.position / root.player.length : 0
+                value: (root.player?.length ?? 0) > 0 ? (root.player?.position ?? 0) / root.player.length : 0
                 onCommitted: level => {
                     if (enabled)
                         root.player.position = level * root.player.length;
