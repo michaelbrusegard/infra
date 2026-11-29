@@ -1,15 +1,27 @@
 {
-  flake.modules.nixos.kanata = {
-    services.kanata = {
-      enable = true;
-      keyboards.default = {
-        configFile = ./linux.kbd;
-        # TCP server (localhost) so the game-mode watcher can switch to the
-        # nomods layer while gaming. Harmless when unused.
-        port = 5829;
+  flake.modules.nixos.kanata =
+    { pkgs, ... }:
+    {
+      services.kanata = {
+        enable = true;
+        # Without jtroo/kanata#2129 kanata misses a keyboard plugged in a second
+        # time and never grabs it. No release has the fix yet, 1.12.0 included.
+        package = pkgs.kanata.overrideAttrs (old: {
+          patches = old.patches or [ ] ++ [
+            (pkgs.fetchpatch {
+              url = "https://github.com/jtroo/kanata/commit/d627fe68d5059d86971c775365f2bdf0c98b46a7.patch";
+              hash = "sha256-9MZKSfUtfYni0q+m/mQnMIxi+8QZtv+XMjAlaIhVRUg=";
+            })
+          ];
+        });
+        keyboards.default = {
+          configFile = ./linux.kbd;
+          # TCP server (localhost) so the game-mode watcher can switch to the
+          # nomods layer while gaming. Harmless when unused.
+          port = 5829;
+        };
       };
     };
-  };
 
   flake.modules.darwin.kanata =
     {

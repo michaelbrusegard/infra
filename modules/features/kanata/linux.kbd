@@ -54,7 +54,7 @@
 ;; Gaming mode gives the built-in keyboard back its PC bottom row: Ctrl, Win,
 ;; Alt, AltGr.
 (deflayer nomods
-  esc a s d f j k l ;
+  caps a s d f j k l ;
   lsft
   lsft lctl lalt lmet ralt ralt rctl ralt
 )

@@ -24,6 +24,7 @@
             pythonPackages.requests
             pythonPackages.websocket-client
           ]))
+          inputs.nixpkgs.legacyPackages.${system}.qmk
           sops
           yq-go
         ];
