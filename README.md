@@ -93,7 +93,7 @@ behavior in the [Wooting config](keyboards/wooting-60he-v2/keymaps/default/confi
 In Hyprland, Ctrl+Super+G toggles gaming mode. On the Corne, hold Fn+Tab
 for Ctrl, hold the outer left thumb for Super in gaming mode, then press G
 to leave it. All three use the same [lighting effect](keyboards/common/lighting.c).
-LED output is capped at 140/255 on the Wooting and 110/255 on the splits.
+LED output is capped at 220/255 on the Wooting and 110/255 on the splits.
 
 ## Installing a NixOS machine
 

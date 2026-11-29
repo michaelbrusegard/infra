@@ -283,22 +283,22 @@ TEST(StockPwm, MatchesTheStockFlush) {
 
 TEST(LedPwm, IsStockPwmScaledToThePowerLimit) {
     // Every board scales stock's PWM after the gamma curve, so brightness and
-    // idle fades follow the curve and no channel gets more than 140 of 255 here.
-    EXPECT_EQ(LIGHTING_POWER_LIMIT, 140);
+    // idle fades follow the curve and no channel gets more than 220 of 255 here.
+    EXPECT_EQ(LIGHTING_POWER_LIMIT, 220);
     for (int level = 0; level < 256; level++) {
         for (int value = 0; value < 256; value++) {
             uint8_t pwm[3];
             lighting_pwm(pwm, value, value, value, level);
-            ASSERT_EQ(pwm[0], stock_rgb_pwm(stock_rgb_red(value), level) * 140 / 255) << "red " << value << " at level " << level;
-            ASSERT_EQ(pwm[1], stock_rgb_pwm(value, level) * 140 / 255) << "green " << value << " at level " << level;
+            ASSERT_EQ(pwm[0], stock_rgb_pwm(stock_rgb_red(value), level) * LIGHTING_POWER_LIMIT / 255) << "red " << value << " at level " << level;
+            ASSERT_EQ(pwm[1], stock_rgb_pwm(value, level) * LIGHTING_POWER_LIMIT / 255) << "green " << value << " at level " << level;
             ASSERT_EQ(pwm[2], pwm[1]) << "blue " << value << " at level " << level;
         }
     }
     uint8_t white[3], dimmed[3];
     lighting_pwm(white, 255, 255, 255, 255);
     lighting_pwm(dimmed, 255, 255, 255, 127);
-    EXPECT_EQ((rgb_t{white[0], white[1], white[2]}), (rgb_t{107, 140, 140}));
-    EXPECT_EQ((rgb_t{dimmed[0], dimmed[1], dimmed[2]}), (rgb_t{20, 26, 26}));
+    EXPECT_EQ((rgb_t{white[0], white[1], white[2]}), (rgb_t{169, 220, 220}));
+    EXPECT_EQ((rgb_t{dimmed[0], dimmed[1], dimmed[2]}), (rgb_t{31, 42, 42}));
 }
 
 TEST(LedPwm, IsBlackForEveryColourWhereTheCurveTakesTheLevelTo0) {
