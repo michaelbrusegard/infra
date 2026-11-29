@@ -2,11 +2,16 @@
   hosts.lungo = {
     system = "aarch64-darwin";
     users = [ "michaelbrusegard" ];
+    update = {
+      role = "mac";
+      ssh = "lungo";
+    };
   };
 
   flake.modules.darwin.lungo = {
     imports = with inputs.self.modules.darwin; [
       aerospace
+      fleet
       fonts
       home-manager
       homebrew

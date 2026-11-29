@@ -37,4 +37,98 @@
       };
     };
 
+  flake.modules.darwin.fleet =
+    {
+      config,
+      lib,
+      pkgs,
+      name,
+      users,
+      ...
+    }:
+    let
+      inherit (config.local.fleet) deployKeys;
+      helper = "/run/current-system/sw/bin/fleet-darwin";
+
+      knownHosts = pkgs.writeText "github-known-hosts" ''
+        github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl
+        github.com ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBEmKSENjQEezOmxkZMy7opKgwFB9nkt5YRrYMjNuG5N87uRgg6CLrbo5wAdT/y6v0mKV0U2w0WZ2YB/++Tpockg=
+        github.com ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQCj7ndNxQowgcQnjshcLrqPEiiphnt+VTTvDP6mHBL9j1aNUkY4Ue1gvwnGLVlOhGeYrnZaMgRK6+PKCUXaDbC7qtbW8gIkhL7aGCsOr/C56SJMy/BCZfxd1nWzAOxSDPgVsmerOBYfNqltV9/hWCqBywINIR+5dIg6JTJ72pcEpEjcYgXkE2YEFXV1JHnsKgbLWNlhScqb2UmyRkQyytRLtL+38TGxkxCflmO+5Z8CSSNY7GidjMIZ7Q4zMjA2n1nGrlTDkzwDCsw+wqFPGQA179cnfGWOWRVruj16z6XyvxvjJwbz0wQZ75XK5tKSb7FNyeIEs4TT4jk+S4dhPeAUC5y+bDYirYgM4GC7uEnztnZyaVWQ7B381AK4Qdrwt51ZqExKbQpTUNn+EjqoTwvqNj4kqx5QUCI0ThS/YkOxJCXmPUWZbhjpCg56i+2aB6CmK2JGhn57K5mj0MNdBXA4/WnwH6XoPWJzK5Nyu2zB3nAZp+S5hpQs+p1vN1/wsjk=
+      '';
+
+      # GitHub deploy keys are per repository, so git's ssh picks the key by
+      # the repository in the command git passes as the last argument.
+      gitSsh = pkgs.writeShellApplication {
+        name = "fleet-git-ssh";
+        runtimeInputs = [ pkgs.openssh ];
+        text = ''
+          case ''${!#} in
+            *"michaelbrusegard/infra-secrets.git'") key=${toString deployKeys.secrets} ;;
+            *"michaelbrusegard/infra.git'") key=${toString deployKeys.infra} ;;
+            *)
+              echo "fleet-git-ssh: no deploy key for: ''${!#}" >&2
+              exit 1
+              ;;
+          esac
+          exec ssh -i "$key" -o IdentitiesOnly=yes -o IdentityAgent=none \
+            -o UserKnownHostsFile=${knownHosts} -o StrictHostKeyChecking=yes "$@"
+        '';
+      };
+
+      fleetDarwin = pkgs.writeShellApplication {
+        name = "fleet-darwin";
+        text = ''
+          if [[ $# -ne 1 || ($1 != plan && $1 != apply) ]]; then
+            echo "usage: fleet-darwin plan|apply" >&2
+            exit 2
+          fi
+        ''
+        + (
+          if deployKeys.infra == null || deployKeys.secrets == null then
+            ''
+              echo "fleet-darwin: deploy keys are not set up yet" >&2
+              exit 1
+            ''
+          else
+            # The environment darwin-rebuild sets for itself as root, plus
+            # the deploy keys, since root has no access to the user's agent.
+            ''
+              export HOME=/var/root NIX_REMOTE=daemon
+              export GIT_SSH_COMMAND=${lib.getExe gitSsh} GIT_SSH_VARIANT=ssh
+              export FLEET_ATTRIBUTE=darwinConfigurations.${name}.system
+              export FLEET_NIX_ENV=${config.nix.package}/bin/nix-env
+              export PATH=${
+                lib.makeBinPath [
+                  config.nix.package
+                  pkgs.coreutils
+                  pkgs.git
+                  pkgs.nvd
+                ]
+              }:/usr/bin:/bin:/usr/sbin:/sbin
+              exec ${lib.getExe pkgs.fleet} darwin "$1"
+            ''
+        );
+      };
+    in
+    {
+      options.local.fleet.deployKeys = {
+        infra = lib.mkOption {
+          type = lib.types.nullOr lib.types.path;
+          default = null;
+        };
+        secrets = lib.mkOption {
+          type = lib.types.nullOr lib.types.path;
+          default = null;
+        };
+      };
+
+      config = {
+        environment.systemPackages = [ fleetDarwin ];
+
+        # With arguments listed, sudo allows only exactly those arguments.
+        security.sudo.extraConfig = lib.concatMapStrings (user: ''
+          ${user} ALL = (root) NOPASSWD: ${helper} plan, ${helper} apply
+        '') users;
+      };
+    };
 }
