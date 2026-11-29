@@ -61,24 +61,8 @@
         else
           # The other Linux desktops have AMD GPUs. The HIP build is in the cache.
           pkgs.blender.override { rocmSupport = true; };
-
-      # Blender's whole default key map, read from the data it ships, so the
-      # Keyboard Shortcuts command lists it exactly.
-      blenderKeymap = pkgs.writeShellScript "blender-keymap" ''
-        out=$(${pkgs.coreutils}/bin/mktemp)
-        trap '${pkgs.coreutils}/bin/rm -f "$out"' EXIT
-        ${blenderLinux}/bin/blender --background --factory-startup \
-          --python ${./blender-keymap.py} -- "$out" >/dev/null 2>&1
-        ${pkgs.coreutils}/bin/cat "$out"
-      '';
     in
     {
-      local.shortcuts.blender = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
-        name = "Blender";
-        class = "^[Bb]lender$";
-        command = "${blenderKeymap}";
-      };
-
       home = {
         packages =
           with pkgs;

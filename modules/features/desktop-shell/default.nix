@@ -236,7 +236,6 @@ in
       lib,
       pkgs,
       osConfig,
-      homePersistenceRoot ? null,
       ...
     }:
     let
@@ -270,52 +269,17 @@ in
         text = "exec hyprpicker --autocopy --notify";
       };
 
-      # The bar's own keys, once an island is open from a key.
-      barKeys = [
-        [
-          "Left / Right"
-          "Move to the next item in the bar"
-        ]
-        [
-          "Up / Down"
-          "Move between the controls of an island"
-        ]
-        [
-          "Space / Return"
-          "Press the focused control"
-        ]
-        [
-          "Left / Right on a slider"
-          "Change the level"
-        ]
-        [
-          "Arrows in the calendar"
-          "Move the picked day"
-        ]
-        [
-          "Esc"
-          "Close the island"
-        ]
-      ];
-      shortcutsScript = pkgs.writers.writePython3 "keyboard-shortcuts" {
-        # Line breaks follow the repository's formatter, not flake8's.
-        flakeIgnore = [
-          "E501"
-          "W503"
-        ];
-      } (builtins.readFile ./shortcuts.py);
       shortcuts = pkgs.writeShellApplication {
         name = "keyboard-shortcuts";
         runtimeInputs = [
+          pkgs.jq
+          pkgs.gnused
           pkgs.hyprland
-          pkgs.libnotify
           config.programs.vicinae.package
         ];
         text = ''
-          exec ${shortcutsScript} \
-            ${pkgs.writeText "shortcuts.json" (builtins.toJSON config.local.shortcuts)} \
-            ${pkgs.writeText "bar-keys.json" (builtins.toJSON barKeys)} \
-            ${lib.getExe' config.programs.claude-code.finalPackage "claude"}
+          set -- ${pkgs.writeText "shortcuts.json" (builtins.toJSON config.local.shortcuts)}
+          ${builtins.readFile ./shortcuts.sh}
         '';
       };
 
@@ -567,96 +531,104 @@ in
         ];
       };
 
-      config = lib.mkMerge [
-        (lib.optionalAttrs (homePersistenceRoot != null) {
-          # Shortcut lists Claude looked up or an app printed, by app version.
-          home.persistence.${homePersistenceRoot}.directories = [ ".local/state/keyboard-shortcuts" ];
-        })
-        {
-          home.packages = [
-            pkgs.quickshell
-            capture
-            pickColour
-            agenda
-            shortcuts
-          ];
-
-          xdg.dataFile = lib.mapAttrs' (name: c: {
-            name = "vicinae/scripts/${name}.sh";
-            value.text = command c;
-          }) commands;
-
-          # As the default config, `qs ipc call <target> <function>` reaches the
-          # running shell without naming its path.
-          xdg.configFile.quickshell.source = shellDir;
-
-          # Hyprland's dialogs (app not responding, permissions) and its screen
-          # share picker draw with hyprtoolkit, so they take the shell's look
-          # from Theme.qml. The line is the shell's 8% white hairline, made
-          # opaque because hyprtoolkit draws on black.
-          xdg.configFile."hypr/hyprtoolkit.conf".text =
-            let
-              rgb = hex: "rgb(${lib.removePrefix "#" hex})";
-              text = rgb palette.colors.text;
-              accent = rgb palette.colors.${palette.accent};
-            in
-            ''
-              background = rgb(000000)
-              base = rgb(0c0c0f)
-              alternate_base = rgb(141414)
-              text = ${text}
-              bright_text = ${text}
-              link_text = ${accent}
-              accent = ${accent}
-              accent_secondary = ${accent}
-              rounding_large = 22
-              rounding_small = 12
-              font_family = Geist
-              font_family_monospace = GeistMono Nerd Font
-              icon_theme = Papirus-Dark
-            '';
-
-          # The same windows get the shell's panel corners and hairline in place
-          # of the lavender window border.
-          wayland.windowManager.hyprland.settings.window_rule = [
-            {
-              match.class = "^(hyprland-dialog|hyprland-share-picker)$";
-              rounding = 22;
-              border_color = "rgba(ffffff14) rgba(ffffff14)";
-            }
-          ];
-
-          systemd.user.services.desktop-shell = {
-            Unit = {
-              Description = "Desktop shell";
-              PartOf = [ "graphical-session.target" ];
-              After = [ "graphical-session.target" ];
-              X-Restart-Triggers = [ "${shellDir}" ];
-            };
-            Service = {
-              ExecStart = lib.getExe pkgs.quickshell;
-              Restart = "on-failure";
-              RestartSec = 1;
-            };
-            Install.WantedBy = [ "graphical-session.target" ];
+      config = {
+        # The bar's keys once an island is open, beside the app lists.
+        local.shortcuts.bar = {
+          name = "Bar";
+          class = "^$";
+          keys = {
+            "Left / Right" = "Move to the next item in the bar";
+            "Up / Down" = "Move between the controls of an island";
+            "Space / Return" = "Press the focused control";
+            "Left / Right on a slider" = "Change the level";
+            "Arrows in the calendar" = "Move the picked day";
+            "Esc" = "Close the island";
           };
+        };
 
-          # BlueZ needs an agent to pair; this one answers for devices that pair
-          # without a code, which the Bluetooth item can then connect.
-          systemd.user.services.bluetooth-agent = lib.mkIf osConfig.hardware.bluetooth.enable {
-            Unit = {
-              Description = "Bluetooth pairing agent";
-              PartOf = [ "graphical-session.target" ];
-              After = [ "graphical-session.target" ];
-            };
-            Service = {
-              ExecStart = "${lib.getExe' pkgs.bluez-tools "bt-agent"} --capability=NoInputNoOutput";
-              Restart = "on-failure";
-              RestartSec = 5;
-            };
-            Install.WantedBy = [ "graphical-session.target" ];
+        home.packages = [
+          pkgs.quickshell
+          capture
+          pickColour
+          agenda
+          shortcuts
+        ];
+
+        xdg.dataFile = lib.mapAttrs' (name: c: {
+          name = "vicinae/scripts/${name}.sh";
+          value.text = command c;
+        }) commands;
+
+        # As the default config, `qs ipc call <target> <function>` reaches the
+        # running shell without naming its path.
+        xdg.configFile.quickshell.source = shellDir;
+
+        # Hyprland's dialogs (app not responding, permissions) and its screen
+        # share picker draw with hyprtoolkit, so they take the shell's look
+        # from Theme.qml. The line is the shell's 8% white hairline, made
+        # opaque because hyprtoolkit draws on black.
+        xdg.configFile."hypr/hyprtoolkit.conf".text =
+          let
+            rgb = hex: "rgb(${lib.removePrefix "#" hex})";
+            text = rgb palette.colors.text;
+            accent = rgb palette.colors.${palette.accent};
+          in
+          ''
+            background = rgb(000000)
+            base = rgb(0c0c0f)
+            alternate_base = rgb(141414)
+            text = ${text}
+            bright_text = ${text}
+            link_text = ${accent}
+            accent = ${accent}
+            accent_secondary = ${accent}
+            rounding_large = 22
+            rounding_small = 12
+            font_family = Geist
+            font_family_monospace = GeistMono Nerd Font
+            icon_theme = Papirus-Dark
+          '';
+
+        # The same windows get the shell's panel corners and hairline in place
+        # of the lavender window border.
+        wayland.windowManager.hyprland.settings.window_rule = [
+          {
+            match.class = "^(hyprland-dialog|hyprland-share-picker)$";
+            rounding = 22;
+            border_color = "rgba(ffffff14) rgba(ffffff14)";
+          }
+        ];
+
+        systemd.user.services.desktop-shell = {
+          Unit = {
+            Description = "Desktop shell";
+            PartOf = [ "graphical-session.target" ];
+            After = [ "graphical-session.target" ];
+            X-Restart-Triggers = [ "${shellDir}" ];
           };
-        }
-      ];
+          Service = {
+            ExecStart = lib.getExe pkgs.quickshell;
+            Restart = "on-failure";
+            RestartSec = 1;
+          };
+          Install.WantedBy = [ "graphical-session.target" ];
+        };
+
+        # BlueZ needs an agent to pair; this one answers for devices that pair
+        # without a code, which the Bluetooth item can then connect.
+        systemd.user.services.bluetooth-agent = lib.mkIf osConfig.hardware.bluetooth.enable {
+          Unit = {
+            Description = "Bluetooth pairing agent";
+            PartOf = [ "graphical-session.target" ];
+            After = [ "graphical-session.target" ];
+          };
+          Service = {
+            ExecStart = "${lib.getExe' pkgs.bluez-tools "bt-agent"} --capability=NoInputNoOutput";
+            Restart = "on-failure";
+            RestartSec = 5;
+          };
+          Install.WantedBy = [ "graphical-session.target" ];
+        };
+      };
     };
 }
