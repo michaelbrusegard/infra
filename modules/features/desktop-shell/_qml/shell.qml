@@ -21,21 +21,7 @@ ShellRoot {
     Variants {
         model: Quickshell.screens
 
-        Scope {
-            id: screen
-
-            required property ShellScreen modelData
-
-            Bar {
-                id: bar
-
-                modelData: screen.modelData
-            }
-
-            FlashOverlay {
-                bar: bar
-            }
-        }
+        Bar {}
     }
 
     Lock {}
