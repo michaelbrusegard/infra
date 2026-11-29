@@ -13,11 +13,6 @@ PanelWindow {
     property Item openItem: null
     readonly property bool focused: Wm.focusedScreen === modelData.name
     readonly property var islands: [left, middle, right]
-    readonly property Item flashing: left.flashing ?? middle.flashing ?? right.flashing
-    readonly property bool covered: Wm.coversBar(modelData)
-    // A toast, a prompt or a level being changed, which a fullscreen window
-    // must not hide.
-    readonly property bool calling: flashing !== null || islands.some(i => i.demanding !== null)
 
     function find(name) {
         for (const island of bar.islands)
@@ -57,21 +52,12 @@ PanelWindow {
     color: "transparent"
 
     // The keyboard while something is open, so an expansion opened from a key
-    // can be driven from the keys. Only a prompt that demands an answer, or
-    // whatever calls over a fullscreen window, moves to the overlay, where the
-    // window cannot hide it. It stays there until its island has faded, and
-    // the layer stays put for everything else, so opening never remaps the
-    // surface.
-    WlrLayershell.layer: openItem?.demanding || covered && (calling || linger.running) ? WlrLayer.Overlay : WlrLayer.Top
+    // can be driven from the keys. Only a prompt that demands an answer moves
+    // to the overlay, where a fullscreen window cannot hide it; the layer stays
+    // put for everything else, so opening never remaps the surface.
+    WlrLayershell.layer: openItem?.demanding ? WlrLayer.Overlay : WlrLayer.Top
     WlrLayershell.namespace: "desktop-shell-bar"
     WlrLayershell.keyboardFocus: openItem ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
-
-    onCallingChanged: {
-        if (calling)
-            Wm.refresh();
-        else if (covered)
-            linger.restart();
-    }
 
     onOpenItemChanged: {
         if (!openItem) {
@@ -83,19 +69,17 @@ PanelWindow {
             arm.restart();
     }
 
-    // A faded island takes no pointer, so it cannot catch a click meant for
-    // the fullscreen window under it.
     mask: Region {
         Region {
-            item: left.opacity > 0 ? left.shape : null
+            item: left.shape
         }
 
         Region {
-            item: middle.opacity > 0 ? middle.shape : null
+            item: middle.shape
         }
 
         Region {
-            item: right.opacity > 0 ? right.shape : null
+            item: right.shape
         }
     }
 
@@ -118,12 +102,6 @@ PanelWindow {
             else
                 bar.openItem = null;
         }
-    }
-
-    Timer {
-        id: linger
-
-        interval: Theme.fadeIn
     }
 
     Timer {

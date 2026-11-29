@@ -128,13 +128,6 @@ Item {
     }
 
     anchors.fill: parent
-    // Over a fullscreen window only an island with a toast, a prompt or a
-    // level being changed shows.
-    opacity: bar.covered && !demanding && !flashing ? 0 : 1
-
-    Behavior on opacity {
-        Fade {}
-    }
 
     onInsideChanged: {
         if (inside) {

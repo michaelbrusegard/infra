@@ -21,7 +21,19 @@ ShellRoot {
     Variants {
         model: Quickshell.screens
 
-        Bar {}
+        Scope {
+            id: screen
+
+            required property ShellScreen modelData
+
+            Bar {
+                modelData: screen.modelData
+            }
+
+            Fullscreen {
+                modelData: screen.modelData
+            }
+        }
     }
 
     Lock {}
