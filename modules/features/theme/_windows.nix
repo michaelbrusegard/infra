@@ -6,7 +6,7 @@
   };
 
   gaps = {
-    inner = 3;
-    outer = 6;
+    inner = 2;
+    outer = 4;
   };
 }
