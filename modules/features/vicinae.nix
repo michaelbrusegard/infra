@@ -26,6 +26,79 @@ in
         };
       };
 
+      # Commands left out of search: settings Nix owns, Vicinae's own project
+      # and developer tools, things this setup lacks (its browser extension,
+      # an overview, hibernation, the macOS menu bar), extension stores, and
+      # AI Chat beside Quick AI.
+      hidden =
+        lib.genAttrs
+          [
+            "browser-extension"
+            "developer"
+            "font"
+            "internal"
+            "manage-shortcuts"
+            "raycast-compat"
+            "snippets"
+            "theme"
+          ]
+          (_: {
+            enabled = false;
+          })
+        //
+          lib.mapAttrs
+            (_: ids: {
+              entrypoints = lib.genAttrs ids (_: {
+                enabled = false;
+              });
+            })
+            {
+              core = [
+                "report-bug"
+                "join-discord-server"
+                "sponsor"
+                "forget-telemetry"
+                "inspect-local-storage"
+                "search-builtin-icons"
+                "show-logs"
+                "open-config-file"
+                "open-default-config"
+                "manage-fallback"
+                "reload-scripts"
+                "store"
+                "search-menu-bar"
+                "search-tray"
+                "list-extensions"
+                "oauth-token-store"
+              ];
+              system = [
+                "set-default-terminal"
+                "set-default-browser"
+              ];
+              wm = [ "toggle-overview" ];
+              media = [
+                "volume-up"
+                "volume-down"
+                "volume-100"
+                "volume-75"
+                "volume-50"
+                "volume-25"
+                "volume-0"
+                "toggle-mute"
+              ];
+              power = [
+                "hibernate"
+                "soft-reboot"
+                "sleep"
+              ];
+              calculator = [ "refresh-rates" ];
+              ai = [
+                "chat"
+                "last-chat"
+                "conversations"
+              ];
+            };
+
       # Vicinae rewrites settings.json from its own settings window, so these
       # go in as an override file it reads on top, and settings.json stays its.
       overrides = (pkgs.formats.json { }).generate "vicinae-overrides.json" {
@@ -47,32 +120,30 @@ in
 
         # Chat and Quick AI go through the signed-in Claude Code and Codex
         # CLIs, so no API key has to live in Vicinae.
-        providers =
-          lib.recursiveUpdate
-            {
-              ai.preferences = {
-                providers = {
-                  claude = {
-                    type = "claude-code";
-                    fields.executable = lib.getExe' config.programs.claude-code.finalPackage "claude";
-                  };
-                  codex = {
-                    type = "codex";
-                    fields.executable = lib.getExe' config.programs.codex.package "codex";
-                  };
+        providers = lib.foldl lib.recursiveUpdate hidden [
+          {
+            ai.preferences = {
+              providers = {
+                claude = {
+                  type = "claude-code";
+                  fields.executable = lib.getExe' config.programs.claude-code.finalPackage "claude";
                 };
-                defaultModel = "claude:sonnet";
+                codex = {
+                  type = "codex";
+                  fields.executable = lib.getExe' config.programs.codex.package "codex";
+                };
               };
-              dictation.preferences.model = "local:${dictationModel.id}";
-            }
-            # Vicinae reads "cmd" as the Cmd key and "super" as Control. On Linux
-            # Hyprland holds these keys, so they appear in Keyboard Shortcuts.
-            (
-              lib.optionalAttrs isDarwin {
-                clipboard.entrypoints.history.shortcut = "cmd+super+v";
-                dictation.entrypoints.dictate.shortcut = "alt+space";
-              }
-            );
+              defaultModel = "claude:sonnet";
+            };
+            dictation.preferences.model = "local:${dictationModel.id}";
+          }
+          # Vicinae reads "cmd" as the Cmd key and "super" as Control. On Linux
+          # Hyprland holds these keys, so they appear in Keyboard Shortcuts.
+          (lib.optionalAttrs isDarwin {
+            clipboard.entrypoints.history.shortcut = "cmd+super+v";
+            dictation.entrypoints.dictate.shortcut = "alt+space";
+          })
+        ];
       };
 
       vicinae = pkgs.symlinkJoin {
