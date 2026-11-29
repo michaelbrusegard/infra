@@ -178,7 +178,7 @@
       ];
       floatRules = [
         {
-          match.class = "^(folio-chooser)$";
+          match.class = "^(folio-chooser|folio-preview)$";
           float = true;
           center = true;
         }
