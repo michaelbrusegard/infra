@@ -214,6 +214,29 @@ in
 
       home.packages = [ iconTheme.package ];
 
+      # Hyprland's own dialogs (app not responding, permissions) draw with
+      # hyprtoolkit, which has nothing but this palette to theme them.
+      xdg.configFile."hypr/hyprtoolkit.conf".text =
+        let
+          rgb = name: "rgb(${lib.removePrefix "#" colors.${name}})";
+        in
+        ''
+          background = ${rgb "base"}
+          base = ${rgb "surface0"}
+          alternate_base = ${rgb "surface1"}
+          text = ${rgb "text"}
+          bright_text = ${rgb "rosewater"}
+          link_text = ${rgb "blue"}
+          accent = ${rgb accent}
+          accent_secondary = ${rgb "mauve"}
+          rounding_large = 12
+          rounding_small = 8
+          font_family = ${font.name}
+          font_family_monospace = GeistMono Nerd Font
+          font_size = ${toString font.size}
+          icon_theme = ${iconTheme.name}
+        '';
+
       xdg.configFile."qtengine/config.json".text = builtins.toJSON {
         theme = {
           colorScheme = "${kdeColors}/share/color-schemes/${colorSchemeName}.colors";

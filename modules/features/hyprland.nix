@@ -402,6 +402,10 @@
               key_press_enables_dpms = true;
               middle_click_paste = false;
               focus_on_activate = true;
+              # Blender runs MCP calls and first renders on its UI thread, so
+              # it misses pings for a while without hanging. The setting is
+              # global; 20 is the most Hyprland allows.
+              anr_missed_pings = 20;
               # The shell takes the lock back if it restarts while locked.
               allow_session_lock_restore = true;
             };
