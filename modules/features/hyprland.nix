@@ -301,20 +301,13 @@
             ))
           end
 
-          -- Short and calm, in step with the shell: one ease-out curve, no
-          -- overshoot. Layer surfaces (the bar, the launcher, notifications)
-          -- animate themselves, so Hyprland leaves them alone.
-          hl.curve("calm", { type = "bezier", points = { {0.22, 1}, {0.36, 1} } })
-          hl.animation({ leaf = "global", enabled = true, speed = 3, bezier = "calm" })
-          hl.animation({ leaf = "windowsIn", enabled = true, speed = 2.5, bezier = "calm", style = "popin 94%" })
-          hl.animation({ leaf = "windowsOut", enabled = true, speed = 2, bezier = "calm", style = "popin 94%" })
-          hl.animation({ leaf = "windowsMove", enabled = true, speed = 3, bezier = "calm" })
-          hl.animation({ leaf = "fade", enabled = true, speed = 2.5, bezier = "calm" })
-          hl.animation({ leaf = "workspaces", enabled = true, speed = 3, bezier = "calm", style = "slide" })
-          hl.animation({ leaf = "specialWorkspace", enabled = true, speed = 3, bezier = "calm", style = "slidefadevert 20%" })
-          hl.animation({ leaf = "border", enabled = true, speed = 3, bezier = "calm" })
-          hl.animation({ leaf = "borderangle", enabled = false })
-          hl.animation({ leaf = "layers", enabled = false })
+          -- Only a new window animates, with a quick pop-in. Everything
+          -- else, workspaces included, switches at once, and layer surfaces
+          -- (the bar, the launcher) animate themselves.
+          hl.curve("snap", { type = "bezier", points = { {0.22, 1}, {0.36, 1} } })
+          hl.animation({ leaf = "global", enabled = false })
+          hl.animation({ leaf = "windowsIn", enabled = true, speed = 1.5, bezier = "snap", style = "popin 92%" })
+          hl.animation({ leaf = "fadeIn", enabled = true, speed = 1.5, bezier = "snap" })
 
           hl.on("window.active", syncKanata)
           hl.on("hyprland.start", function()
