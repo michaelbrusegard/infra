@@ -16,6 +16,7 @@ pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
   images = pkgs.callPackage ./images { };
   blender-mcp = pkgs.callPackage ./blender-mcp { };
   bulwark-desktop = pkgs.callPackage ./bulwark-desktop { };
+  fleet = pkgs.callPackage ./fleet { };
   inherit qmk-firmware wooting-60he-v2;
   keyboard-tests = import ./keyboard-tests { inherit pkgs qmk-firmware wooting-60he-v2; };
   slack-cli = pkgs.callPackage ./slack-cli { };

@@ -1,0 +1,460 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+)
+
+const (
+	repo       = "git@github.com:michaelbrusegard/infra.git"
+	darwinOld  = "/nix/store/old-darwin-system"
+	darwinNew  = "/nix/store/new-darwin-system"
+	oldKernel  = "/nix/store/linux-6.18.57/bzImage"
+	newKernel  = "/nix/store/linux-6.18.64/bzImage"
+	sshPrefix  = "ssh -o BatchMode=yes -o ConnectTimeout=10 lungo "
+	inventoryJ = `{"forte":{"role":"workstation","system":"x86_64-linux","ssh":null,"attribute":"nixosConfigurations.forte.config.system.build.toplevel"},` +
+		`"lungo":{"role":"mac","system":"aarch64-darwin","ssh":"lungo","attribute":"darwinConfigurations.lungo.system"}}`
+)
+
+type reply struct {
+	out   string
+	err   error
+	lines []string
+	do    func()
+}
+
+type fakeRunner struct {
+	mu      sync.Mutex
+	replies map[string]reply
+	calls   []string
+}
+
+func (f *fakeRunner) set(key string, r reply) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.replies[key] = r
+}
+
+func (f *fakeRunner) Run(_ context.Context, c Command) (string, error) {
+	key := c.String()
+	f.mu.Lock()
+	f.calls = append(f.calls, key)
+	r, ok := f.replies[key]
+	f.mu.Unlock()
+	if !ok {
+		return "", fmt.Errorf("unexpected command: %s", key)
+	}
+	if c.OnLine != nil {
+		for _, line := range r.lines {
+			c.OnLine(line)
+		}
+	}
+	if r.do != nil {
+		r.do()
+	}
+	return r.out, r.err
+}
+
+func (f *fakeRunner) ran(key string) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Contains(f.calls, key)
+}
+
+func (f *fakeRunner) called(prefix string) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.ContainsFunc(f.calls, func(c string) bool { return strings.HasPrefix(c, prefix) })
+}
+
+func setMain(f *fakeRunner, rev, forteTarget, lungoTarget string) {
+	ref := flakeRef(repo, rev)
+	f.set("git ls-remote "+repo+" refs/heads/main", reply{out: rev + "\trefs/heads/main\n"})
+	f.set("nix eval --json "+ref+"#fleet.hosts", reply{out: inventoryJ})
+	f.set("nix eval --raw "+ref+"#nixosConfigurations.forte.config.system.build.toplevel.outPath", reply{out: forteTarget})
+	f.set("nix eval --raw "+ref+"#darwinConfigurations.lungo.system.outPath", reply{out: lungoTarget})
+}
+
+func setForte(f *fakeRunner, system, kernel string) {
+	f.set("readlink -f /run/current-system", reply{out: system + "\n"})
+	f.set("readlink -f /run/current-system/kernel", reply{out: kernel + "\n"})
+	f.set("readlink -f /run/booted-system/kernel", reply{out: oldKernel + "\n"})
+}
+
+func setLungo(f *fakeRunner, system string) {
+	if system == "" {
+		f.set(sshPrefix+"readlink /run/current-system", reply{err: &ExitError{Command: "ssh", Code: 255, Detail: "Connection timed out"}})
+		return
+	}
+	f.set(sshPrefix+"readlink /run/current-system", reply{out: system + "\n"})
+}
+
+func newTestApp(t *testing.T) (*App, *fakeRunner) {
+	t.Helper()
+	f := &fakeRunner{replies: map[string]reply{}}
+	setMain(f, revA, newSys, darwinNew)
+	setForte(f, oldSys, oldKernel)
+	setLungo(f, darwinOld)
+	a := &App{
+		Repo:     repo,
+		Hostname: "forte",
+		Shell:    "/nix/store/bash/bin/sh",
+		NixEnv:   "/nix/store/nix/bin/nix-env",
+		Self:     "/nix/store/fleet/bin/fleet",
+		Env:      map[string]string{"FLEET_REPO": repo, "PATH": "/run/current-system/sw/bin"},
+		Store:    Store{Dir: t.TempDir()},
+		Runner:   f,
+		Now:      func() time.Time { return now },
+	}
+	return a, f
+}
+
+func load(t *testing.T, a *App) *Status {
+	t.Helper()
+	st, err := a.Store.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &st
+}
+
+func refreshed(t *testing.T, a *App) *Status {
+	t.Helper()
+	if err := a.Refresh(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	return load(t, a)
+}
+
+func nvdSample(t *testing.T) string {
+	t.Helper()
+	data, err := os.ReadFile("testdata/nvd-forte.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
+}
+
+func planForte(t *testing.T, a *App, f *fakeRunner) {
+	t.Helper()
+	f.set("nix build "+flakeRef(repo, revA)+"#nixosConfigurations.forte.config.system.build.toplevel --no-link --print-out-paths", reply{out: newSys + "\n"})
+	f.set("nvd --color never diff /run/current-system "+newSys, reply{out: nvdSample(t)})
+	f.set("readlink -f "+newSys+"/kernel", reply{out: newKernel + "\n"})
+	if err := a.Plan(context.Background(), "forte"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestRefresh(t *testing.T) {
+	a, f := newTestApp(t)
+	setLungo(f, "")
+	st := refreshed(t, a)
+	if st.Rev != revA || st.Error != "" || len(st.Hosts) != 2 {
+		t.Fatalf("status = %+v", st)
+	}
+	forte, lungo := st.host("forte"), st.host("lungo")
+	if !forte.Local || forte.State != stateBehind || forte.Current != oldSys || forte.Target != newSys || forte.RebootNeeded {
+		t.Fatalf("forte = %+v", forte)
+	}
+	if lungo.Local || lungo.State != stateOffline || lungo.Current != "" || lungo.Target != darwinNew {
+		t.Fatalf("lungo = %+v", lungo)
+	}
+	inv, _ := a.Store.Inventory()
+	if inv["lungo"].SSH != "lungo" || inv["forte"].Attribute != "nixosConfigurations.forte.config.system.build.toplevel" {
+		t.Fatalf("inventory = %+v", inv)
+	}
+
+	setLungo(f, darwinNew)
+	st = refreshed(t, a)
+	if st.host("lungo").State != stateCurrent {
+		t.Fatalf("lungo = %+v", st.host("lungo"))
+	}
+	for _, h := range st.Hosts {
+		if h.Run == nil || h.Run.Action != actionRefresh || h.Run.Step != stepDone || !*h.Run.OK {
+			t.Fatalf("%s run = %+v", h.Name, h.Run)
+		}
+	}
+}
+
+func TestRefreshFailure(t *testing.T) {
+	a, f := newTestApp(t)
+	refreshed(t, a)
+	f.set("git ls-remote "+repo+" refs/heads/main", reply{err: errors.New("Could not resolve hostname github.com")})
+	if err := a.Refresh(context.Background()); err == nil {
+		t.Fatal("refresh succeeded without main")
+	}
+	st := load(t, a)
+	if !strings.Contains(string(st.Error), "resolve main") || st.Rev != revA || len(st.Hosts) != 2 {
+		t.Fatalf("status = %+v", st)
+	}
+	if r := st.host("forte").Run; r.Step != stepFailed {
+		t.Fatalf("run = %+v", r)
+	}
+}
+
+func TestPlanWorkstation(t *testing.T) {
+	a, f := newTestApp(t)
+	refreshed(t, a)
+	planForte(t, a, f)
+	st := load(t, a)
+	forte := st.host("forte")
+	p := forte.Plan
+	if p == nil || p.Rev != revA || p.Target != newSys || !p.Kernel || p.Packages != 64 || p.Added != 35 || p.Removed != 39 {
+		t.Fatalf("plan = %+v", p)
+	}
+	if st.Running != "" || forte.Run.Action != actionPlan || forte.Run.Step != stepDone || !*forte.Run.OK {
+		t.Fatalf("run = %+v, running %q", forte.Run, st.Running)
+	}
+}
+
+func TestPlanWorkstationWrongBuild(t *testing.T) {
+	a, f := newTestApp(t)
+	refreshed(t, a)
+	f.set("nix build "+flakeRef(repo, revA)+"#nixosConfigurations.forte.config.system.build.toplevel --no-link --print-out-paths", reply{out: newerSy + "\n"})
+	err := a.Plan(context.Background(), "forte")
+	checkErr(t, err, "not the evaluated target")
+	forte := load(t, a).host("forte")
+	if forte.Plan != nil || forte.Run.Step != stepFailed || *forte.Run.OK {
+		t.Fatalf("forte = %+v", forte)
+	}
+	if f.called("nvd") {
+		t.Fatal("diffed a build that did not match")
+	}
+}
+
+func darwinPlan(rev, target string) string {
+	return fmt.Sprintf(`{"rev":%q,"target":%q,"packages":1,"added":0,"removed":0,"kernel":false,"changes":[{"name":"netbird","from":"0.62.1","to":"0.63.0"}]}`, rev, target)
+}
+
+func TestPlanMac(t *testing.T) {
+	a, f := newTestApp(t)
+	refreshed(t, a)
+	f.set(sshPrefix+"sudo -n /run/current-system/sw/bin/fleet-darwin plan", reply{out: darwinPlan(revA, darwinNew)})
+	if err := a.Plan(context.Background(), "lungo"); err != nil {
+		t.Fatal(err)
+	}
+	p := load(t, a).host("lungo").Plan
+	if p == nil || p.Target != darwinNew || len(p.Changes) != 1 {
+		t.Fatalf("plan = %+v", p)
+	}
+}
+
+func TestPlanMacAfterMainMoved(t *testing.T) {
+	a, f := newTestApp(t)
+	refreshed(t, a)
+	planForte(t, a, f)
+	setMain(f, revB, newerSy, "/nix/store/newer-darwin-system")
+	f.set(sshPrefix+"sudo -n /run/current-system/sw/bin/fleet-darwin plan", reply{out: darwinPlan(revB, "/nix/store/newer-darwin-system")})
+	if err := a.Plan(context.Background(), "lungo"); err != nil {
+		t.Fatal(err)
+	}
+	st := load(t, a)
+	if st.Rev != revB || st.Running != "" {
+		t.Fatalf("status = %+v", st)
+	}
+	if st.host("forte").Plan != nil {
+		t.Fatal("forte kept a plan for the old rev")
+	}
+	lungo := st.host("lungo")
+	if lungo.Plan == nil || lungo.Plan.Rev != revB || lungo.Run.Action != actionPlan || !*lungo.Run.OK {
+		t.Fatalf("lungo = %+v run %+v", lungo, lungo.Run)
+	}
+}
+
+func TestPlanMacMismatch(t *testing.T) {
+	a, f := newTestApp(t)
+	refreshed(t, a)
+	f.set(sshPrefix+"sudo -n /run/current-system/sw/bin/fleet-darwin plan", reply{out: darwinPlan(revA, "/nix/store/impure-darwin-system")})
+	checkErr(t, a.Plan(context.Background(), "lungo"), "not what main evaluates to")
+	if load(t, a).host("lungo").Plan != nil {
+		t.Fatal("kept a plan for a different target")
+	}
+}
+
+func pkexecKey(a *App) string {
+	script := fmt.Sprintf(`echo %s && %s -p %s --set "$1" && "$1"/bin/switch-to-configuration switch`, authorized, a.NixEnv, systemProfile)
+	return Command{Name: pkexec, Args: []string{a.Shell, "-c", script, "sh", newSys}}.String()
+}
+
+func TestApplyWorkstation(t *testing.T) {
+	a, f := newTestApp(t)
+	refreshed(t, a)
+	planForte(t, a, f)
+	var stepDuringSwitch string
+	f.set(pkexecKey(a), reply{
+		lines: []string{authorized},
+		do: func() {
+			stepDuringSwitch = load(t, a).host("forte").Run.Step
+			setForte(f, newSys, newKernel)
+		},
+	})
+	if err := a.Apply(context.Background(), "forte"); err != nil {
+		t.Fatal(err)
+	}
+	if stepDuringSwitch != stepActivating {
+		t.Fatalf("step during the switch = %s", stepDuringSwitch)
+	}
+	st := load(t, a)
+	forte := st.host("forte")
+	if forte.State != stateCurrent || forte.Current != newSys || forte.Plan != nil || !forte.RebootNeeded {
+		t.Fatalf("forte = %+v", forte)
+	}
+	if st.Running != "" || forte.Run.Action != actionApply || forte.Run.Step != stepDone || !*forte.Run.OK {
+		t.Fatalf("run = %+v", forte.Run)
+	}
+}
+
+func TestApplyWorkstationDismissed(t *testing.T) {
+	a, f := newTestApp(t)
+	refreshed(t, a)
+	planForte(t, a, f)
+	f.set(pkexecKey(a), reply{err: &ExitError{Command: pkexec, Code: 126}})
+	checkErr(t, a.Apply(context.Background(), "forte"), "dismissed")
+	forte := load(t, a).host("forte")
+	if forte.State != stateBehind || forte.Plan == nil || forte.Run.Step != stepFailed {
+		t.Fatalf("forte = %+v run %+v", forte, forte.Run)
+	}
+}
+
+func TestApplyWorkstationSwitchFailed(t *testing.T) {
+	a, f := newTestApp(t)
+	refreshed(t, a)
+	planForte(t, a, f)
+	f.set(pkexecKey(a), reply{
+		lines: []string{authorized},
+		err:   &ExitError{Command: pkexec, Code: 4, Detail: "warning: the following units failed: foo.service"},
+		do:    func() { setForte(f, newSys, oldKernel) },
+	})
+	checkErr(t, a.Apply(context.Background(), "forte"), "units failed")
+	forte := load(t, a).host("forte")
+	if forte.State != stateCurrent || forte.Plan != nil || forte.RebootNeeded || *forte.Run.OK {
+		t.Fatalf("forte = %+v run %+v", forte, forte.Run)
+	}
+}
+
+func TestApplyMac(t *testing.T) {
+	a, f := newTestApp(t)
+	refreshed(t, a)
+	f.set(sshPrefix+"sudo -n /run/current-system/sw/bin/fleet-darwin plan", reply{out: darwinPlan(revA, darwinNew)})
+	if err := a.Plan(context.Background(), "lungo"); err != nil {
+		t.Fatal(err)
+	}
+	f.set(sshPrefix+"sudo -n /run/current-system/sw/bin/fleet-darwin apply", reply{do: func() { setLungo(f, darwinNew) }})
+	if err := a.Apply(context.Background(), "lungo"); err != nil {
+		t.Fatal(err)
+	}
+	lungo := load(t, a).host("lungo")
+	if lungo.State != stateCurrent || lungo.Plan != nil || lungo.RebootNeeded || !*lungo.Run.OK {
+		t.Fatalf("lungo = %+v", lungo)
+	}
+}
+
+func TestApplyRefusesWithoutMatchingPlan(t *testing.T) {
+	a, f := newTestApp(t)
+	refreshed(t, a)
+	checkErr(t, a.Apply(context.Background(), "forte"), "no plan")
+	planForte(t, a, f)
+	setMain(f, revB, newerSy, darwinNew)
+	refreshed(t, a)
+	checkErr(t, a.Apply(context.Background(), "forte"), "no plan")
+	if f.called(pkexec) {
+		t.Fatal("ran pkexec without a matching plan")
+	}
+}
+
+func TestLockedSettlesInterruptedRun(t *testing.T) {
+	a, _ := newTestApp(t)
+	refreshed(t, a)
+	_ = a.onHost("forte", func(s *Status, h *Host) {
+		s.Running = "forte"
+		h.Run = startRun(actionApply, stepActivating, now)
+	})
+	if err := a.Locked(func() error { return nil }); err != nil {
+		t.Fatal(err)
+	}
+	st := load(t, a)
+	if st.Running != "" || st.host("forte").Run.Message != errInterrupted.Error() {
+		t.Fatalf("status = %+v", st)
+	}
+}
+
+const listUnits = "systemctl --user list-units --plain --no-legend --state=activating,active,deactivating fleet-*.service"
+
+func TestStart(t *testing.T) {
+	a, f := newTestApp(t)
+	refreshed(t, a)
+	unit := "systemd-run --user --unit=fleet-forte --collect --quiet --setenv=FLEET_REPO=" + repo +
+		" --setenv=PATH=/run/current-system/sw/bin /nix/store/fleet/bin/fleet plan forte"
+	f.set(unit, reply{})
+	f.set(listUnits, reply{})
+	if err := a.Start(context.Background(), actionPlan, "forte"); err != nil {
+		t.Fatal(err)
+	}
+	refresh := "systemd-run --user --unit=fleet-refresh --collect --quiet --setenv=FLEET_REPO=" + repo +
+		" --setenv=PATH=/run/current-system/sw/bin /nix/store/fleet/bin/fleet status --refresh"
+	f.set(refresh, reply{})
+	if err := a.Start(context.Background(), actionRefresh, ""); err != nil {
+		t.Fatal(err)
+	}
+	checkErr(t, a.Start(context.Background(), actionApply, "forte"), "no plan")
+	checkErr(t, a.Start(context.Background(), actionRefresh, "forte"), "takes no host")
+	checkErr(t, a.Start(context.Background(), "switch", "forte"), "unknown action")
+
+	f.set(listUnits, reply{out: "fleet-status.service loaded activating start start Check which machines are behind main\n"})
+	checkErr(t, a.Start(context.Background(), actionPlan, "forte"), "busy with a refresh")
+	f.set(listUnits, reply{})
+
+	release, err := a.Store.TryRunLock()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release()
+	err = a.Start(context.Background(), actionPlan, "forte")
+	if _, ok := errors.AsType[*BusyError](err); !ok || !errors.Is(err, errBusy) {
+		t.Fatalf("err = %v, want busy", err)
+	}
+	if err := a.Locked(func() error { return nil }); !errors.Is(err, errBusy) {
+		t.Fatalf("Locked err = %v, want busy", err)
+	}
+}
+
+func TestCancel(t *testing.T) {
+	a, f := newTestApp(t)
+	refreshed(t, a)
+	planForte(t, a, f)
+	if err := a.Cancel("forte"); err != nil {
+		t.Fatal(err)
+	}
+	if load(t, a).host("forte").Plan != nil {
+		t.Fatal("plan survived cancel")
+	}
+	_ = a.update(func(s *Status) { s.Running = "forte" })
+	checkErr(t, a.Cancel("forte"), "cannot be cancelled")
+}
+
+func TestStatusFileIsJSON(t *testing.T) {
+	a, _ := newTestApp(t)
+	refreshed(t, a)
+	data, err := os.ReadFile(filepath.Join(a.Store.Dir, "status.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc map[string]any
+	if err := json.Unmarshal(data, &doc); err != nil {
+		t.Fatal(err)
+	}
+	for _, k := range []string{"checkedAt", "rev", "error", "running", "hosts"} {
+		if _, ok := doc[k]; !ok {
+			t.Errorf("status.json lacks %s", k)
+		}
+	}
+}

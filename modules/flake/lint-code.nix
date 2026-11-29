@@ -95,6 +95,7 @@
 
       checks = lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux (
         goModule "cliproxy-plugins" ../../packages/cliproxy-plugins
+        // goModule "fleet" ../../packages/fleet
         // {
           python-test-agent-network =
             pythonTests "agent-network" pkgs.python3

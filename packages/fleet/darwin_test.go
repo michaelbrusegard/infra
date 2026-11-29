@@ -1,0 +1,142 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+const darwinAttribute = "darwinConfigurations.lungo.system"
+
+func newTestDarwin(t *testing.T, system string) (*Darwin, *fakeRunner, *bytes.Buffer) {
+	t.Helper()
+	f := &fakeRunner{replies: map[string]reply{}}
+	f.set("git ls-remote "+repo+" refs/heads/main", reply{out: revA + "\trefs/heads/main\n"})
+	f.set("nix build "+flakeRef(repo, revA)+"#"+darwinAttribute+" --no-link --print-out-paths", reply{out: system + "\n"})
+	f.set("nvd --color never diff /run/current-system "+system, reply{out: "Version changes:\n[U*]  #1  netbird  0.62.1 -> 0.63.0\nAdded packages:\n[A.]  #1  foo  1.0\n"})
+	var out bytes.Buffer
+	return &Darwin{
+		Repo:      repo,
+		Attribute: darwinAttribute,
+		NixEnv:    "/nix/store/nix/bin/nix-env",
+		StateDir:  filepath.Join(t.TempDir(), "fleet-darwin"),
+		SudoUser:  "michaelbrusegard",
+		Runner:    f,
+		Log:       &bytes.Buffer{},
+		Out:       &out,
+	}, f, &out
+}
+
+func fakeSystem(t *testing.T, activateUser string) string {
+	t.Helper()
+	dir := filepath.Join(t.TempDir(), "nix", "store", "new-darwin-system")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if activateUser != "" {
+		if err := os.WriteFile(filepath.Join(dir, "activate-user"), []byte(activateUser), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return dir
+}
+
+func TestDarwinPlan(t *testing.T) {
+	d, _, out := newTestDarwin(t, darwinNew)
+	if err := d.Plan(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	var plan Plan
+	if err := json.Unmarshal(out.Bytes(), &plan); err != nil {
+		t.Fatal(err)
+	}
+	if plan.Rev != revA || plan.Target != darwinNew || plan.Packages != 1 || plan.Added != 1 || plan.Kernel {
+		t.Fatalf("plan = %+v", plan)
+	}
+	var saved savedPlan
+	if err := readJSON(d.planFile(), &saved); err != nil || saved != (savedPlan{Rev: revA, Path: darwinNew}) {
+		t.Fatalf("saved = %+v, %v", saved, err)
+	}
+}
+
+func TestDarwinPlanRejectsOddBuildOutput(t *testing.T) {
+	d, _, _ := newTestDarwin(t, "warning: something")
+	checkErr(t, d.Plan(context.Background()), "not a store path")
+}
+
+func TestNeedsActivateUser(t *testing.T) {
+	tests := []struct {
+		name   string
+		script string
+		want   bool
+	}{
+		{name: "missing", script: "", want: false},
+		{name: "deprecated stub", script: "#!/bin/sh\n# nix-darwin: deprecated\necho ok\n", want: false},
+		{name: "real script", script: "#!/bin/sh\necho activating user\n", want: true},
+		{name: "marker not on its own line", script: "#!/bin/sh\necho '# nix-darwin: deprecated'\n", want: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := needsActivateUser(fakeSystem(t, tt.script)); got != tt.want {
+				t.Fatalf("got %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestDarwinApply(t *testing.T) {
+	tests := []struct {
+		name         string
+		activateUser string
+		noSudoUser   bool
+		mainRev      string
+		noPlan       bool
+		want         string
+		wantProfile  bool
+		wantSudo     bool
+		wantActivate bool
+	}{
+		{name: "switch", wantProfile: true, wantActivate: true},
+		{name: "legacy activate-user", activateUser: "#!/bin/sh\necho hi\n", wantProfile: true, wantSudo: true, wantActivate: true},
+		{name: "legacy activate-user without SUDO_USER", activateUser: "#!/bin/sh\necho hi\n", noSudoUser: true, want: "SUDO_USER", wantProfile: true},
+		{name: "main moved", mainRev: revB, want: "main moved"},
+		{name: "no plan", noPlan: true, want: "no plan"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			system := fakeSystem(t, tt.activateUser)
+			d, f, _ := newTestDarwin(t, system)
+			if tt.noSudoUser {
+				d.SudoUser = ""
+			}
+			if !tt.noPlan {
+				if err := d.Plan(context.Background()); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if tt.mainRev != "" {
+				f.set("git ls-remote "+repo+" refs/heads/main", reply{out: tt.mainRev + "\trefs/heads/main\n"})
+			}
+			profile := d.NixEnv + " -p /nix/var/nix/profiles/system --set " + system
+			sudo := "/usr/bin/sudo --user=michaelbrusegard --set-home -- " + system + "/activate-user"
+			activate := system + "/activate"
+			for _, key := range []string{profile, sudo, activate} {
+				f.set(key, reply{})
+			}
+			checkErr(t, d.Apply(context.Background()), tt.want)
+			for key, want := range map[string]bool{profile: tt.wantProfile, sudo: tt.wantSudo, activate: tt.wantActivate} {
+				if got := f.ran(key); got != want {
+					t.Errorf("ran %q = %v, want %v", key, got, want)
+				}
+			}
+			_, err := os.Stat(d.planFile())
+			if removed := errors.Is(err, os.ErrNotExist); removed != (tt.want == "" || tt.noPlan) {
+				t.Errorf("plan file removed = %v after %q", removed, tt.want)
+			}
+		})
+	}
+}
