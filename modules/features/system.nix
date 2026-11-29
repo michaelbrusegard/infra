@@ -127,7 +127,7 @@
           screencapture = {
             disable-shadow = true;
             include-date = true;
-            location = "${config.users.users.${config.system.primaryUser}.home}/Pictures/screenshots";
+            location = "${config.users.users.${config.system.primaryUser}.home}/Pictures";
             show-thumbnail = false;
             type = "png";
           };

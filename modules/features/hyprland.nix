@@ -65,8 +65,7 @@
       systemctl = lib.getExe' pkgs.systemd "systemctl";
       screenshot = pkgs.writeShellScript "screenshot" ''
         set -eu
-        dir="$HOME/Pictures/screenshots"
-        mkdir -p "$dir"
+        dir="$HOME/Pictures"
         file="$dir/$(date +%Y-%m-%d_%H-%M-%S).png"
         if [ "$1" = area ]; then
           region=$(${lib.getExe pkgs.slurp}) || exit 0

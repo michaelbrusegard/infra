@@ -21,10 +21,6 @@
           pictures = "$HOME/Pictures";
           videos = "$HOME/Videos";
           projects = "$HOME/Projects";
-
-          extraConfig = {
-            SCREENSHOTS = "$HOME/Pictures/screenshots";
-          };
         };
 
         mimeApps.enable = pkgs.stdenv.hostPlatform.isLinux && !isWsl;

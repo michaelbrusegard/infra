@@ -59,8 +59,6 @@
         cask "netbirdio/tap/netbird-ui"
         tap "steipete/tap", trusted: { formulae: ["peekaboo"] }
         brew "steipete/tap/peekaboo"
-        tap "anomalyco/tap", trusted: { casks: ["hex"] }
-        cask "anomalyco/tap/hex"
         tap "ardia-browser/tap", trusted: { casks: ["ardia"] }
         cask "ardia-browser/tap/ardia"
       '';

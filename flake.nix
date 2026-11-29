@@ -98,11 +98,6 @@
     };
     # Daily-updated agent harnesses. Its own nixpkgs keeps the binary cache.
     llm-agents.url = "github:numtide/llm-agents.nix";
-    hex = {
-      url = "github:anomalyco/hex";
-      inputs.nixpkgs.follows = "nixpkgs-unstable";
-      inputs.home-manager.follows = "home-manager";
-    };
     asus-dialpad-driver = {
       url = "github:asus-linux-drivers/asus-dialpad-driver";
       inputs.nixpkgs.follows = "nixpkgs";

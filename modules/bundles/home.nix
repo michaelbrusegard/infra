@@ -22,7 +22,6 @@
       gaming
       gnome-keyring
       groupware
-      hex
       hyprland
     ];
 

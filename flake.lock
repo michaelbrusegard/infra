@@ -302,29 +302,6 @@
         "type": "github"
       }
     },
-    "hex": {
-      "inputs": {
-        "home-manager": [
-          "home-manager"
-        ],
-        "nixpkgs": [
-          "nixpkgs-unstable"
-        ]
-      },
-      "locked": {
-        "lastModified": 1795765451,
-        "narHash": "sha256-0XYtFMOV7ZOd0lxntGYp5HMDXeCUD9ZAFBg0frzSlzE=",
-        "owner": "anomalyco",
-        "repo": "hex",
-        "rev": "f21415bd3a1db507f13c4471a2c4a3316f435fa0",
-        "type": "github"
-      },
-      "original": {
-        "owner": "anomalyco",
-        "repo": "hex",
-        "type": "github"
-      }
-    },
     "home-manager": {
       "inputs": {
         "nixpkgs": [
@@ -1156,7 +1133,6 @@
         "brew-nix": "brew-nix",
         "disko": "disko",
         "flake-parts": "flake-parts",
-        "hex": "hex",
         "home-manager": "home-manager",
         "homebrew-anomaly": "homebrew-anomaly",
         "homebrew-ardia": "homebrew-ardia",

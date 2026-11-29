@@ -40,7 +40,7 @@
 
           screenshot-format = "png";
           screenshot-png-compression = "8";
-          screenshot-directory = "$HOME/Pictures/screenshots";
+          screenshot-directory = "$HOME/Pictures";
 
           cache = "yes";
           cache-secs = "60";
