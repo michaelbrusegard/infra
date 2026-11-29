@@ -224,6 +224,31 @@ in
           )
         );
       };
+      # In the environment as well as settings.json, so Claude Code reaches the
+      # gateway when a caller skips the settings: Vicinae runs it with
+      # `--setting-sources ""`.
+      claudeEnv = {
+        ANTHROPIC_BASE_URL = cliproxy.baseUrl;
+        ANTHROPIC_AUTH_TOKEN = cliproxy.apiKey;
+        CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY = "1";
+        # Claude Code otherwise drops effort for model IDs it doesn't know.
+        CLAUDE_CODE_ALWAYS_ENABLE_EFFORT = "1";
+        # Send Anthropic no metrics, error reports, surveys, or /feedback
+        # transcripts, which are kept for up to 5 years. Nix handles updates.
+        CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC = "1";
+      };
+      claudeWithGateway = pkgs.symlinkJoin {
+        inherit (pkgs.claude-code) name version meta;
+        paths = [ pkgs.claude-code ];
+        nativeBuildInputs = [ pkgs.makeWrapper ];
+        postBuild = ''
+          wrapProgram $out/bin/claude ${
+            lib.concatStringsSep " " (
+              lib.mapAttrsToList (name: value: "--set ${name} ${lib.escapeShellArg value}") claudeEnv
+            )
+          }
+        '';
+      };
       direnvWrapped =
         package: executable:
         (pkgs.writeShellApplication {
@@ -384,21 +409,12 @@ in
 
         claude-code = {
           enable = true;
-          package = direnvWrapped pkgs.claude-code "claude";
+          package = direnvWrapped claudeWithGateway "claude";
           context = agentInstructions;
           settings = {
             model = "claude-opus-5-5";
             effortLevel = "high";
-            env = {
-              ANTHROPIC_BASE_URL = cliproxy.baseUrl;
-              ANTHROPIC_AUTH_TOKEN = cliproxy.apiKey;
-              CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY = "1";
-              # Claude Code otherwise drops effort for model IDs it doesn't know.
-              CLAUDE_CODE_ALWAYS_ENABLE_EFFORT = "1";
-              # Send Anthropic no metrics, error reports, surveys, or /feedback
-              # transcripts, which are kept for up to 5 years. Nix handles updates.
-              CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC = "1";
-            };
+            env = claudeEnv;
             modelPicker.options = claudeGatewayModels;
             # ClickHouse archives every session; local transcripts only serve resume.
             cleanupPeriodDays = 14;
