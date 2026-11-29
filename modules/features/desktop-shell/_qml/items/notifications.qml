@@ -45,7 +45,7 @@ BarItem {
     name: "notifications"
     shown: true
     demanding: notification !== null && island.bar.focused
-    viewWidth: 520
+    viewWidth: 400
 
     onCurrentChanged: if (current)
         Notifs.unseen = 0

@@ -138,7 +138,7 @@ PanelWindow {
 
         x: Math.round((root.width - width) / 2)
         y: Theme.edge
-        width: root.toasting ? 420 : 200
+        width: root.toasting ? 400 + Theme.pad * 2 : 200
         height: root.toasting ? content.implicitHeight + Theme.pad * 2 : Theme.pill
         radius: Math.min(Theme.radius, height / 2)
         color: Theme.black
@@ -166,7 +166,7 @@ PanelWindow {
 
             x: Theme.pad
             y: Theme.pad
-            width: 420 - Theme.pad * 2
+            width: 400
             spacing: 10
 
             IconImage {
