@@ -70,10 +70,18 @@ BarItem {
         code: 0xF036D
     }
 
+    flash: FlashLevel {
+        glyph: root.flashKind === "mic" ? (Audio.micMuted ? 0xF036D : 0xF036C) : root.outputGlyph(Audio.muted, Audio.volume)
+        level: root.flashKind === "mic" ? -1 : Audio.muted ? 0 : Audio.volume
+        label: "Microphone"
+        value: root.flashKind === "mic" ? (Audio.micMuted ? "Off" : "On") : Audio.muted ? "Muted" : Math.round(Audio.volume * 100) + "%"
+        off: root.flashKind === "mic" ? Audio.micMuted : Audio.muted
+    }
+
     peek: VolumeRow {
         glyph: root.outputGlyph(Audio.muted, Audio.volume)
         label: root.label(Audio.sink)
-        value: Audio.volume
+        level: Audio.volume
         muted: Audio.muted
         onMoved: level => Audio.setVolume(level)
         onToggled: Audio.toggleMute()
@@ -113,7 +121,7 @@ BarItem {
             bottomPadding: 4
             glyph: Audio.micMuted ? 0xF036D : 0xF036C
             label: root.label(Audio.source)
-            value: Audio.micVolume
+            level: Audio.micVolume
             muted: Audio.micMuted
             onMoved: level => Audio.setMicVolume(level)
             onToggled: Audio.toggleMicMute()
@@ -156,7 +164,9 @@ BarItem {
                 Component.onCompleted: born = true
 
                 Behavior on height {
-                    Spring {}
+                    Spring {
+                        calm: true
+                    }
                 }
 
                 Behavior on opacity {
@@ -172,7 +182,7 @@ BarItem {
                     glyph: stream.modelData.isSink ? 0xF075A : 0xF036C
                     label: root.appName(stream.modelData) + (stream.modelData.isSink ? "" : " (recording)")
                     detail: stream.modelData.properties["media.name"] ?? ""
-                    value: root.level(stream.modelData)
+                    level: root.level(stream.modelData)
                     muted: stream.modelData.audio?.muted ?? false
                     onMoved: level => {
                         stream.modelData.audio.muted = false;

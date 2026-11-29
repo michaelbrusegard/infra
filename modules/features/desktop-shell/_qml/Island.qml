@@ -2,8 +2,10 @@ import QtQuick
 import Quickshell
 import Quickshell.Services.SystemTray
 
-// One region of the bar: a black pill holding its items, which grows into
-// the expansion of the item that is hovered, pinned, demanding or poked.
+// One region of the bar: a black pill holding its items. The pill itself
+// morphs: into a card around the item that is hovered, pinned, demanding or
+// poked, or longer for a moment to show a level inline. Items the card does
+// not cover fade out of the way and come back as it shrinks over them.
 Item {
     id: root
 
@@ -14,17 +16,27 @@ Item {
     property var items: []
     property Item active: null
     property Item alerting: null
+    property Item flashing: null
+    property Item target: null
+    property Item flashTarget: null
 
     readonly property bool pinned: bar.openItem !== null && bar.openItem.island === root
     readonly property Item demanding: items.find(i => i.demanding) ?? null
     readonly property Item current: pinned ? bar.openItem : demanding ?? alerting ?? active
-    readonly property bool inside: hover.hovered
+    readonly property bool inside: hover.hovered || stripHover.hovered
     readonly property alias strip: strip
     readonly property alias canvas: canvas
     readonly property alias shape: shape
 
     readonly property real stripLeft: side === "left" ? Theme.gap : side === "right" ? width - Theme.gap - strip.width : Math.round((width - strip.width) / 2)
     readonly property real stripRight: stripLeft + strip.width
+
+    // Where the shape is headed: the strip at rest, the card around the
+    // current item, or the strip and the inline level.
+    // These follow `target`, which changes only once the shape is set to
+    // spring, so no change of item ever lands as a jump.
+    readonly property real targetLeft: target ? stageX(target) : flashTarget ? Math.min(stripLeft, flashX(flashTarget)) : stripLeft
+    readonly property real targetRight: target ? stageX(target) + stageWidth(target) : flashTarget ? Math.max(stripRight, flashX(flashTarget) + flashTarget.flashWidth) : stripRight
 
     function register(item) {
         root.items = root.items.concat([item]);
@@ -36,24 +48,40 @@ Item {
             root.active = null;
         if (root.alerting === item)
             root.alerting = null;
+        if (root.flashing === item)
+            root.flashing = null;
+        if (root.target === item)
+            root.target = null;
+        if (root.flashTarget === item)
+            root.flashTarget = null;
         if (root.bar.openItem === item)
             root.bar.openItem = null;
     }
 
-    // An expansion fills the island: it is at least as wide as the strip and
-    // covers it. The left island grows rightwards, the right one leftwards,
-    // the middle one from its centre.
     function stageWidth(item) {
-        return Math.max(item.viewWidth + Theme.pad * 2, strip.width);
+        return item.viewWidth + Theme.pad * 2;
     }
 
+    // The card is centred on its item, or on the strip in the middle island,
+    // so it grows from where the pointer is. It always covers its item and
+    // stays on the screen.
     function stageX(item) {
         const w = stageWidth(item);
-        if (side === "left")
-            return stripLeft;
-        if (side === "right")
-            return stripRight - w;
-        return Math.round(stripLeft + strip.width / 2 - w / 2);
+        const itemLeft = item.center - item.width / 2;
+        let x = (side === "middle" ? stripLeft + strip.width / 2 : item.center) - w / 2;
+        x = Math.min(x, itemLeft - 4);
+        x = Math.max(x, itemLeft + item.width + 4 - w);
+        return Math.round(Math.max(Theme.gap, Math.min(width - Theme.gap - w, x)));
+    }
+
+    // The inline level grows the pill towards the screen's centre.
+    function flashX(item) {
+        return side === "right" ? stripLeft - item.flashWidth : stripRight;
+    }
+
+    function covers(item) {
+        const left = item.center - item.width / 2;
+        return left >= targetLeft - 0.5 && left + item.width <= targetRight + 0.5;
     }
 
     // Moving onto an item waits a beat, so the pointer passing over the bar
@@ -104,6 +132,15 @@ Item {
         alert.restart();
     }
 
+    // A level that changed from a key or a scroll. An item that is already
+    // showing its expansion shows the change there instead.
+    function flash(item) {
+        if (!root.bar.focused || root.current)
+            return;
+        root.flashing = item;
+        flashTimer.restart();
+    }
+
     anchors.fill: parent
 
     onInsideChanged: {
@@ -118,6 +155,18 @@ Item {
     }
     onPinnedChanged: if (!pinned && !inside)
         leave.restart()
+    onCurrentChanged: {
+        box.morphing = true;
+        settle.restart();
+        if (current)
+            root.flashing = null;
+        root.target = current;
+    }
+    onFlashingChanged: {
+        box.morphing = true;
+        settle.restart();
+        root.flashTarget = flashing;
+    }
 
     Timer {
         id: intent
@@ -151,25 +200,45 @@ Item {
         }
     }
 
-    // The shape follows the strip exactly, which already eases as items come
-    // and go, and springs out to the current expansion around it.
+    Timer {
+        id: flashTimer
+
+        interval: Theme.flashTime
+        onTriggered: root.flashing = null
+    }
+
+    // Once a morph has settled back to the strip, the shape follows the
+    // strip exactly instead of springing after every change in its width.
+    Timer {
+        id: settle
+
+        interval: Theme.settleTime
+        onTriggered: box.morphing = root.current !== null || root.flashing !== null
+    }
+
     QtObject {
         id: box
 
-        readonly property Item target: root.current
-        property real left: target ? root.stageX(target) : root.stripLeft
-        property real right: target ? root.stageX(target) + root.stageWidth(target) : root.stripRight
-        property real bottom: target ? target.stage.y + target.stage.targetHeight : Theme.gap + Theme.pill
+        property bool morphing: false
+        property real left: root.targetLeft
+        property real right: root.targetRight
+        property real bottom: root.target ? root.target.stage.y + root.target.stage.targetHeight : Theme.barBottom
 
         Behavior on left {
+            enabled: box.morphing
+
             Spring {}
         }
 
         Behavior on right {
+            enabled: box.morphing
+
             Spring {}
         }
 
         Behavior on bottom {
+            enabled: box.morphing
+
             Spring {}
         }
     }
@@ -179,10 +248,10 @@ Item {
     Rectangle {
         id: shape
 
-        x: Math.min(root.stripLeft, box.left)
-        y: Theme.gap
-        width: Math.max(root.stripRight, box.right) - x
-        height: Math.max(Theme.gap + Theme.pill, box.bottom) - y
+        x: box.left
+        y: Theme.edge
+        width: Math.max(Theme.pill, box.right - box.left)
+        height: Math.max(Theme.pill, box.bottom - y)
         radius: Math.min(height / 2, Theme.radius)
         visible: strip.width > strip.leftPadding + strip.rightPadding + 0.5 || root.current !== null
         color: Theme.black
@@ -218,6 +287,10 @@ Item {
             x: root.stripLeft - shape.x
             leftPadding: 4
             rightPadding: 4
+
+            HoverHandler {
+                id: stripHover
+            }
 
             Repeater {
                 model: ScriptModel {

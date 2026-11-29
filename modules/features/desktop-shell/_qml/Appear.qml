@@ -31,6 +31,9 @@ QtObject {
         easing.type: Easing.OutQuad
     }
 
+    Component.onCompleted: if (shown)
+        enter.restart()
+
     onShownChanged: {
         if (shown) {
             leave.stop();

@@ -23,7 +23,7 @@ Singleton {
 
     function step(delta) {
         root.set(root.value + delta);
-        Islands.poke("display");
+        Islands.flash("display", "brightness");
     }
 
     function set(level) {
@@ -50,7 +50,7 @@ Singleton {
 
     function cycleKeyboard() {
         root.setKeyboard((root.keyboardLevel + 1) % (root.keyboardMax + 1));
-        Islands.poke("display");
+        Islands.flash("display", "keyboard");
     }
 
     function refresh() {

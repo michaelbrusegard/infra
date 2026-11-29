@@ -47,8 +47,8 @@ PanelWindow {
         left: true
         right: true
     }
-    implicitHeight: Theme.barHeight + 720
-    exclusiveZone: Theme.barHeight
+    implicitHeight: Theme.barBottom + 720
+    exclusiveZone: Theme.reserve
     color: "transparent"
 
     // The keyboard while something is open, so an expansion opened from a key
@@ -131,6 +131,10 @@ PanelWindow {
 
         function onPoked(name) {
             bar.find(name)?.poke();
+        }
+
+        function onFlashed(name, kind) {
+            bar.find(name)?.showFlash(kind);
         }
     }
 

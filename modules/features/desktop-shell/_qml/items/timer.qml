@@ -43,24 +43,10 @@ BarItem {
             text: Countdown.format(Countdown.remaining)
         }
 
-        Rectangle {
+        Meter {
             width: parent.width
-            height: 4
-            radius: 2
-            color: Theme.track
-
-            Rectangle {
-                width: Countdown.length > 0 ? parent.width * Countdown.remaining / Countdown.length : 0
-                height: parent.height
-                radius: parent.radius
-                color: Theme.accent
-
-                Behavior on width {
-                    Spring {
-                        quick: true
-                    }
-                }
-            }
+            value: Countdown.length > 0 ? Countdown.remaining / Countdown.length : 0
+            tint: Theme.accent
         }
 
         ListRow {

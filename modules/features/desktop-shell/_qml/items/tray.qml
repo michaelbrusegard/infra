@@ -26,7 +26,7 @@ BarItem {
 
     name: "tray:" + entry.id
     pinOnClick: false
-    viewWidth: 250
+    viewWidth: 230
 
     onCurrentChanged: if (!current)
         root.stack = []
@@ -74,21 +74,22 @@ BarItem {
         Row {
             width: parent.width
             leftPadding: 4
-            bottomPadding: 4
-            spacing: 10
+            bottomPadding: 2
+            spacing: 8
 
             IconImage {
                 anchors.verticalCenter: parent.verticalCenter
-                implicitSize: 20
+                implicitSize: 16
                 source: root.entry.icon
             }
 
             Column {
                 anchors.verticalCenter: parent.verticalCenter
-                width: parent.width - 34
+                width: parent.width - 28
 
                 Label {
                     width: parent.width
+                    font.pixelSize: 12
                     font.weight: Font.DemiBold
                     text: root.title
                 }
@@ -108,6 +109,7 @@ BarItem {
 
         ListRow {
             width: parent.width
+            height: 26
             visible: root.stack.length > 0
             glyph: 0xF0141
             text: root.clean(root.stack[root.stack.length - 1]?.text ?? "")
@@ -135,12 +137,12 @@ BarItem {
                 }
 
                 width: parent.width
-                height: modelData.isSeparator ? 9 : 32
+                height: modelData.isSeparator ? 5 : 24
 
                 Rectangle {
                     anchors.verticalCenter: parent.verticalCenter
-                    x: 10
-                    width: parent.width - 20
+                    x: 8
+                    width: parent.width - 16
                     height: 1
                     visible: line.modelData.isSeparator
                     color: Theme.line
@@ -149,7 +151,7 @@ BarItem {
                 Rectangle {
                     anchors.fill: parent
                     visible: !line.modelData.isSeparator
-                    radius: 10
+                    radius: 7
                     color: (rowHover.hovered || activeFocus) && line.modelData.enabled ? Theme.hover : "transparent"
                     border.width: activeFocus ? 1 : 0
                     border.color: Theme.focusRing
@@ -171,16 +173,16 @@ BarItem {
                     Item {
                         id: lead
 
-                        x: 8
+                        x: 6
                         anchors.verticalCenter: parent.verticalCenter
-                        width: 18
-                        height: 18
+                        width: 14
+                        height: 14
 
                         Image {
                             anchors.fill: parent
                             visible: !line.toggle && line.modelData.icon !== ""
-                            sourceSize.width: 36
-                            sourceSize.height: 36
+                            sourceSize.width: 28
+                            sourceSize.height: 28
                             source: line.modelData.icon
                         }
 
@@ -188,7 +190,7 @@ BarItem {
                             anchors.centerIn: parent
                             visible: line.toggle
                             color: line.modelData.checkState === Qt.Checked ? Theme.accent : Theme.muted
-                            font.pixelSize: 15
+                            font.pixelSize: 12
                             code: {
                                 const on = line.modelData.checkState === Qt.Checked;
                                 if (line.modelData.buttonType === QsMenuButtonType.RadioButton)
@@ -200,10 +202,11 @@ BarItem {
 
                     Label {
                         anchors.left: lead.right
-                        anchors.leftMargin: 8
+                        anchors.leftMargin: 6
                         anchors.right: chevron.left
-                        anchors.rightMargin: 6
+                        anchors.rightMargin: 4
                         anchors.verticalCenter: parent.verticalCenter
+                        font.pixelSize: 12
                         color: line.modelData.enabled ? Theme.text : Theme.muted
                         text: root.clean(line.modelData.text)
                     }
@@ -212,10 +215,11 @@ BarItem {
                         id: chevron
 
                         anchors.right: parent.right
-                        anchors.rightMargin: 8
+                        anchors.rightMargin: 6
                         anchors.verticalCenter: parent.verticalCenter
                         visible: line.modelData.hasChildren
                         color: Theme.muted
+                        font.pixelSize: 12
                         code: 0xF0142
                     }
                 }

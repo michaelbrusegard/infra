@@ -13,6 +13,34 @@ Singleton {
     property Notification current: null
     property var history: []
     property int unseen: 0
+    property bool grouped: true
+    property var leaving: []
+
+    // History by app, newest first, for the grouped view.
+    readonly property var groups: {
+        const byApp = [];
+        for (const entry of root.history) {
+            const app = entry.appName || "Other";
+            let group = byApp.find(g => g.app === app);
+            if (!group) {
+                group = {
+                    app: app,
+                    entries: []
+                };
+                byApp.push(group);
+            }
+            group.entries.push(entry);
+        }
+        return byApp;
+    }
+
+    // Sync chatter from the OpenCloud client, which has no setting to turn
+    // it off. Its conflicts and errors still come through.
+    function quiet(notification) {
+        if (notification.urgency === NotificationUrgency.Critical || notification.appName !== "OpenCloud" || notification.summary !== "Sync Activity")
+            return false;
+        return !/conflict|could not be synced|error/i.test(notification.body);
+    }
 
     // History keeps plain copies: a notification object goes away once it closes.
     function archive(notification) {
@@ -33,12 +61,15 @@ Singleton {
         root.unseen += 1;
     }
 
-    function remove(key) {
-        root.history = root.history.filter(e => e.key !== key);
+    // Entries leave in two steps: they are marked, which the rows fold away,
+    // and drop out of the history once that has played.
+    function remove(keys) {
+        root.leaving = root.leaving.concat(keys);
+        drop.restart();
     }
 
     function clear() {
-        root.history = [];
+        root.remove(root.history.map(e => e.key));
         root.unseen = 0;
     }
 
@@ -98,6 +129,8 @@ Singleton {
         persistenceSupported: true
 
         onNotification: notification => {
+            if (root.quiet(notification))
+                return;
             if (root.dnd && notification.urgency !== NotificationUrgency.Critical) {
                 root.archive(notification);
                 return;
@@ -107,16 +140,30 @@ Singleton {
         }
     }
 
+    Timer {
+        id: drop
+
+        interval: 320
+        onTriggered: {
+            root.history = root.history.filter(e => !root.leaving.includes(e.key));
+            root.leaving = [];
+        }
+    }
+
     IpcHandler {
         target: "notifications"
 
         function toggleDnd(): void {
             root.dnd = !root.dnd;
-            Islands.poke("notifications");
+            Islands.flash("notifications", "dnd");
         }
 
         function dismiss(): void {
             root.dismissCurrent();
+        }
+
+        function clear(): void {
+            root.clear();
         }
     }
 }

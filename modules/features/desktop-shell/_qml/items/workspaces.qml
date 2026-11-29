@@ -45,7 +45,9 @@ BarItem {
             Component.onCompleted: born = true
 
             Behavior on width {
-                Spring {}
+                Spring {
+                    calm: true
+                }
             }
 
             Behavior on color {

@@ -22,12 +22,16 @@ Singleton {
     readonly property string mono: "GeistMono Nerd Font"
     readonly property string iconFont: "GeistMono Nerd Font"
 
-    // The windows' outer gap, so the islands line up with the windows and sit
-    // the same distance above them as windows sit apart.
+    // The windows' outer gap, so the islands line up with the windows' edges.
+    // Above and below, a full gap read larger than the gap between windows
+    // next to the 28 px pill, so the islands sit a pixel tighter there. The
+    // bar reserves only what Hyprland's outer gap does not already add.
     readonly property int gap: Config.gap
+    readonly property int edge: gap - 1
     readonly property int pill: 28
-    readonly property int barHeight: gap + pill
-    readonly property int radius: 20
+    readonly property int barBottom: edge + pill
+    readonly property int reserve: barBottom + edge - gap
+    readonly property int radius: 22
     readonly property int pad: 14
     readonly property int itemPad: 8
 
@@ -37,12 +41,16 @@ Singleton {
     // is gone before the incoming one arrives, so text never doubles.
     readonly property real spring: 3.5
     readonly property real damping: 0.32
+    readonly property real calmSpring: 4.5
+    readonly property real calmDamping: 0.5
     readonly property int fadeIn: 200
     readonly property int fadeOut: 80
     readonly property int fadeGap: 80
     readonly property int peekDelay: 90
     readonly property int leaveDelay: 220
     readonly property int alertTime: 1600
+    readonly property int flashTime: 1300
+    readonly property int settleTime: 900
 
     readonly property int fast: 160
     readonly property int smooth: 380

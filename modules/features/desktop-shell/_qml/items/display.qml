@@ -2,7 +2,7 @@ import QtQuick
 import qs
 
 // Screen brightness and the keyboard backlight. Keys and scrolling move them
-// at once; the write to the hardware catches up.
+// at once, shown inline in the pill; the write to the hardware catches up.
 BarItem {
     id: root
 
@@ -19,74 +19,34 @@ BarItem {
         code: Brightness.value > 0.5 ? 0xF00E0 : 0xF00DE
     }
 
+    flash: FlashLevel {
+        glyph: root.flashKind === "keyboard" ? 0xF030C : 0xF00E0
+        level: root.flashKind === "keyboard" ? Brightness.keyboard : Brightness.value
+        value: root.flashKind === "keyboard" ? (Brightness.keyboardLevel === 0 ? "Off" : Brightness.keyboardLevel + "/" + Brightness.keyboardMax) : Math.round(Brightness.value * 100) + "%"
+        off: root.flashKind === "keyboard" && Brightness.keyboardLevel === 0
+    }
+
     peek: Column {
         spacing: 8
 
-        Item {
-            width: parent.width
-            height: 16
-            visible: Brightness.available
-
-            Label {
-                x: 4
-                anchors.verticalCenter: parent.verticalCenter
-                color: Theme.subtext
-                font.pixelSize: 12
-                text: "Display"
-            }
-
-            Label {
-                anchors.right: parent.right
-                anchors.rightMargin: 4
-                anchors.verticalCenter: parent.verticalCenter
-                font.pixelSize: 12
-                font.weight: Font.DemiBold
-                font.features: {
-                    "tnum": 1
-                }
-                text: Math.round(Brightness.value * 100) + "%"
-            }
-        }
-
-        Slider {
+        VolumeRow {
             width: parent.width
             visible: Brightness.available
+            mutable: false
             glyph: 0xF00E0
-            value: Brightness.value
+            label: "Display"
+            level: Brightness.value
             onMoved: level => Brightness.set(level)
         }
 
-        Item {
-            width: parent.width
-            height: 16
-            visible: Brightness.keyboardAvailable
-
-            Label {
-                x: 4
-                anchors.verticalCenter: parent.verticalCenter
-                color: Theme.subtext
-                font.pixelSize: 12
-                text: "Keyboard"
-            }
-
-            Label {
-                anchors.right: parent.right
-                anchors.rightMargin: 4
-                anchors.verticalCenter: parent.verticalCenter
-                font.pixelSize: 12
-                font.weight: Font.DemiBold
-                font.features: {
-                    "tnum": 1
-                }
-                text: Brightness.keyboardLevel === 0 ? "Off" : Brightness.keyboardLevel + " / " + Brightness.keyboardMax
-            }
-        }
-
-        Slider {
+        VolumeRow {
             width: parent.width
             visible: Brightness.keyboardAvailable
+            mutable: false
             glyph: 0xF030C
-            value: Brightness.keyboard
+            label: "Keyboard"
+            level: Brightness.keyboard
+            value: Brightness.keyboardLevel === 0 ? "Off" : Brightness.keyboardLevel + " / " + Brightness.keyboardMax
             onMoved: level => Brightness.setKeyboard(Math.round(level * Brightness.keyboardMax))
         }
     }

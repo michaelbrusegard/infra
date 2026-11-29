@@ -12,9 +12,14 @@ Singleton {
     signal requested(string name, bool toggle)
     signal closeRequested
     signal poked(string name)
+    signal flashed(string name, string kind)
 
     function poke(name) {
         root.poked(name);
+    }
+
+    function flash(name, kind) {
+        root.flashed(name, kind);
     }
 
     IpcHandler {

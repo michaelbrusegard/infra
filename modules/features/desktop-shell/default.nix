@@ -83,7 +83,7 @@ let
           lib.makeBinPath [
             pkgs.coreutils
             pkgs.gawk
-            pkgs.gnused
+            pkgs.getconf
           ]
         }
         ${builtins.readFile ./sysinfo.sh}

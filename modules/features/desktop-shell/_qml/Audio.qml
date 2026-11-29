@@ -41,7 +41,7 @@ Singleton {
 
     function step(delta) {
         root.setVolume(root.volume + delta);
-        Islands.poke("sound");
+        Islands.flash("sound", "volume");
     }
 
     function toggleMute() {
@@ -50,7 +50,7 @@ Singleton {
         root.askedMuted = root.muted ? 0 : 1;
         sink.audio.muted = root.askedMuted === 1;
         settle.restart();
-        Islands.poke("sound");
+        Islands.flash("sound", "volume");
     }
 
     function setMicVolume(level) {
@@ -64,7 +64,7 @@ Singleton {
         if (!source?.audio)
             return;
         source.audio.muted = !source.audio.muted;
-        Islands.poke("sound");
+        Islands.flash("sound", "mic");
     }
 
     Timer {

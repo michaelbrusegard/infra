@@ -3,7 +3,8 @@ import QtQuick
 // One thing in the bar. Its children are the compact view in the island's
 // strip. Hovering shows `peek` under the strip; clicking pins it and adds
 // `panel` below, until a click elsewhere or Escape. `demanding` holds the
-// island on this item, `poke()` shows it for a moment, and an item that is not
+// island on this item, `poke()` shows it for a moment, `flash(kind)` shows the
+// one-line `flash` view inline in the stretched pill, and an item that is not
 // `shown` folds out of the strip.
 Item {
     id: root
@@ -16,6 +17,9 @@ Item {
     property int viewWidth: 280
     property Component peek
     property Component panel
+    property Component flash
+    property int flashWidth: 210
+    property string flashKind: ""
     default property alias content: compact.data
 
     readonly property bool current: island.current === root
@@ -29,6 +33,11 @@ Item {
 
     function poke() {
         island.poke(root);
+    }
+
+    function showFlash(kind) {
+        root.flashKind = kind;
+        island.flash(root);
     }
 
     width: born && shown ? compact.implicitWidth + Theme.itemPad * 2 : 0
@@ -50,7 +59,9 @@ Item {
     Component.onDestruction: island.unregister(root)
 
     Behavior on width {
-        Spring {}
+        Spring {
+            calm: true
+        }
     }
 
     HoverHandler {
@@ -69,15 +80,60 @@ Item {
         onWheel: wheel => root.scrolled(wheel.angleDelta.y / 120)
     }
 
-    Row {
-        id: compact
+    // Out of the way when the island's card does not cover it, and back once
+    // the shape has grown over it again.
+    Item {
+        id: presence
 
-        anchors.centerIn: parent
-        spacing: 6
-        opacity: !root.shown ? 0 : root.island.current && !root.current ? 0.45 : 1
+        anchors.fill: parent
+        opacity: 0
 
-        Behavior on opacity {
-            Fade {}
+        Appear {
+            target: presence
+            shown: root.shown && root.island.covers(root)
+            delay: 120
+        }
+
+        // Pinned to the left, so content that grows is revealed by the item
+        // widening instead of being cut on both sides while it springs.
+        Row {
+            id: compact
+
+            x: Theme.itemPad
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 6
+            opacity: root.island.current && !root.current ? 0.45 : 1
+
+            Behavior on opacity {
+                Fade {}
+            }
+        }
+    }
+
+    Item {
+        id: flashStage
+
+        readonly property bool wanted: root.island.flashTarget === root && root.island.flashing === root
+
+        parent: root.island.canvas
+        x: root.island.flashX(root)
+        y: Theme.edge
+        width: root.flashWidth
+        height: Theme.pill
+        opacity: 0
+        visible: opacity > 0
+
+        Appear {
+            target: flashStage
+            shown: flashStage.wanted
+        }
+
+        Loader {
+            anchors.fill: parent
+            anchors.leftMargin: root.island.side === "right" ? 12 : 4
+            anchors.rightMargin: root.island.side === "right" ? 4 : 12
+            active: root.flash !== null && (flashStage.wanted || flashStage.visible)
+            sourceComponent: root.flash
         }
     }
 
@@ -88,7 +144,7 @@ Item {
         id: stage
 
         readonly property real targetHeight: 6 + peekHolder.height + panelHolder.height + Theme.pad
-        readonly property bool wanted: root.current
+        readonly property bool wanted: root.current && root.island.target === root
 
         // Up and down walk the controls like Tab and Shift+Tab.
         function walk(forward) {
@@ -100,7 +156,7 @@ Item {
 
         parent: root.island.canvas
         x: root.island.stageX(root)
-        y: Theme.gap + Theme.pill
+        y: Theme.barBottom
         width: root.island.stageWidth(root)
         height: targetHeight
         opacity: 0

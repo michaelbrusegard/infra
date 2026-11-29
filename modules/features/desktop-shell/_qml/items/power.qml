@@ -78,6 +78,13 @@ BarItem {
         text: Math.round(root.level * 100) + "%"
     }
 
+    flash: FlashLevel {
+        glyph: root.flashKind === "gaming" ? 0xF0297 : 0xF0176
+        label: root.flashKind === "gaming" ? "Gaming mode" : "Keep awake"
+        value: (root.flashKind === "gaming" ? Session.gaming : Session.keepAwake) ? "On" : "Off"
+        off: !(root.flashKind === "gaming" ? Session.gaming : Session.keepAwake)
+    }
+
     peek: Column {
         spacing: 4
 
