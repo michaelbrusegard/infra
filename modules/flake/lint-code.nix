@@ -8,8 +8,6 @@
     let
       shellScripts =
         map (name: "gitops/espresso/apps/hermes-agent/scripts/${name}") [
-          "android"
-          "android-companion"
           "browser-support"
         ]
         ++ [

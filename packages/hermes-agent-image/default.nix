@@ -42,6 +42,8 @@ let
     pythonPackages.youtube-transcript-api
   ]);
 
+  mobileMcp = pkgs.callPackage ./mobile-mcp.nix { };
+
   nodeTools = pkgs.buildNpmPackage {
     pname = "hermes-agent-node-tools";
     version = "1.0.0";
@@ -82,6 +84,7 @@ let
       kubectl
       kubernetes-helm
       libreoffice-fresh
+      mobileMcp
       netcat
       nodejs-slim
       ocrmypdf

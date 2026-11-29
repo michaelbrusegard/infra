@@ -12,18 +12,12 @@ resources:
   - statefulset.yaml
   - services.yaml
   - httproute.yaml
-  - monitoring.yaml
   - network-policy.yaml
 
 configMapGenerator:
   - name: hermes-agent-skills
     namespace: hermes-agent
     files:
-      - android=scripts/android
-      - android-companion=scripts/android-companion
-      - android-companion.py=scripts/android-companion.py
-      - android.py=scripts/android.py
-      - android-automation-skill.md=skills/android-automation/SKILL.md
       - browser-support=scripts/browser-support
       - browser-support.py=scripts/browser-support.py
       - browser-navigation-skill.md=skills/browser-navigation/SKILL.md

@@ -212,11 +212,11 @@ jobs:
 
           if os.environ["ROLLOUT_AGENT_IMAGE"] == "true":
               content, agent_replacements = re.subn(
-                  r"(?m)^(\s*- name: (?:gateway|android-companion)\n\s*image:)\s*(.*)$",
+                  r"(?m)^(\s*- name: gateway\n\s*image:)\s*(.*)$",
                   pin(agent_image, os.environ["AGENT_DIGEST"]),
                   content,
               )
-              if agent_replacements != 2:
+              if agent_replacements != 1:
                   raise SystemExit("Failed to update Hermes Agent image reference")
           content, browser_replacements = re.subn(
               r"(?m)^(\s*- name: (?:browser|android-viewer)\n\s*image:)\s*(.*)$",

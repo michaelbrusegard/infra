@@ -20,11 +20,9 @@ mkdir -p "$smoke_root/browser-policies"
 mkdir -p "$smoke_root/browser-profile/policies/managed"
 mkdir -p "$smoke_root/browser-profile/extensions-unpacked/hermes-smoke"
 install -m 0755 \
-  gitops/espresso/apps/hermes-agent/scripts/android \
   gitops/espresso/apps/hermes-agent/scripts/browser-support \
   "$smoke_root/agent-scripts/"
 install -m 0644 \
-  gitops/espresso/apps/hermes-agent/scripts/android.py \
   gitops/espresso/apps/hermes-agent/scripts/browser-support.py \
   gitops/espresso/apps/hermes-agent/tests/browser_refs_smoke.py \
   gitops/espresso/apps/hermes-agent/tests/delegation_profiles_smoke.py \
@@ -51,6 +49,16 @@ for binary in ffmpeg flux gh helm himalaya jq jupyter kubectl magick node ocrmyp
   docker run --rm --entrypoint "$binary" "$AGENT_IMAGE_REF:nix" --help >/dev/null
 done
 docker run --rm --entrypoint agent-browser "$AGENT_IMAGE_REF:nix" --version | grep --fixed-strings 'agent-browser 0.35.0'
+docker run --rm --interactive --tmpfs /tmp:rw,mode=1777 --env HOME=/tmp \
+  --env MOBILECLI_HOME=/tmp/mobilecli --entrypoint bash "$AGENT_IMAGE_REF:nix" -c '
+  {
+    printf "%s\n" \
+      "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{},\"clientInfo\":{\"name\":\"smoke\",\"version\":\"0\"}}}" \
+      "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}" \
+      "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}"
+    sleep 10
+  } | timeout 30 mobile-mcp | grep --quiet mobile_list_elements_on_screen
+'
 docker run --rm --tmpfs /tmp:rw,mode=1777 --env HOME=/tmp --entrypoint soffice "$AGENT_IMAGE_REF:nix" --version
 docker run --rm --entrypoint python3 "$AGENT_IMAGE_REF:nix" -c '
 import defusedxml
@@ -79,7 +87,6 @@ docker run --rm \
   --volume "$smoke_root/agent-scripts:/opt/data/scripts:ro" \
   --entrypoint bash "$AGENT_IMAGE_REF:nix" -c '
   browser-support --help >/dev/null
-  android --help >/dev/null
 '
 docker run --rm --entrypoint node "$AGENT_IMAGE_REF:nix" -e '
 for (const name of ["pptxgenjs", "react", "react-dom/server", "react-icons/fa", "sharp"]) {

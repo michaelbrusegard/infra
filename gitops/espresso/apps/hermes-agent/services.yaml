@@ -42,9 +42,6 @@ spec:
     - name: adb
       port: 5555
       targetPort: android-adb
-    - name: companion
-      port: 8777
-      targetPort: android-api
     - name: viewer
       port: 6080
       targetPort: viewer-auth

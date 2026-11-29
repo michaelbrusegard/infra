@@ -12,9 +12,6 @@ HOST_ADDRESS=10.231.0.1
 GUEST_ADDRESS=10.231.0.2
 SERIAL=127.0.0.1:5555
 STATUS_FILE=$STATE/status/launcher.json
-ACCESSIBILITY_STATUS_FILE=$STATE/status/accessibility.json
-ACCESSIBILITY_PACKAGE=com.hermes.agent.accessibility
-ACCESSIBILITY_SERVICE=$ACCESSIBILITY_PACKAGE/.HermesAccessibilityService
 VNC_PACKAGE=net.christianbeier.droidvnc_ng
 TOKEN_FILE=$STATE/companion/auth-token
 
@@ -22,12 +19,6 @@ write_status() {
   printf '{"state":"%s","updated_at":"%s","release":"%s"}\n' \
     "$1" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(cat /opt/android-image/release)" >"$STATUS_FILE.tmp"
   mv "$STATUS_FILE.tmp" "$STATUS_FILE"
-}
-
-write_accessibility_status() {
-  printf '{"state":"%s","detail":"%s","updated_at":"%s"}\n' \
-    "$1" "$2" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >"$ACCESSIBILITY_STATUS_FILE.tmp"
-  mv "$ACCESSIBILITY_STATUS_FILE.tmp" "$ACCESSIBILITY_STATUS_FILE"
 }
 
 device_shell() {
@@ -81,53 +72,15 @@ enable_viewer() {
     --ei $VNC_PACKAGE.EXTRA_PORT 5900 --ef $VNC_PACKAGE.EXTRA_SCALING 0.5 --ez $VNC_PACKAGE.EXTRA_VIEW_ONLY false >/dev/null
 }
 
-enable_companion() {
-  apk=$(find "$APKS" -maxdepth 1 -name 'HermesAccessibility-*.apk' | head -1)
-  version=${apk##*/HermesAccessibility-}
-  version=${version%.apk}
-  installed=$(device_shell dumpsys package $ACCESSIBILITY_PACKAGE 2>/dev/null |
-    sed -n 's/^ *versionName=//p' | head -1 | tr -d '\r')
-  if [ "$installed" != "$version" ]; then
-    adb -s $SERIAL install -r -g "$apk" >/dev/null || {
-      write_accessibility_status degraded install-failed
-      return 1
-    }
-  fi
-  adb -s $SERIAL push "$APKS/hermes-clipboard.jar" /data/local/tmp/hermes-clipboard.jar >/dev/null
-
-  enable_accessibility_service $ACCESSIBILITY_SERVICE
-
-  if [ ! -s "$TOKEN_FILE" ]; then
-    write_accessibility_status degraded missing-auth-token
-    return 1
-  fi
-  token=$(tr -d '\r\n' <"$TOKEN_FILE")
-  device_shell am broadcast --receiver-foreground \
-    -a $ACCESSIBILITY_PACKAGE.CONFIGURE -n $ACCESSIBILITY_PACKAGE/.ConfigReceiver \
-    --es token "$token" >/dev/null
-
-  tries=0
-  while [ $tries -lt 30 ]; do
-    if printf '{"op":"health","token":"%s"}\n' "$token" |
-      device_shell nc -w 2 127.0.0.1 8765 2>/dev/null | grep -q '"ok":true'; then
-      write_accessibility_status ready connected
-      return 0
-    fi
-    tries=$((tries + 1))
-    sleep 1
-  done
-  write_accessibility_status degraded socket-unavailable
-  return 1
-}
-
 supervise() {
   until booted; do
     sleep 2
   done
   write_status running
   configure_device || true
+  # The accessibility companion this image used to install is gone.
+  device_shell pm uninstall com.hermes.agent.accessibility >/dev/null 2>&1 || true
   while :; do
-    enable_companion || true
     enable_viewer || true
     sleep 30
   done
@@ -154,8 +107,8 @@ mkdir -p "$DATA" "$BUNDLE" "$STATE/status" /root/.android
 chown 1000:1000 "$DATA"
 chmod 0771 "$DATA"
 rm -rf "$STATE/android-home" "$STATE/android-home-migrations"
+rm -f "$STATE/status/accessibility.json"
 write_status starting
-write_accessibility_status starting waiting-for-boot
 
 cp "$STATE/adb/adbkey" "$STATE/adb/adbkey.pub" /root/.android/
 chmod 0600 /root/.android/adbkey

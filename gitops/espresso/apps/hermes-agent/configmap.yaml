@@ -208,6 +208,20 @@ data:
     terminal:
       backend: local
       cwd: /opt/data/workspace
+
+    mcp_servers:
+      mobile:
+        command: mobile-mcp
+        env:
+          ANDROID_SERIAL: 127.0.0.1:5555
+          ADB_VENDOR_KEYS: /opt/android/adb
+          MOBILECLI_HOME: /tmp/mobilecli
+        tools:
+          exclude:
+            - mobile_login_to_cloud_provider
+            - mobile_list_remote_devices
+            - mobile_allocate_remote_device
+            - mobile_release_remote_device
   AGENTS.md: |
     # Hermes
 

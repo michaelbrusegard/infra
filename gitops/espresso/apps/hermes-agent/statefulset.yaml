@@ -114,16 +114,11 @@ spec:
             - |
               mkdir -p /opt/data/workspace /opt/data/scripts /opt/data/skills
               mkdir -p /opt/browser-files
-              mkdir -p /opt/data/skills/android-automation /opt/data/skills/browser-navigation /opt/data/skills/browser-support
+              mkdir -p /opt/data/skills/browser-navigation /opt/data/skills/browser-support
               install -m 0644 /bootstrap-config/config.yaml /opt/data/config.yaml
               install -m 0644 /bootstrap-config/AGENTS.md /opt/data/workspace/AGENTS.md
-              rm -rf /opt/data/hindsight /opt/data/plugins/response-polish /opt/data/skills/mealie /opt/data/skills/media /opt/data/skills/healthlog /opt/data/skills/cluster-access /opt/data/skills/data-science/jupyter-live-kernel
-              rm -f /opt/data/scripts/daily-digest.py /opt/data/scripts/healthlog /opt/data/scripts/healthlog.py /opt/data/scripts/mealie /opt/data/scripts/mealie.py /opt/data/scripts/media /opt/data/scripts/media.py
-              install -m 0755 /bootstrap-skills/android /opt/data/scripts/android
-              install -m 0755 /bootstrap-skills/android-companion /opt/data/scripts/android-companion
-              install -m 0644 /bootstrap-skills/android-companion.py /opt/data/scripts/android-companion.py
-              install -m 0644 /bootstrap-skills/android.py /opt/data/scripts/android.py
-              install -m 0644 /bootstrap-skills/android-automation-skill.md /opt/data/skills/android-automation/SKILL.md
+              rm -rf /opt/data/hindsight /opt/data/plugins/response-polish /opt/data/skills/mealie /opt/data/skills/media /opt/data/skills/healthlog /opt/data/skills/cluster-access /opt/data/skills/data-science/jupyter-live-kernel /opt/data/skills/android-automation
+              rm -f /opt/data/scripts/daily-digest.py /opt/data/scripts/healthlog /opt/data/scripts/healthlog.py /opt/data/scripts/mealie /opt/data/scripts/mealie.py /opt/data/scripts/media /opt/data/scripts/media.py /opt/data/scripts/android /opt/data/scripts/android.py /opt/data/scripts/android-companion /opt/data/scripts/android-companion.py
               install -m 0755 /bootstrap-skills/browser-support /opt/data/scripts/browser-support
               install -m 0644 /bootstrap-skills/browser-support.py /opt/data/scripts/browser-support.py
               install -m 0644 /bootstrap-skills/browser-navigation-skill.md /opt/data/skills/browser-navigation/SKILL.md
@@ -260,16 +255,10 @@ spec:
               value: /etc/chromium/policies/managed
             - name: ADB_VENDOR_KEYS
               value: /opt/android/adb
-            - name: ANDROID_ADB_ENDPOINT
-              value: 127.0.0.1:5555
             - name: ANDROID_SERIAL
               value: 127.0.0.1:5555
             - name: ANDROID_VIEW_URL
               value: https://android.asgard.michaelbrusegard.com/vnc.html?autoconnect=true&resize=scale&view_only=false&reconnect=true
-            - name: ANDROID_COMPANION_URL
-              value: http://127.0.0.1:8777
-            - name: ANDROID_COMPANION_TOKEN_FILE
-              value: /opt/android/companion/auth-token
             - name: API_SERVER_ENABLED
               value: "true"
             - name: API_SERVER_HOST
@@ -462,7 +451,6 @@ spec:
                 - |
                   adb connect 127.0.0.1:5555 >/dev/null 2>&1 || true
                   [ "$(adb -s 127.0.0.1:5555 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]
-                  grep -q '"state":"ready"' /opt/android/status/accessibility.json
             periodSeconds: 15
             timeoutSeconds: 10
           volumeMounts:
@@ -472,76 +460,6 @@ spec:
             # Android runs as a nested container with its own network and
             # device nodes, which needs every capability the node allows.
             privileged: true
-        - name: android-companion
-          image: ghcr.io/michaelbrusegard/hermes-agent:sha-b56387c4ed5d8126400479782a3d3a619465d3d8@sha256:c3ce919a863a71a70fcb7eb76c3f7e16367a9902bda64687babc7e034816a6ae
-          command:
-            - /opt/data/scripts/android-companion
-          env:
-            - name: ADB_VENDOR_KEYS
-              value: /opt/android/adb
-            - name: ANDROID_SERIAL
-              value: 127.0.0.1:5555
-            - name: ANDROID_COMPANION_LISTEN
-              value: 0.0.0.0:8777
-            - name: ANDROID_COMPANION_TOKEN_FILE
-              value: /opt/android/companion/auth-token
-            - name: BROWSER_FILES_ROOT
-              value: /opt/browser-files
-            - name: HOME
-              value: /tmp/home
-          ports:
-            - containerPort: 8777
-              name: android-api
-          resources:
-            requests:
-              memory: 128Mi
-              cpu: 50m
-            limits:
-              memory: 512Mi
-              cpu: 500m
-          startupProbe:
-            httpGet:
-              path: /healthz
-              port: android-api
-            periodSeconds: 5
-            timeoutSeconds: 3
-            failureThreshold: 60
-          livenessProbe:
-            httpGet:
-              path: /healthz
-              port: android-api
-            periodSeconds: 30
-            timeoutSeconds: 5
-          readinessProbe:
-            httpGet:
-              path: /readyz
-              port: android-api
-            periodSeconds: 10
-            timeoutSeconds: 5
-          volumeMounts:
-            - name: bootstrap-skills
-              mountPath: /bootstrap-skills
-            - name: data
-              mountPath: /opt/data
-              readOnly: true
-            - name: android-data
-              mountPath: /opt/android
-              readOnly: true
-            - name: browser-files
-              mountPath: /opt/browser-files
-            - name: android-companion-tmp
-              mountPath: /tmp
-          securityContext:
-            runAsNonRoot: true
-            runAsUser: 10000
-            runAsGroup: 10000
-            allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: true
-            seccompProfile:
-              type: RuntimeDefault
-            capabilities:
-              drop:
-                - ALL
         - name: android-viewer
           image: ghcr.io/michaelbrusegard/hermes-browser:sha-b56387c4ed5d8126400479782a3d3a619465d3d8@sha256:d68f414a50d11815a84b61363225f7b52b44852c1a2fcf9cfa87b33b00afaf0f
           command:
@@ -796,8 +714,6 @@ spec:
         - name: browser-tmp
           emptyDir: {}
         - name: android-viewer-tmp
-          emptyDir: {}
-        - name: android-companion-tmp
           emptyDir: {}
         - name: browser-shm
           emptyDir:

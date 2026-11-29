@@ -11,39 +11,6 @@ ADD --checksum=sha256:01af179347cbcd9c208b7f8171f7b21f6dd1d2f85bcd15e88caa51d5d7
     https://dl.google.com/android/repository/build-tools_r37_linux.zip /inputs/build-tools.zip
 RUN mkdir -p /sdk && unzip -q /inputs/build-tools.zip -d /sdk && mv /sdk/android-* /sdk/build-tools
 
-FROM tools AS companion
-ARG HERMES_ACCESSIBILITY_VERSION=1.0.0
-ARG HERMES_ACCESSIBILITY_VERSION_CODE=1
-ARG HERMES_ACCESSIBILITY_SIGNING_CERT_SHA256=384c4099c4ab6261fb5046f8f4b65723067d55e5bbbf97c895804d40e50a3f4f
-ADD --checksum=sha256:91d728fe501694798975078002f8fa9aa7dd23b4591015401b63b7d06ac528e9 \
-    https://android.googlesource.com/platform/build/+/045a3d6a3e359633a14853a5a5e1e4f2a11cbdae/target/product/security/testkey.pk8?format=TEXT \
-    /inputs/testkey.pk8.b64
-ADD --checksum=sha256:be3a20553271524b7f0dd5cb41c3c2fa2caa41fc5e18fa3f3806d497dd820ed3 \
-    https://android.googlesource.com/platform/build/+/045a3d6a3e359633a14853a5a5e1e4f2a11cbdae/target/product/security/testkey.x509.pem?format=TEXT \
-    /inputs/testkey.x509.pem.b64
-COPY hermes-android-companion /src
-# A build without the signing secrets, as a pull request's is, signs the
-# companion with the public AOSP test key instead.
-RUN --mount=type=secret,id=signing-key --mount=type=secret,id=signing-cert \
-    base64 -d /inputs/testkey.pk8.b64 >/inputs/testkey.pk8 && \
-    base64 -d /inputs/testkey.x509.pem.b64 >/inputs/testkey.x509.pem && \
-    if [ -s /run/secrets/signing-key ]; then \
-      cp /run/secrets/signing-key /inputs/testkey.pk8 && \
-      cp /run/secrets/signing-cert /inputs/testkey.x509.pem && \
-      python3 -c 'import base64, hashlib, sys; body = "".join(line for line in open(sys.argv[1]).read().splitlines() if "-----" not in line); sys.exit(hashlib.sha256(base64.b64decode(body)).hexdigest() != sys.argv[2])' \
-        /inputs/testkey.x509.pem "$HERMES_ACCESSIBILITY_SIGNING_CERT_SHA256"; \
-    fi && \
-    bash /src/build.sh /inputs/platform.zip /inputs/build-tools.zip /inputs/testkey.pk8 /inputs/testkey.x509.pem \
-      "$HERMES_ACCESSIBILITY_VERSION_CODE" "$HERMES_ACCESSIBILITY_VERSION" \
-      "/output/HermesAccessibility-$HERMES_ACCESSIBILITY_VERSION.apk" && \
-    unzip -q /inputs/platform.zip -d /sdk/platform && \
-    mkdir -p /work/classes /work/dex && \
-    javac --release 11 -classpath /sdk/platform/android-*/android.jar -d /work/classes \
-      /src/clipboard/com/hermes/agent/clipboard/Main.java && \
-    /sdk/build-tools/d8 --lib /sdk/platform/android-*/android.jar --min-api 30 --output /work/dex \
-      /work/classes/com/hermes/agent/clipboard/Main.class && \
-    zip -q -X -j /output/hermes-clipboard.jar /work/dex/classes.dex
-
 FROM tools AS google
 ADD --checksum=sha256:c67b9ba0ff5bc0eb6d046871bfa228af14d4d47b02f0cdae94f048e511b7566e \
     https://dl.google.com/android/repository/sys-img/google_apis/x86_64-35_r09.zip /inputs/google-apis.zip
@@ -101,7 +68,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     adb ca-certificates crun iproute2 iptables socat tini && \
     rm -rf /var/lib/apt/lists/*
 COPY --from=rootfs /rootfs/ /opt/android-image/rootfs/
-COPY --from=companion /output/ /opt/android-image/apks/
 ADD --checksum=sha256:8a1ed9aa09631290da91cb793e0517b0f20dc70239ac94ae6682cd94f91a4bad --chmod=0644 \
     https://apt.izzysoft.de/fdroid/repo/com.aurora.store_76.apk \
     /opt/android-image/apks/AuroraStore-4.8.4.apk

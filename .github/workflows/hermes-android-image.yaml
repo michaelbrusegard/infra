@@ -7,12 +7,10 @@ name: Hermes Android Image
       - main
     paths:
       - packages/hermes-android-image/**
-      - packages/hermes-android-companion/**
       - .github/workflows/hermes-android-image.yaml
   pull_request:
     paths:
       - packages/hermes-android-image/**
-      - packages/hermes-android-companion/**
       - .github/workflows/hermes-android-image.yaml
 
 concurrency:
@@ -53,27 +51,10 @@ jobs:
           docker system prune --all --force
 
       - name: Build image
-        env:
-          SIGNING_KEY_PK8_B64: ${{ secrets.HERMES_ANDROID_SIGNING_KEY_PK8_B64 }}
-          SIGNING_CERT_X509_PEM_B64: ${{ secrets.HERMES_ANDROID_SIGNING_CERT_X509_PEM_B64 }}
         run: |
-          secrets=()
-          if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
-            test -n "$SIGNING_KEY_PK8_B64"
-            test -n "$SIGNING_CERT_X509_PEM_B64"
-            (
-              umask 077
-              printf '%s' "$SIGNING_KEY_PK8_B64" | base64 --decode >"$RUNNER_TEMP/signing.pk8"
-              printf '%s' "$SIGNING_CERT_X509_PEM_B64" | base64 --decode >"$RUNNER_TEMP/signing.pem"
-            )
-            secrets=(
-              --secret "id=signing-key,src=$RUNNER_TEMP/signing.pk8"
-              --secret "id=signing-cert,src=$RUNNER_TEMP/signing.pem"
-            )
-          fi
           # The source host for the Android headers answers 503 under load.
           for attempt in 1 2 3; do
-            if docker build "${secrets[@]}" \
+            if docker build \
               --file packages/hermes-android-image/Dockerfile \
               --tag "$ANDROID_IMAGE_REF:ci" \
               packages; then
@@ -102,7 +83,7 @@ jobs:
           docker run --detach --name android --privileged \
             --volume "$state:/opt/android" "$ANDROID_IMAGE_REF:ci"
           for _ in $(seq 1 120); do
-            if sudo grep -q '"state":"ready"' "$state/status/accessibility.json" 2>/dev/null; then
+            if docker exec android sh -c 'adb connect 127.0.0.1:5555 >/dev/null 2>&1; [ "$(adb -s 127.0.0.1:5555 shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]'; then
               docker exec android adb -s 127.0.0.1:5555 shell getprop ro.build.fingerprint
               docker stop --time 40 android
               test "$(docker inspect --format '{{.State.ExitCode}}' android)" = 143
