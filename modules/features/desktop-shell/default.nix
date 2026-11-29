@@ -7,6 +7,20 @@ let
   # the shell drives. Hyprland binds call it by name.
   mkCapture =
     pkgs:
+    let
+      # slurp has no config file. These flags give the region picker the
+      # shell's look: the screen dims to black, and the selection is outlined
+      # in the accent with its size in the shell's mono font.
+      slurp = pkgs.writeShellScriptBin "slurp" ''
+        exec ${pkgs.lib.getExe pkgs.slurp} \
+          -b '#00000066' \
+          -s '#00000000' \
+          -c '${palette.colors.${palette.accent}}ff' \
+          -B '#ffffff12' \
+          -F 'GeistMono Nerd Font' \
+          "$@"
+      '';
+    in
     pkgs.writeShellApplication {
       name = "screen-capture";
       runtimeInputs = with pkgs; [

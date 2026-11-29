@@ -55,6 +55,7 @@
 
   flake.modules.homeManager.hyprland =
     {
+      config,
       pkgs,
       lib,
       osConfig,
@@ -222,6 +223,46 @@
         persistence.${homePersistenceRoot}.directories = [ ".config/netbird" ];
       };
 
+      # Wayscriber's status bar and help screen in the shell's look. Its
+      # toolbars and menus have fixed colours. It writes this file when a
+      # toolbar is pinned or a preset saved; those changes only last until the
+      # daemon restarts, which the ephemeral home already did to them.
+      xdg.configFile."wayscriber/config.toml".source =
+        let
+          rgba =
+            hexColor: alpha:
+            map (i: lib.fromHexString (builtins.substring i 2 (lib.removePrefix "#" hexColor)) / 255.0) [
+              0
+              2
+              4
+            ]
+            ++ [ alpha ];
+          black = [
+            0.0
+            0.0
+            0.0
+            1.0
+          ];
+        in
+        (pkgs.formats.toml { }).generate "wayscriber-config.toml" {
+          ui.status_bar_style = {
+            bg_color = black;
+            text_color = rgba colors.text 1.0;
+          };
+          ui.help_overlay_style = {
+            font_family = "Geist";
+            bg_color = black;
+            border_color = [
+              1.0
+              1.0
+              1.0
+              0.08
+            ];
+            border_width = 1.0;
+            text_color = rgba colors.text 1.0;
+          };
+        };
+
       systemd.user.services = {
         # Kept running so the draw-on-screen key shows the overlay at once.
         wayscriber = {
@@ -229,6 +270,7 @@
             Description = "Wayscriber screen annotation";
             PartOf = [ "graphical-session.target" ];
             After = [ "graphical-session.target" ];
+            X-Restart-Triggers = [ "${config.xdg.configFile."wayscriber/config.toml".source}" ];
           };
           Service = {
             ExecStart = "${lib.getExe pkgs.wayscriber} --daemon --no-tray";
