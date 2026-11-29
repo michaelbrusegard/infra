@@ -7,6 +7,19 @@ or fake release published a week early gets downloaded. This job removes
 and blocklists queued or pending releases for episodes that air more than
 MARGIN from now. The margin absorbs wrong air times in the metadata and
 broadcasts that precede the streaming release.
+
+This is best-effort cleanup, not a grab-time check. The torrent delay
+profile holds a release pending for two hours after it was published, so a
+fake that Sonarr first sees later than that goes straight to the client and
+can be imported before the next run.
+
+Sonarr removes a pending release together with every pending release of the
+same series that parsed to the same season and episode numbers, which for
+absolute-numbered anime can include releases of episodes that have aired,
+among them fallback releases Sonarr hides from the queue. A pending release
+is therefore left alone while its series has a queue item or a monitored
+episode without a file that airs within MARGIN; once grabbed, it is removed
+as a download.
 """
 
 import json
@@ -31,12 +44,22 @@ def request(method: str, path: str, params: dict | None = None):
         return json.loads(payload) if payload else {}
 
 
-def early(record: dict, now: datetime) -> datetime | None:
-    aired = (record.get("episode") or {}).get("airDateUtc")
+def early(aired: str | None, now: datetime) -> datetime | None:
     if not aired:
         return None
     airs = datetime.fromisoformat(aired)
     return airs if airs - now > MARGIN else None
+
+
+def due(series_id: int, now: datetime) -> bool:
+    episodes = request("GET", "episode", {"seriesId": series_id})
+    return any(
+        e["monitored"]
+        and not e["hasFile"]
+        and e.get("airDateUtc")
+        and early(e["airDateUtc"], now) is None
+        for e in episodes
+    )
 
 
 def main() -> int:
@@ -46,14 +69,28 @@ def main() -> int:
         "queue",
         {"pageSize": 1000, "includeEpisode": "true", "includeSeries": "true"},
     )
+    records = queue["records"]
+    airs = {
+        r["id"]: early((r.get("episode") or {}).get("airDateUtc"), now) for r in records
+    }
+    guarded = {r["seriesId"]: True for r in records if airs[r["id"]] is None}
     removed = set()
-    for record in queue["records"]:
-        airs = early(record, now)
-        if airs is None:
+    count = 0
+    for record in records:
+        if airs[record["id"]] is None:
             continue
-        download = record.get("downloadId") or record["title"]
+        download = record.get("downloadId")
         if download in removed:
             continue
+        series_id = record["seriesId"]
+        if not download:
+            if series_id not in guarded:
+                guarded[series_id] = due(series_id, now)
+            if guarded[series_id]:
+                print(
+                    f"skipped pending {record['title']}: series has episodes due or queued"
+                )
+                continue
         try:
             request(
                 "DELETE",
@@ -67,15 +104,18 @@ def main() -> int:
         except urllib.error.HTTPError as error:
             if error.code != 404:
                 raise
-        removed.add(download)
+            continue
+        if download:
+            removed.add(download)
+        count += 1
         series = (record.get("series") or {}).get("title", record.get("seriesId"))
         episode = record["episode"]
         print(
             f"removed {record['title']} ({record['status']}): {series} "
             f"S{episode['seasonNumber']:02d}E{episode['episodeNumber']:02d} "
-            f"airs {airs.isoformat()}"
+            f"airs {airs[record['id']].isoformat()}"
         )
-    print(f"checked {len(queue['records'])} queue items, removed {len(removed)}")
+    print(f"checked {len(records)} queue items, removed {count}")
     return 0
 
 
