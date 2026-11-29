@@ -39,6 +39,11 @@
 
       systemd.sleep.settings.Sleep.HibernateMode = "shutdown";
 
+      # btop reads the RX 6800 XT through ROCm SMI.
+      home-manager.sharedModules = [
+        { programs.btop.package = pkgs.btop.override { rocmSupport = true; }; }
+      ];
+
       hardware = {
         enableRedistributableFirmware = true;
         cpu.amd.updateMicrocode = true;

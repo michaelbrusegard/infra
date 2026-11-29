@@ -3,10 +3,12 @@
     {
       pkgs,
       lib,
+      osConfig,
       homePersistenceRoot ? null,
       ...
     }:
     let
+      nvidia = osConfig.hardware.nvidia;
       opencloudClient = pkgs.symlinkJoin {
         name = "${pkgs.opencloud-desktop.pname}-portal-dialogs";
         paths = [ pkgs.opencloud-desktop ];
@@ -35,6 +37,30 @@
           sha256 = old.src.outputHash;
         };
       });
+      # Cycles needs CUDA kernels built in to see an NVIDIA GPU. No cache has
+      # this build, so compile kernels only for the host's cudaCapabilities.
+      # With PRIME offload, the viewport and EEVEE go to the NVIDIA GPU too.
+      blenderLinux =
+        if nvidia.enabled then
+          (pkgs.blender.override { cudaSupport = true; }).overrideAttrs (old: {
+            cmakeFlags = old.cmakeFlags ++ [
+              (lib.cmakeFeature "CYCLES_CUDA_BINARIES_ARCH" (
+                lib.concatStringsSep ";" pkgs.cudaPackages.flags.realArches
+              ))
+            ];
+            postFixup =
+              old.postFixup
+              + lib.optionalString nvidia.prime.offload.enable ''
+                wrapProgram $out/bin/blender \
+                  --set __NV_PRIME_RENDER_OFFLOAD 1 \
+                  --set __NV_PRIME_RENDER_OFFLOAD_PROVIDER NVIDIA-G0 \
+                  --set __GLX_VENDOR_LIBRARY_NAME nvidia \
+                  --set __VK_LAYER_NV_optimus NVIDIA_only
+              '';
+          })
+        else
+          # The other Linux desktops have AMD GPUs. The HIP build is in the cache.
+          pkgs.blender.override { rocmSupport = true; };
     in
     {
       home = {
@@ -58,7 +84,7 @@
 
             transmission_4-gtk
             bitwarden-desktop
-            blender
+            blenderLinux
             betaflight-configurator
             opencloudClient
           ]

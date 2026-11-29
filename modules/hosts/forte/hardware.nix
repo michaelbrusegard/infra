@@ -50,6 +50,14 @@
     {
       security.protectKernelImage = lib.mkForce false;
 
+      # RTX 5080 Laptop GPU. CUDA builds only compile kernels for this.
+      nixpkgs.config.cudaCapabilities = [ "12.0" ];
+
+      # btop reads the RTX 5080 through NVML, which it finds on the driver runpath.
+      home-manager.sharedModules = [
+        { programs.btop.package = pkgs.btop.override { cudaSupport = true; }; }
+      ];
+
       boot = {
         initrd = {
           availableKernelModules = [
