@@ -35,16 +35,18 @@
           '';
         };
 
+        # timedated swaps the symlink in with a rename, which a watch on
+        # /etc/localtime itself never sees, so the folder is watched.
         systemd.paths.save-timezone = {
           wantedBy = [ "multi-user.target" ];
-          pathConfig.PathChanged = "/etc/localtime";
+          pathConfig.PathChanged = "/etc";
         };
         systemd.services.save-timezone = {
           description = "Remember the time zone";
           serviceConfig.Type = "oneshot";
           script = ''
             zone=$(${timedatectl} show --property=Timezone --value)
-            if [ -n "$zone" ]; then
+            if [ -n "$zone" ] && [ "$zone" != "$(cat ${dir}/zone 2>/dev/null)" ]; then
               mkdir -p ${dir}
               printf '%s\n' "$zone" > ${dir}/zone
             fi
