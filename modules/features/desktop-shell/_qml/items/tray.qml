@@ -48,10 +48,12 @@ BarItem {
 
         // Each open level keeps its own opener, so the entries of the menus
         // above stay alive while a submenu shows.
+        // Let go while the card is closed, so the app gets asked for fresh
+        // entries the next time it opens.
         QsMenuOpener {
             id: top
 
-            menu: root.entry.menu
+            menu: root.current ? root.entry.menu : null
         }
 
         Instantiator {

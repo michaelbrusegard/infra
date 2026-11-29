@@ -124,11 +124,15 @@ BarItem {
                 x: elapsed.width + 4
                 width: parent.width - elapsed.width - remaining.width - 8
                 live: false
-                enabled: root.player?.canSeek ?? false
+                // Without a length Quickshell reports the position as one, and
+                // without position support it refuses the seek.
+                readonly property bool known: root.player?.lengthSupported ?? false
+
+                enabled: known && (root.player?.canSeek ?? false) && root.player.positionSupported
                 step: 5 / Math.max(1, root.player?.length ?? 1)
-                value: (root.player?.length ?? 0) > 0 ? (root.player?.position ?? 0) / root.player.length : 0
+                value: known && root.player.length > 0 ? root.player.position / root.player.length : 0
                 onCommitted: level => {
-                    if (root.player?.canSeek)
+                    if (enabled)
                         root.player.position = level * root.player.length;
                 }
             }

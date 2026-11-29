@@ -49,6 +49,9 @@ BarItem {
 
     onCurrentChanged: if (current)
         Notifs.unseen = 0
+    // The next toast gets its own time, not what was left of the last one.
+    onNotificationChanged: if (expiry.running)
+        expiry.restart()
 
     SystemClock {
         id: clock
@@ -57,6 +60,8 @@ BarItem {
     }
 
     Timer {
+        id: expiry
+
         interval: {
             const n = root.notification;
             return n && n.expireTimeout > 0 ? n.expireTimeout : 5000;

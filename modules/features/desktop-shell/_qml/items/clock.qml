@@ -37,8 +37,12 @@ BarItem {
     }
 
     function loadMonth() {
-        if (!Agenda.available || month.running)
+        if (!Agenda.available)
             return;
+        if (month.running) {
+            month.stale = true;
+            return;
+        }
         const last = root.days[root.days.length - 1];
         month.command = [Config.agenda, "events", Qt.formatDate(root.days[0], "yyyy-MM-dd"), Qt.formatDate(new Date(last.getFullYear(), last.getMonth(), last.getDate() + 1), "yyyy-MM-dd")];
         month.running = true;
@@ -151,6 +155,14 @@ BarItem {
 
     Process {
         id: month
+
+        // Paged again while fetching, so the range shown is fetched next.
+        property bool stale: false
+
+        onExited: if (stale) {
+            stale = false;
+            root.loadMonth();
+        }
 
         stdout: StdioCollector {
             onStreamFinished: {
