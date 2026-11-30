@@ -113,6 +113,7 @@ spec:
             - -ec
             - |
               mkdir -p /opt/data/workspace /opt/data/scripts /opt/data/skills
+              mkdir -p /opt/data/.config/ardia
               mkdir -p /opt/browser-files
               install -m 0644 /bootstrap-config/config.yaml /opt/data/config.yaml
               install -m 0644 /bootstrap-config/AGENTS.md /opt/data/workspace/AGENTS.md
@@ -243,8 +244,11 @@ spec:
               value: https://browser.asgard.michaelbrusegard.com/vnc.html?autoconnect=true&resize=scale&view_only=false&reconnect=true
             - name: HERMES_ALLOW_PRIVATE_URLS
               value: "true"
-            - name: ARDIA_DATA_DIR
-              value: /opt/browser/ardia
+            # Ardia's control socket needs the agent to see the browser's
+            # processes, which would also let the browser read the agent's
+            # environment, so the agent drives it over DevTools instead.
+            - name: ARDIA_PORT
+              value: "9222"
             - name: DO_NOT_TRACK
               value: "1"
             - name: ADB_VENDOR_KEYS
@@ -299,8 +303,6 @@ spec:
               mountPath: /opt/data
             - name: browser-files
               mountPath: /opt/browser-files
-            - name: browser-profile
-              mountPath: /opt/browser
             - name: android-data
               mountPath: /opt/android
               readOnly: true
@@ -337,18 +339,20 @@ spec:
           startupProbe:
             exec:
               command:
-                - test
-                - -S
-                - /opt/browser/ardia/ArdiaControl.sock
+                - curl
+                - --fail
+                - --silent
+                - http://127.0.0.1:9222/json/version
             periodSeconds: 5
             timeoutSeconds: 3
             failureThreshold: 24
           livenessProbe:
             exec:
               command:
-                - test
-                - -S
-                - /opt/browser/ardia/ArdiaControl.sock
+                - curl
+                - --fail
+                - --silent
+                - http://127.0.0.1:9222/json/version
             periodSeconds: 30
             timeoutSeconds: 5
           readinessProbe:
