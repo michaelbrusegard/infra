@@ -28,6 +28,22 @@
       };
       cli = app: if isDarwin then pkgs."${app}-cli" else pkgs.${app};
 
+      # TODO: drop once https://github.com/storytold/vectorcraft/releases/tag/v0.25.0
+      # is back. The cask moved to 0.25.0 after upstream pulled that release.
+      vectorcraft024 = pkgs.brewCasks.vectorcraft.overrideAttrs {
+        version = "0.24.1";
+        src = pkgs.fetchurl {
+          url = "https://github.com/storytold/vectorcraft/releases/download/v0.24.1/vectorcraft-0.24.1-macos-universal.dmg";
+          sha256 = "8dee5996b0d95fc0a8bc8b9d95cac24834a623cb08036a0cea8bb6c0e974caad";
+        };
+      };
+      cask =
+        app:
+        if app == "vectorcraft" && pkgs.brewCasks.vectorcraft.version == "0.25.0" then
+          vectorcraft024
+        else
+          pkgs.brewCasks.${app};
+
       # The gateway reads this list before every call and serves only the
       # apps in it; agents keep one small entry and the apps stay out of
       # context until asked for.
@@ -94,7 +110,7 @@
           pkgs.craft-ai-mcp
         ]
         ++ lib.mapAttrsToList (app: _: cli app) apps
-        ++ lib.optionals isDarwin (lib.mapAttrsToList (app: _: pkgs.brewCasks.${app}) apps);
+        ++ lib.optionals isDarwin (lib.mapAttrsToList (app: _: cask app) apps);
       }
       // lib.optionalAttrs (homePersistenceRoot != null) {
         persistence.${homePersistenceRoot}.directories = [
