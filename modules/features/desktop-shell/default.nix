@@ -250,7 +250,7 @@ in
         session = [ ];
         capture = lib.getExe capture;
         agenda = lib.getExe agenda;
-        fleet = lib.getExe pkgs.fleet;
+        fleet = lib.optionalString config.local.fleet.enable (lib.getExe pkgs.fleet);
         inherit (config.local.desktopShell) bar worldClocks;
         chargeLimit = osConfig.local.battery.chargeLimit or 100;
         nvidiaSmi = lib.optionalString osConfig.hardware.nvidia.enabled (

@@ -14,6 +14,8 @@
 
     local.battery.chargeLimit = 80;
 
+    home-manager.sharedModules = [ { local.fleet.enable = true; } ];
+
     system.stateVersion = "26.05";
   };
 }
