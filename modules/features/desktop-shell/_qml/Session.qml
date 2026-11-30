@@ -29,6 +29,20 @@ Singleton {
         power.exec([Config.systemctl, Config.sleep]);
     }
 
+    function restart() {
+        power.exec([Config.systemctl, "reboot"]);
+    }
+
+    function shutDown() {
+        power.exec([Config.systemctl, "poweroff"]);
+    }
+
+    // Through the session units, as uwsm asks: exiting Hyprland itself pulls
+    // the compositor out from under the apps before they are stopped.
+    function logOut() {
+        power.exec([Config.systemctl, "--user", "stop", "--no-block", "wayland-wm@*.service"]);
+    }
+
     // A closed lid only sleeps on battery with no other screen to work on.
     function lidClosed() {
         root.lock();

@@ -30,12 +30,60 @@ BarItem {
         }
     ]
     readonly property var profile: profiles.find(p => p.profile === PowerProfiles.profile) ?? profiles[1]
+    // The ones with a `confirm` undo the session, so they take a second
+    // click within three seconds.
+    readonly property var actions: [
+        {
+            glyph: 0xF033E,
+            label: "Lock",
+            act: () => Session.lock()
+        },
+        {
+            glyph: 0xF04B2,
+            label: "Sleep",
+            act: () => Session.sleep()
+        },
+        {
+            glyph: 0xF0709,
+            label: "Restart",
+            confirm: "Click again to restart",
+            act: () => Session.restart()
+        },
+        {
+            glyph: 0xF0425,
+            label: "Shut down",
+            confirm: "Click again to shut down",
+            act: () => Session.shutDown()
+        },
+        {
+            glyph: 0xF0343,
+            label: "Log out",
+            confirm: "Click again to log out",
+            act: () => Session.logOut()
+        }
+    ]
+    property string armed: ""
+    property string hovered: ""
+
+    function press(action) {
+        if (action.confirm && root.armed !== action.label) {
+            root.armed = action.label;
+            disarm.restart();
+            return;
+        }
+        root.armed = "";
+        Islands.closeRequested();
+        action.act();
+    }
 
     function duration(seconds) {
         const minutes = Math.round(seconds / 60);
         const h = Math.floor(minutes / 60);
         return h > 0 ? h + " h " + (minutes % 60) + " min" : minutes + " min";
     }
+
+    onCurrentChanged: if (!current)
+        root.armed = ""
 
     flashWidth: 150
     name: "power"
@@ -85,6 +133,13 @@ BarItem {
         label: root.flashKind === "gaming" ? "Gaming mode" : "Keep awake"
         value: (root.flashKind === "gaming" ? Session.gaming : Session.keepAwake) ? "On" : "Off"
         off: !(root.flashKind === "gaming" ? Session.gaming : Session.keepAwake)
+    }
+
+    Timer {
+        id: disarm
+
+        interval: 3000
+        onTriggered: root.armed = ""
     }
 
     view: Column {
@@ -236,6 +291,112 @@ BarItem {
                 detail: Session.keepAwake ? "No lock or sleep" : ""
                 checked: Session.keepAwake
                 onToggled: Session.keepAwake = !Session.keepAwake
+            }
+        }
+
+        Rectangle {
+            width: parent.width
+            height: 1
+            color: Theme.line
+        }
+
+        Column {
+            width: parent.width
+            spacing: 8
+
+            Row {
+                id: actions
+
+                readonly property int size: 40
+
+                width: parent.width
+                spacing: (width - root.actions.length * size) / (root.actions.length - 1)
+
+                Repeater {
+                    model: root.actions
+
+                    Rectangle {
+                        id: action
+
+                        required property var modelData
+                        readonly property bool armed: root.armed === modelData.label
+
+                        width: actions.size
+                        height: actions.size
+                        radius: actions.size / 2
+                        color: armed ? Qt.alpha(Theme.red, 0.25) : actionHover.hovered || activeFocus ? Theme.hover : Theme.track
+                        border.width: activeFocus ? 1 : 0
+                        border.color: Theme.focusRing
+                        scale: actionTap.pressed ? 0.92 : 1
+                        activeFocusOnTab: true
+                        Keys.onSpacePressed: root.press(modelData)
+                        Keys.onReturnPressed: root.press(modelData)
+                        onActiveFocusChanged: if (activeFocus)
+                            root.hovered = modelData.label
+
+                        Behavior on color {
+                            ColorAnimation {
+                                duration: Theme.fast
+                            }
+                        }
+
+                        Behavior on scale {
+                            Spring {
+                                quick: true
+                            }
+                        }
+
+                        Glyph {
+                            anchors.centerIn: parent
+                            color: action.armed ? Theme.red : Theme.text
+                            font.pixelSize: 17
+                            code: action.modelData.glyph
+
+                            Behavior on color {
+                                ColorAnimation {
+                                    duration: Theme.fast
+                                }
+                            }
+                        }
+
+                        HoverHandler {
+                            id: actionHover
+
+                            cursorShape: Qt.PointingHandCursor
+                            onHoveredChanged: if (hovered)
+                                root.hovered = action.modelData.label
+                            else if (root.hovered === action.modelData.label)
+                                root.hovered = ""
+                        }
+
+                        TapHandler {
+                            id: actionTap
+
+                            onTapped: root.press(action.modelData)
+                        }
+                    }
+                }
+            }
+
+            Label {
+                readonly property var shown: root.actions.find(a => a.label === (root.armed || root.hovered))
+
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                color: root.armed !== "" ? Theme.red : Theme.subtext
+                font.pixelSize: 12
+                opacity: shown ? 1 : 0
+                text: shown ? (root.armed !== "" ? shown.confirm : shown.label) : text
+
+                Behavior on opacity {
+                    Fade {}
+                }
+
+                Behavior on color {
+                    ColorAnimation {
+                        duration: Theme.fast
+                    }
+                }
             }
         }
     }
