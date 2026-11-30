@@ -52,6 +52,16 @@ resource "postgresql_extension" "immich_earthdistance" {
   depends_on = [postgresql_extension.immich_cube]
 }
 
+# Hindsight's tables use vector, so destroying the extension before the
+# database fails. Dropping the database removes the extension with it.
+removed {
+  from = postgresql_extension.hindsight_vector
+
+  lifecycle {
+    destroy = false
+  }
+}
+
 resource "postgresql_role" "mealie" {
   name                = "mealie_app"
   login               = true
