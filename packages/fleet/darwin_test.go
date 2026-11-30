@@ -184,3 +184,10 @@ func TestReviewed(t *testing.T) {
 		t.Fatal("accepted an empty stdin")
 	}
 }
+
+func TestDarwinApplyWithoutPlanIsStale(t *testing.T) {
+	d, _, _ := newTestDarwin(t, fakeSystem(t, ""))
+	if err := d.Apply(context.Background(), revA, "/nix/store/other-darwin-system"); !errors.Is(err, errNotReviewed) {
+		t.Fatalf("got %v, want it to mark the plan as not reviewed", err)
+	}
+}

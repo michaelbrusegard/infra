@@ -122,7 +122,7 @@ func (d *Darwin) Apply(ctx context.Context, rev, target string) error {
 		return err
 	}
 	if saved.Rev == "" || saved.Path == "" {
-		return errors.New("there is no plan; run fleet-darwin plan first")
+		return fmt.Errorf("there is no plan: %w", errNotReviewed)
 	}
 	if saved != (savedPlan{Rev: rev, Path: target}) {
 		return fmt.Errorf("it planned %s at %s, not the reviewed %s at %s: %w", saved.Path, saved.Rev, target, rev, errNotReviewed)

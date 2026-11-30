@@ -681,6 +681,8 @@ BarItem {
 
                                     Label {
                                         width: Math.min(implicitWidth, listColumn.width * 0.45)
+                                        elide: diff.expanded ? Text.ElideNone : Text.ElideRight
+                                        wrapMode: diff.expanded ? Text.WrapAnywhere : Text.NoWrap
                                         font.family: Theme.mono
                                         font.pixelSize: 11
                                         text: parent.modelData.name
@@ -688,6 +690,8 @@ BarItem {
 
                                     Label {
                                         width: Math.min(implicitWidth, listColumn.width * 0.55 - 6)
+                                        elide: diff.expanded ? Text.ElideNone : Text.ElideRight
+                                        wrapMode: diff.expanded ? Text.WrapAnywhere : Text.NoWrap
                                         color: Theme.muted
                                         font.family: Theme.mono
                                         font.pixelSize: 11

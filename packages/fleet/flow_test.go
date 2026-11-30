@@ -569,3 +569,22 @@ func TestCancelRaceWithApply(t *testing.T) {
 		t.Fatal("applied a cancelled plan")
 	}
 }
+
+func TestPruneKeepsTheRootOfARunningHost(t *testing.T) {
+	a, _ := newTestApp(t)
+	refreshed(t, a)
+	root := a.Store.Root("forte")
+	if err := os.MkdirAll(filepath.Dir(root), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("/nix/store/forte-building", root); err != nil {
+		t.Fatal(err)
+	}
+	_ = a.update(func(s *Status) { s.host("forte").Run = &Run{Action: actionPlan} })
+	if err := a.Store.PruneRoots(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Lstat(root); err != nil {
+		t.Fatalf("pruned the root of a host that is still planning: %v", err)
+	}
+}

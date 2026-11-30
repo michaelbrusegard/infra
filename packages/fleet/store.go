@@ -137,7 +137,7 @@ func (s Store) PruneRoots() error {
 		return err
 	}
 	for _, e := range entries {
-		if h := st.host(e.Name()); h == nil || h.Plan == nil {
+		if h := st.host(e.Name()); h == nil || h.Plan == nil && !h.Run.active() {
 			err = errors.Join(err, os.Remove(s.Root(e.Name())))
 		}
 	}
