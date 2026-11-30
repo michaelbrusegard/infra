@@ -121,13 +121,6 @@ spec:
               mkdir -p /opt/browser-files
               install -m 0644 /bootstrap-config/config.yaml /opt/data/config.yaml
               install -m 0644 /bootstrap-config/AGENTS.md /opt/data/workspace/AGENTS.md
-              # Remove once, so tools Hermes writes under these names later survive.
-              if [ ! -e /opt/data/.removed-prebuilt-tools ]; then
-                rm -rf /opt/data/hindsight /opt/data/plugins/response-polish /opt/data/skills/mealie /opt/data/skills/media /opt/data/skills/healthlog /opt/data/skills/cluster-access /opt/data/skills/data-science/jupyter-live-kernel /opt/data/skills/android-automation /opt/data/skills/browser-navigation /opt/data/skills/browser-support
-                rm -f /opt/data/scripts/daily-digest.py /opt/data/scripts/healthlog /opt/data/scripts/healthlog.py /opt/data/scripts/mealie /opt/data/scripts/mealie.py /opt/data/scripts/media /opt/data/scripts/media.py /opt/data/scripts/android /opt/data/scripts/android.py /opt/data/scripts/android-companion /opt/data/scripts/android-companion.py /opt/data/scripts/browser-support /opt/data/scripts/browser-support.py
-                rm -rf /opt/browser/profile /opt/browser/policies /opt/browser/extensions-unpacked /opt/browser/chromium-extra-args /opt/browser-files/browser-supervisor
-                touch /opt/data/.removed-prebuilt-tools
-              fi
               install -m 0640 /bootstrap-secret/.env /opt/data/.env
               chown -R 10000:10000 /opt/data
               chown 10000:10000 /opt/browser-files
@@ -143,8 +136,6 @@ spec:
               mountPath: /opt/data
             - name: browser-files
               mountPath: /opt/browser-files
-            - name: browser-profile
-              mountPath: /opt/browser
             - name: bootstrap-config
               mountPath: /bootstrap-config
             - name: bootstrap-secret
