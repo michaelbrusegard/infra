@@ -3,22 +3,21 @@
 # SLEEP_STATS_ROOT points every path at a fake tree for testing.
 root=${SLEEP_STATS_ROOT:-}
 state=$root/run/sleep-stats
-battery=$root/sys/class/power_supply/BAT1
 power=$root/sys/power
 
-# The EC can stop answering battery reads, so a read never holds up sleep,
-# and a missing value is a dash so the fields keep their places.
+# Only kernel files are read: battery and charger reads go through the EC,
+# which can hang, and systemd waits for this hook. Battery drain comes from
+# UPower's history afterwards instead. A missing value is a dash.
 value() {
   local v
-  v=$(timeout 2 cat "$1" 2>/dev/null) || :
+  v=$(cat "$1" 2>/dev/null) || :
   echo "${v:--}"
 }
 
-# BAT1 reports charge, not energy; the share of a full charge is the same.
 snapshot() {
   local uptime
   read -r uptime _ <"$root/proc/uptime"
-  echo "$uptime $(value "$battery/charge_now") $(value "$battery/charge_full") $(value "$root/sys/class/power_supply/ACAD/online") $(value "$power/suspend_stats/success")"
+  echo "$uptime $(value "$power/suspend_stats/success")"
 }
 
 case "${1:-}" in
@@ -34,17 +33,13 @@ post)
   echo "$before $(snapshot) $(value "$power/suspend_stats/last_hw_sleep")" | awk \
     -v action="${2:-}" -v phase="${SYSTEMD_SLEEP_ACTION:-}" -v irq="$irq$irqName" '
       {
-        seconds = $6 - $1
+        seconds = $3 - $1
         # last_hw_sleep only belongs to this sleep if the success count moved.
         hw = "-"
-        if (phase ~ /^suspend/ && $5 != "-" && $10 > $5 && $11 != "-" && seconds > 0)
-          hw = sprintf("%.1f%%", $11 / 1e6 / seconds * 100)
-        drain = "-"
-        if ($4 == 1 || $9 == 1)
-          drain = "on-ac"
-        else if ($2 != "-" && $7 != "-" && $3 > 0 && seconds >= 300)
-          drain = sprintf("%.2f%%/h", ($2 - $7) / $3 * 100 / (seconds / 3600))
-        printf "action=%s phase=%s duration=%.0fs hw_sleep=%s drain=%s wake_irq=%s\n", action, phase, seconds, hw, drain, irq
+        kind = phase != "" ? phase : action
+        if (kind !~ /hibernate/ && $2 != "-" && $4 > $2 && $5 != "-" && seconds > 0)
+          hw = sprintf("%.1f%%", $5 / 1e6 / seconds * 100)
+        printf "action=%s phase=%s duration=%.0fs hw_sleep=%s wake_irq=%s\n", action, phase, seconds, hw, irq
       }' | systemd-cat -t sleep-stats
   ;;
 esac

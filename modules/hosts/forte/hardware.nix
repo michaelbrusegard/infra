@@ -49,7 +49,7 @@
       # can abort hibernation, and the ITE aura controller keeps its sleep breathing
       # animation after resume until a USB re-attach re-initialises it.
       hibernateWakeupFix = pkgs.writeShellScript "forte-hibernate-wakeup-fix" ''
-        case "$2" in
+        case "''${SYSTEMD_SLEEP_ACTION:-$2}" in
           hibernate | hybrid-sleep) ;;
           *) exit 0 ;;
         esac
@@ -266,10 +266,10 @@
       };
 
       systemd = {
-        sleep.settings.Sleep = {
-          HibernateMode = "shutdown";
-          HibernateDelaySec = "1h";
-        };
+        # No HibernateDelaySec yet, so sleep stays plain suspend: the EC check
+        # only runs when a sleep starts, and suspend-then-hibernate would
+        # hibernate an hour later without it.
+        sleep.settings.Sleep.HibernateMode = "shutdown";
 
         # The kernel logs the GPIO or IRQ that woke the machine.
         tmpfiles.rules = [ "w /sys/power/pm_debug_messages - - - - 1" ];
@@ -305,7 +305,6 @@
 
         services.systemd-hibernate.serviceConfig.ExecStartPre = "${ecHealthCheck}";
         services.systemd-hybrid-sleep.serviceConfig.ExecStartPre = "${ecHealthCheck}";
-        services.systemd-suspend-then-hibernate.serviceConfig.ExecStartPre = "${ecHealthCheck}";
       };
 
       environment = {
