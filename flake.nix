@@ -79,10 +79,6 @@
       url = "github:steipete/homebrew-tap";
       flake = false;
     };
-    homebrew-anomaly = {
-      url = "github:anomalyco/homebrew-tap";
-      flake = false;
-    };
     homebrew-ardia = {
       url = "github:ardia-browser/homebrew-tap";
       flake = false;

@@ -13,7 +13,6 @@
         "michaelbrusegard/homebrew-extras" = inputs.homebrew-extras;
         "netbirdio/homebrew-tap" = inputs.homebrew-netbird;
         "steipete/homebrew-tap" = inputs.homebrew-steipete;
-        "anomalyco/homebrew-tap" = inputs.homebrew-anomaly;
         "ardia-browser/homebrew-tap" = inputs.homebrew-ardia;
       };
       mutableTaps = false;
