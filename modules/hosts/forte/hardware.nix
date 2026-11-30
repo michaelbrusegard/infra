@@ -266,10 +266,12 @@
       };
 
       systemd = {
-        # No HibernateDelaySec yet, so sleep stays plain suspend: the EC check
-        # only runs when a sleep starts, and suspend-then-hibernate would
-        # hibernate an hour later without it.
-        sleep.settings.Sleep.HibernateMode = "shutdown";
+        # Plain suspend only for now: the EC check runs when a sleep starts,
+        # and suspend-then-hibernate would hibernate an hour later without it.
+        sleep.settings.Sleep = {
+          HibernateMode = "shutdown";
+          AllowSuspendThenHibernate = false;
+        };
 
         # The kernel logs the GPIO or IRQ that woke the machine.
         tmpfiles.rules = [ "w /sys/power/pm_debug_messages - - - - 1" ];
