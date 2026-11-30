@@ -11,7 +11,6 @@ pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
   plymouth-nixos-connect = pkgs.callPackage ./plymouth-nixos-connect { };
   rustdesk-flutter = pkgs.callPackage ./rustdesk { };
   stalwart-native-scim = pkgs.callPackage ./stalwart-oss { };
-  wooting-music = pkgs.callPackage ./wooting-music { };
 }
 // {
   images = pkgs.callPackage ./images { };
@@ -22,5 +21,6 @@ pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
   keyboard-tests = import ./keyboard-tests { inherit pkgs qmk-firmware wooting-60he-v2; };
   slack-cli = pkgs.callPackage ./slack-cli { };
   vite-plus = import ./vite-plus { inherit pkgs; };
+  wooting-music = pkgs.callPackage ./wooting-music { };
 }
 // import ./craft-apps { inherit pkgs; }

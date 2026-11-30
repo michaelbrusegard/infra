@@ -3,6 +3,7 @@ import io
 import itertools
 import math
 import os
+import sys
 import tempfile
 import threading
 import time
@@ -395,6 +396,7 @@ class Recorder:
         self.sent.append((time.monotonic() - self.start, report))
 
 
+@unittest.skipIf(sys.platform == "darwin", "the PipeWire and MPRIS loop is Linux only")
 class Loop(unittest.TestCase):
     def test_streams_frames_then_heartbeats_then_stops(self):
         start = time.monotonic()

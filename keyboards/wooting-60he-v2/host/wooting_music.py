@@ -65,6 +65,7 @@ TRANSIENT = {
     errno.EIO,
 }
 SILENT = bytes(BANDS)
+DENIED = f"{RULES} gives the logged-in user access; check it is installed, then replug the keyboard"
 
 
 def hidiocsfeature(length):
@@ -592,14 +593,20 @@ class Output:
         self.path = path
         self.board = board
         self.status = status
-        flags = os.O_WRONLY if board.raw else os.O_RDWR
-        self.fd = os.open(path, flags | os.O_CLOEXEC)
+        self.open()
         self.condition = threading.Condition()
         self.pending = None
         self.closing = False
         self.alive = True
         self.thread = threading.Thread(target=self.run, daemon=True)
         self.thread.start()
+
+    def open(self):
+        flags = os.O_WRONLY if self.board.raw else os.O_RDWR
+        self.fd = os.open(self.path, flags | os.O_CLOEXEC)
+
+    def release(self):
+        os.close(self.fd)
 
     def put(self, report):
         with self.condition:
@@ -650,7 +657,7 @@ class Output:
                     return
         finally:
             self.alive = False
-            os.close(self.fd)
+            self.release()
 
     def close(self):
         with self.condition:
@@ -665,8 +672,9 @@ class Keyboards:
     one coming, going or coming back touches no other.
     """
 
-    def __init__(self, status, locate=find_all, output=Output):
+    def __init__(self, status, locate=find_all, output=Output, denied=DENIED):
         self.status = status
+        self.denied = denied
         self.locate = locate
         self.output = output
         self.outputs = {}
@@ -710,8 +718,7 @@ class Keyboards:
                 if now - self.seen[key] >= ACL_GRACE_S:
                     self.note(
                         key,
-                        f"cannot open {path}, the {board.name}: permission denied. {RULES} gives the logged-in user access;"
-                        " check it is installed, then replug the keyboard",
+                        f"cannot open {path}, the {board.name}: permission denied. {self.denied}",
                     )
                 continue
             except OSError as error:
@@ -897,10 +904,10 @@ def run(keyboard, status):
             keyboard.send(packet(False))
 
 
-def main(argv=None):
+def main(argv=None, run=run, keyboards=Keyboards, player="the playing MPRIS player"):
     parser = argparse.ArgumentParser(
         prog="wooting-music",
-        description="Show the spectrum of what the playing MPRIS player plays on the Wooting 60HE v2, Corne v4.1 and Lulu RP2040, in its album's colours.",
+        description=f"Show the spectrum of what {player} plays on the Wooting 60HE v2, Corne v4.1 and Lulu RP2040, in its album's colours.",
     )
     parser.add_argument(
         "--dry-run",
@@ -910,7 +917,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     status = Status()
-    keyboard = Printer() if args.dry_run else Keyboards(status)
+    keyboard = Printer() if args.dry_run else keyboards(status)
     try:
         run(keyboard, status)
     except KeyboardInterrupt:

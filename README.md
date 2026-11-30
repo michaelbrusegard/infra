@@ -95,15 +95,37 @@ for Ctrl, hold the outer left thumb for Super in gaming mode, then press G
 to leave it. All three use the same [lighting effect](keyboards/common/lighting.c).
 LED output is capped at 220/255 on the Wooting and 110/255 on the splits.
 
-**Music lighting (Linux).** Run `nix run .#wooting-music` while using a player
-that supports MPRIS. Each connected keyboard with music firmware displays
-the same spectrum in the album's colors. Flash both halves of a split so
-the spectrum spans the whole board. Plug the Corne in by its left half: both
-halves then show every frame at full precision (237 of 237 in testing),
-while with USB on the right the left half lit for only 3 of 238. Bass lifts the
-left side, treble lifts the right, and silence lets the lights fade to black.
+**Music lighting.** Run `nix run .#wooting-music` while using a player that
+supports MPRIS on Linux, or shows in Now Playing on macOS. Each connected
+keyboard with music firmware displays the same spectrum in the album's colors.
+Flash both halves of a split so the spectrum spans the whole board. Plug the
+Corne in by its left half: both halves then show every frame at full precision
+(237 of 237 in testing), while with USB on the right the left half lit for only
+3 of 238. Bass lifts the left side, treble lifts the right, and silence lets the
+lights fade to black.
 Pause playback or stop the helper with Ctrl+C to return to the normal effect.
 Run `nix run .#wooting-music -- --dry-run` to see the spectrum in the terminal.
+
+On macOS, audio comes from a capture helper inside the package's **Wooting
+Music.app**, which needs System Audio Recording permission. macOS should ask
+the first time it listens. The prompt names Wooting Music where macOS lets the
+helper ask for itself, and otherwise the terminal or app that started it.
+Allow it under System Settings > Privacy & Security > Screen & System Audio
+Recording > System Audio Recording Only. If no prompt appears and the keys
+light without a spectrum, check that list for whichever of the two is there.
+macOS doesn't always say when it denies the permission: if it does, the helper
+reports it and checks again every 10 seconds; otherwise denied audio is just
+silence. A rebuild that changes the helper may ask again. It hears only
+playback: the Now Playing app's processes while one of them plays audio, or
+all output until then. An output device that also records, like a headset,
+plays as usual, but the helper never opens its microphone. Now Playing comes
+from the private MediaRemote framework through
+[mediaremote-adapter](https://github.com/ungive/mediaremote-adapter), which a
+macOS update can break. The helper then reports that the adapter exited,
+switches the lights back to their normal effect and keeps retrying. An app
+that doesn't publish its playback state to Now Playing lights nothing;
+Feishin's MPV backend publishes only part of it. If macOS refuses to open a
+keyboard, the helper points at Input Monitoring.
 
 ## Installing a NixOS machine
 
