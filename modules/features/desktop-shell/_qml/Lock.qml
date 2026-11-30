@@ -15,6 +15,7 @@ Scope {
     property var form: null
     property bool unlocking: false
     property real shutter: 0
+    property bool sleepPending: false
 
     readonly property string marker: Quickshell.env("XDG_RUNTIME_DIR") + "/desktop-shell-locked"
     readonly property string sessionPath: {
@@ -54,6 +55,16 @@ Scope {
         root.unlocking = false;
         root.secret = "";
         root.form?.reset();
+    }
+
+    // Sleep waits for the lock to be up, and is dropped if it never comes,
+    // so the machine never sleeps with the session open.
+    function sleepWhenLocked() {
+        if (!root.sleepPending || !lock.secure)
+            return;
+        root.sleepPending = false;
+        sleepWait.stop();
+        sleeper.exec([Config.systemctl, Config.sleep]);
     }
 
     function writeMarker(on) {
@@ -104,11 +115,25 @@ Scope {
         id: markerWriter
     }
 
+    Process {
+        id: sleeper
+    }
+
+    Timer {
+        id: sleepWait
+
+        interval: 5000
+        onTriggered: root.sleepPending = false
+    }
+
     WlSessionLock {
         id: lock
 
-        onSecureChanged: if (secure && root.sleeping)
-            root.holdSleep = false
+        onSecureChanged: {
+            if (secure && root.sleeping)
+                root.holdSleep = false;
+            root.sleepWhenLocked();
+        }
 
         WlSessionLockSurface {
             color: Theme.black
@@ -259,6 +284,13 @@ Scope {
 
         function onLockRequested() {
             root.requestLock();
+        }
+
+        function onSleepRequested() {
+            root.sleepPending = true;
+            sleepWait.restart();
+            root.requestLock();
+            root.sleepWhenLocked();
         }
     }
 

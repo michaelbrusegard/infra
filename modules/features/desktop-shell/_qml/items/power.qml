@@ -329,8 +329,15 @@ BarItem {
                         border.color: Theme.focusRing
                         scale: actionTap.pressed ? 0.92 : 1
                         activeFocusOnTab: true
-                        Keys.onSpacePressed: root.press(modelData)
-                        Keys.onReturnPressed: root.press(modelData)
+                        // A held key repeats, which would arm and then confirm.
+                        Keys.onSpacePressed: event => {
+                            if (!event.isAutoRepeat)
+                                root.press(modelData);
+                        }
+                        Keys.onReturnPressed: event => {
+                            if (!event.isAutoRepeat)
+                                root.press(modelData);
+                        }
                         onActiveFocusChanged: if (activeFocus)
                             root.hovered = modelData.label
 
