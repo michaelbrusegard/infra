@@ -157,8 +157,11 @@ func dispatch(ctx context.Context, args []string) error {
 		return usageError("no command")
 	}
 	command, args := args[0], args[1:]
-	if command == "darwin" {
+	switch command {
+	case "darwin":
 		return runDarwin(ctx, args)
+	case "git-ssh":
+		return runGitSSH(args)
 	}
 	a := newApp(*repo)
 	needsRepo := command == "status" || command == actionPlan || command == actionApply
