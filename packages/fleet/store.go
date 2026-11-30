@@ -32,7 +32,9 @@ func flock(path string, how int) (*os.File, error) {
 	return f, nil
 }
 
-func (s Store) init() error { return os.MkdirAll(s.path("logs"), 0o700) }
+func (s Store) init() error {
+	return errors.Join(os.MkdirAll(s.path("logs"), 0o700), os.MkdirAll(s.path("gcroots"), 0o700))
+}
 
 func (s Store) TryRunLock() (func(), error) {
 	if err := s.init(); err != nil {
@@ -118,4 +120,26 @@ func (s Store) Log(name string) (io.WriteCloser, error) {
 		return nil, err
 	}
 	return os.Create(s.path(filepath.Join("logs", name+".log")))
+}
+
+func (s Store) Root(name string) string { return s.path(filepath.Join("gcroots", name)) }
+
+func (s Store) PruneRoots() error {
+	st, err := s.Load()
+	if err != nil {
+		return err
+	}
+	entries, err := os.ReadDir(s.path("gcroots"))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		if h := st.host(e.Name()); h == nil || h.Plan == nil {
+			err = errors.Join(err, os.Remove(s.Root(e.Name())))
+		}
+	}
+	return err
 }

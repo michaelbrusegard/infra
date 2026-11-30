@@ -149,12 +149,16 @@ func nvdSample(t *testing.T) string {
 }
 
 func forteBuild(a *App, rev string) string {
-	return "nix build " + flakeRef(repo, rev) + "#nixosConfigurations.forte.config.system.build.toplevel --no-link --print-out-paths"
+	return "nix build " + flakeRef(repo, rev) + "#nixosConfigurations.forte.config.system.build.toplevel --out-link " + a.Store.Root("forte") + " --print-out-paths"
 }
 
 func planForte(t *testing.T, a *App, f *fakeRunner) {
 	t.Helper()
-	f.set(forteBuild(a, revA), reply{out: newSys + "\n"})
+	f.set(forteBuild(a, revA), reply{out: newSys + "\n", do: func() {
+		if err := os.Symlink(newSys, a.Store.Root("forte")); err != nil {
+			t.Error(err)
+		}
+	}})
 	f.set("nvd --color never diff /run/current-system "+newSys, reply{out: nvdSample(t)})
 	f.set("readlink -f "+newSys+"/kernel", reply{out: newKernel + "\n"})
 	if err := a.Plan(context.Background(), "forte"); err != nil {
@@ -444,11 +448,17 @@ func TestCancel(t *testing.T) {
 	a, f := newTestApp(t)
 	refreshed(t, a)
 	planForte(t, a, f)
+	if _, err := os.Lstat(a.Store.Root("forte")); err != nil {
+		t.Fatalf("the plan has no gc root: %v", err)
+	}
 	if err := a.Cancel("forte"); err != nil {
 		t.Fatal(err)
 	}
 	if load(t, a).host("forte").Plan != nil {
 		t.Fatal("plan survived cancel")
+	}
+	if _, err := os.Lstat(a.Store.Root("forte")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("the gc root survived cancel: %v", err)
 	}
 	_ = a.update(func(s *Status) { s.Running = "forte" })
 	checkErr(t, a.Cancel("forte"), "cannot be cancelled")
@@ -493,6 +503,9 @@ func TestApplyWorkstationRefusesAfterMainMoved(t *testing.T) {
 			forte := load(t, a).host("forte")
 			if forte.Plan != nil || forte.Run.Step != stepFailed {
 				t.Fatalf("forte = %+v run %+v", forte, forte.Run)
+			}
+			if _, err := os.Lstat(a.Store.Root("forte")); !errors.Is(err, os.ErrNotExist) {
+				t.Fatalf("the stale plan kept its gc root: %v", err)
 			}
 		})
 	}

@@ -36,6 +36,8 @@ func (d *Darwin) run(ctx context.Context, name string, args ...string) (string, 
 
 func (d *Darwin) planFile() string { return filepath.Join(d.StateDir, "plan.json") }
 
+func (d *Darwin) root() string { return filepath.Join(d.StateDir, "result") }
+
 func (d *Darwin) lock() (func(), error) {
 	if err := os.MkdirAll(d.StateDir, 0o700); err != nil {
 		return nil, err
@@ -70,7 +72,7 @@ func (d *Darwin) Plan(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	out, err := d.run(ctx, "nix", "build", flakeRef(d.Repo, rev)+"#"+d.Attribute, "--no-link", "--print-out-paths")
+	out, err := d.run(ctx, "nix", "build", flakeRef(d.Repo, rev)+"#"+d.Attribute, "--out-link", d.root(), "--print-out-paths")
 	if err != nil {
 		return fmt.Errorf("build: %w", err)
 	}
@@ -146,5 +148,5 @@ func (d *Darwin) Apply(ctx context.Context, rev, target string) error {
 	if _, err := d.run(ctx, saved.Path+"/activate"); err != nil {
 		return fmt.Errorf("activate: %w", err)
 	}
-	return os.Remove(d.planFile())
+	return errors.Join(os.Remove(d.planFile()), removeIfPresent(d.root()))
 }

@@ -251,10 +251,10 @@ func (a *App) Refresh(ctx context.Context) error {
 		})
 	}
 	wg.Wait()
-	return a.update(func(s *Status) {
+	return errors.Join(a.update(func(s *Status) {
 		*s = mergeRefresh(*s, rev, inv, probes, a.Now())
 		finishRefreshing(s, nil, a.Now())
-	})
+	}), a.Store.PruneRoots())
 }
 
 func (a *App) target(name string) (Status, Host, Target, error) {
@@ -320,15 +320,16 @@ func (a *App) Plan(ctx context.Context, name string) error {
 	}
 	return errors.Join(err, a.onHost(name, func(s *Status, h *Host) {
 		s.Running = ""
+		h.Plan = nil
 		if err == nil {
 			h.Plan = &plan
 		}
 		finish(h.Run, err, a.Now())
-	}))
+	}), a.Store.PruneRoots())
 }
 
 func (a *App) planWorkstation(ctx context.Context, log io.Writer, rev string, h Host, t Target) (Plan, error) {
-	out, err := a.run(ctx, log, "nix", "build", flakeRef(a.Repo, rev)+"#"+t.Attribute, "--no-link", "--print-out-paths")
+	out, err := a.run(ctx, log, "nix", "build", flakeRef(a.Repo, rev)+"#"+t.Attribute, "--out-link", a.Store.Root(h.Name), "--print-out-paths")
 	if err != nil {
 		return Plan{}, fmt.Errorf("build: %w", err)
 	}
@@ -448,7 +449,7 @@ func (a *App) Apply(ctx context.Context, name, rev, target string) error {
 		}
 		h.RebootNeeded = reboot
 		finish(h.Run, err, a.Now())
-	}))
+	}), a.Store.PruneRoots())
 }
 
 func (a *App) switchWorkstation(ctx context.Context, log io.Writer, name, target string) error {
@@ -481,13 +482,17 @@ func (a *App) switchWorkstation(ctx context.Context, log io.Writer, name, target
 }
 
 func (a *App) Cancel(name string) error {
-	return a.Store.Update(func(s *Status) error {
+	err := a.Store.Update(func(s *Status) error {
 		if err := canCancel(*s, name); err != nil {
 			return err
 		}
 		s.host(name).Plan = nil
 		return nil
 	})
+	if err != nil {
+		return err
+	}
+	return a.Store.PruneRoots()
 }
 
 func (a *App) Start(ctx context.Context, action string, args []string) error {

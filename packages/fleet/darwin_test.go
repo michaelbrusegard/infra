@@ -28,7 +28,11 @@ func newTestDarwin(t *testing.T, system string) (*Darwin, *fakeRunner, *bytes.Bu
 		Out:       &out,
 	}
 	f.set("git ls-remote "+repo+" refs/heads/main", reply{out: revA + "\trefs/heads/main\n"})
-	f.set("nix build "+flakeRef(repo, revA)+"#"+darwinAttribute+" --no-link --print-out-paths", reply{out: system + "\n"})
+	f.set("nix build "+flakeRef(repo, revA)+"#"+darwinAttribute+" --out-link "+d.root()+" --print-out-paths", reply{out: system + "\n", do: func() {
+		if err := os.Symlink(system, d.root()); err != nil {
+			t.Error(err)
+		}
+	}})
 	f.set("nvd --color never diff /run/current-system "+system, reply{out: "Version changes:\n[U*]  #1  netbird  0.62.1 -> 0.63.0\nAdded packages:\n[A.]  #1  foo  1.0\n"})
 	return d, f, &out
 }
@@ -144,6 +148,10 @@ func TestDarwinApply(t *testing.T) {
 			_, err := os.Stat(d.planFile())
 			if removed := errors.Is(err, os.ErrNotExist); removed != (tt.want == "" || tt.noPlan) {
 				t.Errorf("plan file removed = %v after %q", removed, tt.want)
+			}
+			_, err = os.Lstat(d.root())
+			if removed := errors.Is(err, os.ErrNotExist); removed != (tt.want == "" || tt.noPlan) {
+				t.Errorf("gc root removed = %v after %q", removed, tt.want)
 			}
 		})
 	}
