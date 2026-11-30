@@ -322,6 +322,36 @@ BarItem {
         }
     }
 
+    // The names of the packages a plan adds or removes, shown once its list
+    // is expanded.
+    component Names: Column {
+        id: names
+
+        property string title
+        property var list: []
+        property bool shown: false
+
+        width: parent?.width ?? 0
+        topPadding: 4
+        spacing: 1
+        visible: shown && list.length > 0
+
+        Label {
+            color: Theme.subtext
+            font.pixelSize: 11
+            text: names.title + " (" + names.list.length + ")"
+        }
+
+        Label {
+            width: names.width
+            wrapMode: Text.Wrap
+            color: Theme.muted
+            font.family: Theme.mono
+            font.pixelSize: 11
+            text: names.list.join("  ")
+        }
+    }
+
     // One machine: its name and state, the button that walks it through the
     // update, and below them the run's progress or the plan to review.
     component Host: Item {
@@ -410,7 +440,10 @@ BarItem {
             return Theme.subtext;
         }
 
-        onPhaseChanged: armed = false
+        onPhaseChanged: {
+            armed = false;
+            diff.expanded = false;
+        }
 
         width: parent?.width ?? 0
         height: 46 + detail.height
@@ -593,6 +626,10 @@ BarItem {
                 id: diff
 
                 readonly property var changes: row.shownPlan?.changes ?? []
+                readonly property var added: row.shownPlan?.addedNames ?? []
+                readonly property var removed: row.shownPlan?.removedNames ?? []
+                readonly property int hidden: Math.max(0, changes.length - 8) + added.length + removed.length
+                property bool expanded: false
 
                 implicitHeight: diffColumn.implicitHeight + 20
                 width: parent.width
@@ -615,37 +652,85 @@ BarItem {
                     width: parent.width - 24
                     spacing: 3
 
-                    Repeater {
-                        model: diff.changes.slice(0, 8)
+                    // Expanded, the whole plan scrolls inside the card, so a
+                    // long one never pushes the other machines off screen.
+                    Flickable {
+                        id: list
 
-                        Row {
-                            required property var modelData
+                        width: parent.width
+                        height: Math.min(contentHeight, 260)
+                        contentHeight: listColumn.implicitHeight
+                        clip: true
+                        interactive: contentHeight > height
+                        boundsBehavior: Flickable.StopAtBounds
 
-                            width: diffColumn.width
-                            spacing: 6
+                        Column {
+                            id: listColumn
 
-                            Label {
-                                width: Math.min(implicitWidth, diffColumn.width * 0.45)
-                                font.family: Theme.mono
-                                font.pixelSize: 11
-                                text: parent.modelData.name
+                            width: list.width
+                            spacing: 3
+
+                            Repeater {
+                                model: diff.expanded ? diff.changes : diff.changes.slice(0, 8)
+
+                                Row {
+                                    required property var modelData
+
+                                    width: listColumn.width
+                                    spacing: 6
+
+                                    Label {
+                                        width: Math.min(implicitWidth, listColumn.width * 0.45)
+                                        font.family: Theme.mono
+                                        font.pixelSize: 11
+                                        text: parent.modelData.name
+                                    }
+
+                                    Label {
+                                        width: Math.min(implicitWidth, listColumn.width * 0.55 - 6)
+                                        color: Theme.muted
+                                        font.family: Theme.mono
+                                        font.pixelSize: 11
+                                        text: (parent.modelData.from ?? "new") + " → " + (parent.modelData.to ?? "removed")
+                                    }
+                                }
                             }
 
-                            Label {
-                                width: Math.min(implicitWidth, diffColumn.width * 0.55 - 6)
-                                color: Theme.muted
-                                font.family: Theme.mono
-                                font.pixelSize: 11
-                                text: (parent.modelData.from ?? "new") + " → " + (parent.modelData.to ?? "removed")
+                            Names {
+                                title: "added"
+                                list: diff.added
+                                shown: diff.expanded
+                            }
+
+                            Names {
+                                title: "removed"
+                                list: diff.removed
+                                shown: diff.expanded
                             }
                         }
                     }
 
                     Label {
-                        visible: diff.changes.length > 8
-                        color: Theme.muted
+                        id: more
+
+                        visible: diff.hidden > 0
+                        color: moreHover.hovered || activeFocus ? Theme.text : Theme.muted
                         font.pixelSize: 11
-                        text: "+" + (diff.changes.length - 8) + " more"
+                        font.underline: activeFocus
+                        text: diff.expanded ? "show less" : "+" + diff.hidden + " more"
+                        activeFocusOnTab: visible && row.phase === "ready"
+                        Keys.onSpacePressed: diff.expanded = !diff.expanded
+                        Keys.onReturnPressed: diff.expanded = !diff.expanded
+
+                        HoverHandler {
+                            id: moreHover
+
+                            cursorShape: Qt.PointingHandCursor
+                        }
+
+                        TapHandler {
+                            onTapped: diff.expanded = !diff.expanded
+                        }
                     }
 
                     Label {
