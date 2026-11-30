@@ -51,16 +51,12 @@ Singleton {
         id: notify
     }
 
-    // On battery an idle machine suspends after 20 minutes, as DMS did.
+    // On battery an idle machine sleeps after 20 minutes, as DMS did.
     IdleMonitor {
         enabled: UPower.onBattery
         timeout: 1200
         respectInhibitors: true
         onIsIdleChanged: if (isIdle)
-            suspend.exec([Config.systemctl, "suspend"])
-    }
-
-    Process {
-        id: suspend
+            Session.sleep()
     }
 }

@@ -80,7 +80,6 @@
           text = lib.readFile ../../keyboards/wooting-60he-v2/host/gaming.sh;
         }
       );
-      systemctl = lib.getExe' pkgs.systemd "systemctl";
       exec = cmd: mkLuaInline ''hl.dsp.exec_cmd("${cmd}")'';
       execRaw = cmd: mkLuaInline "hl.dsp.exec_cmd([[${cmd}]])";
       movefocus = dir: mkLuaInline ''hl.dsp.focus({ direction = "${dir}" })'';
@@ -131,7 +130,9 @@
         else
           null;
       lidBinds = lib.optionals (lidSwitch != null && lidMonitor != null) [
-        (bindLocked "Lock when the lid closes" "switch:on:${lidSwitch.name}" (exec "qs ipc call lock lock"))
+        (bindLocked "Lock, and sleep on battery, when the lid closes" "switch:on:${lidSwitch.name}" (
+          exec "qs ipc call session lidClosed"
+        ))
       ];
 
       workspaceRules = [
@@ -450,7 +451,7 @@
             (bind "Start or stop dictating" "CTRL + SHIFT + SPACE" (exec "vicinae dictation toggle"))
 
             (bind "Lock the screen" "CTRL + SUPER + Q" (exec "qs ipc call lock lock"))
-            (bind "Sleep" "CTRL + SUPER + S" (exec "${systemctl} suspend"))
+            (bind "Sleep" "CTRL + SUPER + S" (exec "qs ipc call session sleep"))
 
             (bind "Screenshot of the screen" "CTRL + SHIFT + 3" (exec "screen-capture screen"))
             (bind "Screenshot of an area" "CTRL + SHIFT + 4" (exec "screen-capture area"))

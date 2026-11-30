@@ -254,6 +254,14 @@ Scope {
         }
     }
 
+    Connections {
+        target: Session
+
+        function onLockRequested() {
+            root.requestLock();
+        }
+    }
+
     IpcHandler {
         target: "lock"
 

@@ -77,6 +77,8 @@ let
       nvidiaSmi ? "",
       worldClocks ? [ ],
       chargeLimit ? 100,
+      sleep ? "suspend",
+      lidOutput ? "",
       bar ? {
         left = [ ];
         middle = [ ];
@@ -140,6 +142,8 @@ let
             readonly property string nvidiaSmi: ${str nvidiaSmi}
             readonly property var worldClocks: ${builtins.toJSON worldClocks}
             readonly property int chargeLimit: ${toString chargeLimit}
+            readonly property string sleep: ${str sleep}
+            readonly property string lidOutput: ${str lidOutput}
         }
       '';
     in
@@ -253,6 +257,13 @@ in
         fleet = lib.optionalString config.local.fleet.enable (lib.getExe pkgs.fleet);
         inherit (config.local.desktopShell) bar worldClocks;
         chargeLimit = osConfig.local.battery.chargeLimit or 100;
+        # A host that sets a hibernate delay sleeps that way everywhere.
+        sleep =
+          if osConfig.systemd.sleep.settings.Sleep ? HibernateDelaySec then
+            "suspend-then-hibernate"
+          else
+            "suspend";
+        lidOutput = osConfig.local.hyprland.lidSwitch.output or "";
         nvidiaSmi = lib.optionalString osConfig.hardware.nvidia.enabled (
           lib.getExe' osConfig.hardware.nvidia.package.bin "nvidia-smi"
         );

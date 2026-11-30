@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Bluetooth
+import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Networking
 import Quickshell.Services.Polkit
@@ -16,6 +17,48 @@ Singleton {
 
     readonly property alias polkit: agent
 
+    signal lockRequested
+
+    function lock() {
+        root.lockRequested();
+    }
+
+    // Any block inhibitor, such as keep awake or a fleet update, makes logind
+    // refuse; the screen then stays locked and nothing else happens.
+    function sleep() {
+        power.exec([Config.systemctl, Config.sleep]);
+    }
+
+    // A closed lid only sleeps on battery with no other screen to work on.
+    function lidClosed() {
+        root.lock();
+        if (UPower.onBattery && !Hyprland.monitors.values.some(m => m.name !== Config.lidOutput))
+            root.sleep();
+    }
+
+    Process {
+        id: power
+    }
+
+    onKeepAwakeChanged: inhibitor.running = root.keepAwake
+
+    // Logind itself refuses to sleep while keep awake is on, so every path
+    // to sleep respects it, not just the idle timers.
+    Process {
+        id: inhibitor
+
+        command: [Config.systemdInhibit, "--what=sleep:idle", "--mode=block", "--who=desktop-shell", "--why=Keep awake is on", Config.coreutils + "/sleep", "infinity"]
+        onExited: if (root.keepAwake)
+            respawn.restart()
+    }
+
+    Timer {
+        id: respawn
+
+        interval: 1000
+        onTriggered: inhibitor.running = root.keepAwake
+    }
+
     PolkitAgent {
         id: agent
     }
@@ -26,6 +69,14 @@ Singleton {
         function toggleKeepAwake(): void {
             root.keepAwake = !root.keepAwake;
             Islands.flash("power", "keepAwake");
+        }
+
+        function sleep(): void {
+            root.sleep();
+        }
+
+        function lidClosed(): void {
+            root.lidClosed();
         }
 
         function setGaming(on: bool): void {
