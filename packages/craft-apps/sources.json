@@ -1,9 +1,9 @@
 {
   "artcraft-launcher": {
     "repo": "storytold/craft-launcher",
-    "version": "0.20.5",
-    "hash": "sha256-oOXwTL7yFlsyDEsclai0gqP2gc+zSCNK/9OjVfx6Hkw=",
-    "dmgHash": "sha256-GGhf0BM70PMTwDoMyiyVLZrgnIysL8b6gIx6dMRrhnU="
+    "version": "0.20.7",
+    "hash": "sha256-/ZOhreK5Ofqyp1ObXsgXT8Rsj3BJDApZPE03vb08qaY=",
+    "dmgHash": "sha256-bgxQBY6m7opNKm7AQVlYKQ4RY2/LczyKvyXMdePNjxs="
   },
   "deckcraft": {
     "hash": "sha256-O6J2y5lLWYqiDfw9MqqjmgJd7qxZrquixVwSCwfZIMg=",
@@ -42,10 +42,10 @@
     "cliHash": "sha256-6+j3+PjlUtlctGpcaYxIQeYChDCIK1ww8u/tAepNb7A="
   },
   "pdfcraft": {
-    "hash": "sha256-qJk/nuluh6zOz5CvQib/YKhLnheHrp/Y+kj/4Tlrw14=",
+    "hash": "sha256-Tt49vJZct8elE5KoOM7wVR8XN7HYpLkY5tG72IN05Lw=",
     "repo": "storytold/pdfcraft",
-    "version": "0.22.0",
-    "cliHash": "sha256-2biogHCJXm1czzzFPR3jU2IrYL2K+ZPhw5WbS+HK8No="
+    "version": "0.23.0",
+    "cliHash": "sha256-HlICl81J3X8FD/2nzgE+6GJ73ISas09tNEdSSwdy4z4="
   },
   "photocraft": {
     "hash": "sha256-Q4Ou9noHzDcK0lCm7WABUgXT5sRj+vP/Sw9nuBeMz8g=",

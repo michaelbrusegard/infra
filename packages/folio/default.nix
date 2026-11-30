@@ -17,13 +17,13 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "folio";
-  version = "0.7.5";
+  version = "0.7.6";
 
   # The release tarball rather than fetchFromGitHub, so update-release.sh can
   # pin it with a plain file hash.
   src = fetchurl {
     url = "https://github.com/omacom/folio/archive/refs/tags/v${finalAttrs.version}.tar.gz";
-    hash = "sha256-J7T5Y4UVLwIVdopGennJXKY5HzPMrwUOkdcG1rt33zc=";
+    hash = "sha256-aX42aGpjzzsiu8VzRQ4/Byph6AcNgtoV6CF9VPnYLYY=";
   };
 
   # Folio moves only with the arrows; this adds Vim's keys outside text
