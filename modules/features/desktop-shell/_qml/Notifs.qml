@@ -78,6 +78,15 @@ Singleton {
         root.unseen = 0;
     }
 
+    // A warning that stopped being true, such as low battery once the charger
+    // is in, leaves the screen and the history.
+    function withdraw(app) {
+        for (const notification of [root.current, ...root.queue])
+            if (notification?.appName === app)
+                notification.dismiss();
+        root.remove(root.history.filter(e => e.appName === app).map(e => e.key));
+    }
+
     function expireCurrent() {
         const notification = root.current;
         if (notification === null)

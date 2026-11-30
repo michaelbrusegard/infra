@@ -10,8 +10,8 @@ BarItem {
     readonly property var battery: UPower.displayDevice
     readonly property bool laptop: battery?.isLaptopBattery ?? false
     // Charging stops at the limit, so the limit reads as full.
-    readonly property real level: Math.min(1, (battery?.percentage ?? 0) * 100 / Config.chargeLimit)
-    readonly property bool charging: battery?.state === UPowerDeviceState.Charging || battery?.state === UPowerDeviceState.FullyCharged
+    readonly property real level: Battery.level
+    readonly property bool charging: Battery.plugged
     readonly property var profiles: [
         {
             profile: PowerProfile.PowerSaver,
@@ -116,10 +116,10 @@ BarItem {
                         const b = root.battery;
                         if (!b)
                             return "";
-                        if (b.state === UPowerDeviceState.FullyCharged)
-                            return "Charged";
                         if (b.state === UPowerDeviceState.Charging)
-                            return b.timeToFull > 0 ? root.duration(b.timeToFull) + " until full" : "Charging";
+                            return Battery.timeToFull > 0 ? root.duration(Battery.timeToFull) + " until full" : "Charging";
+                        if (Battery.plugged)
+                            return "Charged";
                         return b.timeToEmpty > 0 ? root.duration(b.timeToEmpty) + " left" : "On battery";
                     }
                 }
