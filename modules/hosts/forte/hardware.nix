@@ -235,9 +235,10 @@
         upower = {
           enable = true;
           # Leave enough charge to write the hibernation image, and use the path
-          # covered by the forte-specific EC and wakeup safeguards.
-          percentageCritical = 10;
-          percentageAction = 5;
+          # covered by the forte-specific EC and wakeup safeguards. The levels
+          # count the charge limit as full, as the bar does: hibernate at 5%.
+          percentageCritical = config.local.battery.chargeLimit * 10 / 100;
+          percentageAction = config.local.battery.chargeLimit * 5 / 100;
           criticalPowerAction = "Hibernate";
         };
         fwupd.enable = true;

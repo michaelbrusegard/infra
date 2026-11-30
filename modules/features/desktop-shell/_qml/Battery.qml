@@ -27,8 +27,8 @@ Singleton {
         notify.exec([Config.notifySend, "--urgency=" + (critical ? "critical" : "normal"), "--app-name=Battery", "--icon=battery-caution", critical ? "Battery very low" : "Battery low", root.percent + "% left. Plug in soon."]);
     }
 
-    // UPower hibernates at 5% of the real charge, about 6% here, so the
-    // critical warning at 10% leaves a few minutes to plug in.
+    // UPower hibernates at 5% of the charge limit, so the critical warning at
+    // 10% leaves a few minutes to plug in.
     function check() {
         if (!root.discharging)
             return;
