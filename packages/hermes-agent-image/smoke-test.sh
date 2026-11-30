@@ -134,20 +134,21 @@ docker exec "$browser_id" curl --fail --silent \
   http://127.0.0.1:6080/mandatory.json | jq -e \
   '.autoconnect == true and .reconnect == true and .resize == "scale" and .view_only == false' \
   >/dev/null
-docker run --rm --read-only \
-  --network "container:$browser_id" \
-  --pid "container:$browser_id" \
-  --user 10000:10000 \
-  -v "$smoke_root/browser-profile:/opt/browser" \
-  --tmpfs /tmp:rw,uid=10000,gid=10000,mode=1777 \
-  --env HOME=/tmp \
-  --env ARDIA_DATA_DIR=/opt/browser/ardia \
-  --env DO_NOT_TRACK=1 \
-  --entrypoint sh "$AGENT_IMAGE_REF:nix" -ec '
-    mkdir -p "$HOME/.config/ardia"
-    ardia browse open https://example.com --read | grep --quiet "Example Domain"
-    ardia methods | grep --quiet .
-  '
+ardia_in_pod() {
+  docker run --rm --read-only \
+    --network "container:$browser_id" \
+    --pid "container:$browser_id" \
+    --user 10000:10000 \
+    -v "$smoke_root/browser-profile:/opt/browser" \
+    --tmpfs /tmp:rw,uid=10000,gid=10000,mode=1777 \
+    --env HOME=/tmp \
+    --env ARDIA_DATA_DIR=/opt/browser/ardia \
+    --env DO_NOT_TRACK=1 \
+    --entrypoint sh "$AGENT_IMAGE_REF:nix" \
+    -c 'mkdir -p "$HOME/.config/ardia" && exec ardia "$@"' ardia "$@"
+}
+ardia_in_pod browse open https://example.com --read | grep 'Example Domain' >/dev/null
+ardia_in_pod methods | grep windows >/dev/null
 docker kill "$browser_id" >/dev/null
 docker wait "$browser_id" >/dev/null 2>&1 || true
 browser_id=$(docker run --detach --rm --read-only \
