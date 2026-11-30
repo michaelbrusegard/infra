@@ -145,16 +145,17 @@ let
           >"$state/linux-session.json"
       fi
 
-      # The profile volume keeps the lock a killed Ardia left behind, which
-      # names the old container's host and so stops this start.
-      rm -f "$HOME/ardia/SingletonLock" "$HOME/ardia/SingletonCookie" "$HOME/ardia/SingletonSocket"
+      # The profile volume keeps the lock and control socket a killed Ardia
+      # left behind. The lock names the old container's host and so stops
+      # this start, and the probes take the socket as the sign Ardia is up.
+      rm -f "$HOME/ardia/SingletonLock" "$HOME/ardia/SingletonCookie" \
+        "$HOME/ardia/SingletonSocket" "$HOME/ardia/ArdiaControl.sock"
 
       # Ardia exits the container with it; Kubernetes restarts the pod's
       # browser rather than a loop in here.
       trap 'kill $(jobs -p) 2>/dev/null || true' EXIT
       ardia \
         --user-data-dir="$HOME/ardia" \
-        --remote-debugging-port=9222 \
         --window-position=0,0 \
         --ozone-platform=x11 \
         --window-size=1440,900 \

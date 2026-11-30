@@ -24,6 +24,10 @@ spec:
     spec:
       serviceAccountName: hermes-agent
       automountServiceAccountToken: false
+      # The ardia command trusts Ardia's control socket only when it can see
+      # the browser process behind it. Android boots in its own PID namespace
+      # under crun, so its init still runs as PID 1.
+      shareProcessNamespace: true
       # Resolve the tunnel-only AI endpoint locally. CoreDNS remains available
       # during NetBird bootstrap; the Hermes-scoped NetBird nameserver group
       # forwards other queries to CoreDNS once the sidecar has connected.
@@ -244,11 +248,8 @@ spec:
               value: https://browser.asgard.michaelbrusegard.com/vnc.html?autoconnect=true&resize=scale&view_only=false&reconnect=true
             - name: HERMES_ALLOW_PRIVATE_URLS
               value: "true"
-            # Ardia's control socket needs the agent to see the browser's
-            # processes, which would also let the browser read the agent's
-            # environment, so the agent drives it over DevTools instead.
-            - name: ARDIA_PORT
-              value: "9222"
+            - name: ARDIA_DATA_DIR
+              value: /opt/browser/ardia
             - name: DO_NOT_TRACK
               value: "1"
             - name: ADB_VENDOR_KEYS
@@ -303,6 +304,8 @@ spec:
               mountPath: /opt/data
             - name: browser-files
               mountPath: /opt/browser-files
+            - name: browser-profile
+              mountPath: /opt/browser
             - name: android-data
               mountPath: /opt/android
               readOnly: true
@@ -339,20 +342,18 @@ spec:
           startupProbe:
             exec:
               command:
-                - curl
-                - --fail
-                - --silent
-                - http://127.0.0.1:9222/json/version
+                - test
+                - -S
+                - /opt/browser/ardia/ArdiaControl.sock
             periodSeconds: 5
             timeoutSeconds: 3
             failureThreshold: 24
           livenessProbe:
             exec:
               command:
-                - curl
-                - --fail
-                - --silent
-                - http://127.0.0.1:9222/json/version
+                - test
+                - -S
+                - /opt/browser/ardia/ArdiaControl.sock
             periodSeconds: 30
             timeoutSeconds: 5
           readinessProbe:

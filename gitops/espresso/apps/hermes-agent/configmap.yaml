@@ -247,9 +247,8 @@ data:
     skills in `/opt/data/skills`. Both persist and are backed up; nothing
     from the deployment overwrites them.
 
-    Browse with `ardia browse`, which drives the Ardia browser running next to
-    you; its downloads land in `/opt/browser-files`. Only `ardia browse`
-    reaches that browser: `ardia call` and the other commands that need
-    Ardia's control socket don't work here. Drive the Android phone
+    Browse with the `ardia` command, as its skill describes: it drives the
+    Ardia browser running next to you, and its downloads land in
+    `/opt/browser-files`. Drive the Android phone
     with the `mobile` MCP tools, or `adb` for anything they lack. The user can
     watch either screen at `BROWSER_VIEW_URL` and `ANDROID_VIEW_URL`.

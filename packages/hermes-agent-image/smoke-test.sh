@@ -108,8 +108,7 @@ browser_id=$(docker run --detach --rm --read-only \
   "$BROWSER_IMAGE_REF:nix")
 trap 'docker stop "$browser_id" >/dev/null 2>&1 || true' EXIT
 for attempt in $(seq 1 60); do
-  if docker exec "$browser_id" curl --fail --silent \
-    http://127.0.0.1:9222/json/version >/dev/null; then
+  if docker exec "$browser_id" test -S /opt/browser/ardia/ArdiaControl.sock; then
     break
   fi
   if [ "$attempt" -eq 60 ]; then
@@ -137,14 +136,18 @@ docker exec "$browser_id" curl --fail --silent \
   >/dev/null
 docker run --rm --read-only \
   --network "container:$browser_id" \
+  --pid "container:$browser_id" \
   --user 10000:10000 \
+  -v "$smoke_root/browser-profile:/opt/browser" \
   --tmpfs /tmp:rw,uid=10000,gid=10000,mode=1777 \
   --env HOME=/tmp \
-  --env ARDIA_PORT=9222 \
+  --env ARDIA_DATA_DIR=/opt/browser/ardia \
   --env DO_NOT_TRACK=1 \
-  --entrypoint sh "$AGENT_IMAGE_REF:nix" \
-  -c 'mkdir -p "$HOME/.config/ardia" && exec ardia "$@"' ardia \
-  browse open https://example.com --read | grep --quiet 'Example Domain'
+  --entrypoint sh "$AGENT_IMAGE_REF:nix" -ec '
+    mkdir -p "$HOME/.config/ardia"
+    ardia browse open https://example.com --read | grep --quiet "Example Domain"
+    ardia methods | grep --quiet .
+  '
 docker kill "$browser_id" >/dev/null
 docker wait "$browser_id" >/dev/null 2>&1 || true
 browser_id=$(docker run --detach --rm --read-only \
@@ -156,8 +159,7 @@ browser_id=$(docker run --detach --rm --read-only \
   --tmpfs /dev/shm:rw,uid=10000,gid=10000,mode=1777 \
   "$BROWSER_IMAGE_REF:nix")
 for attempt in $(seq 1 60); do
-  if docker exec "$browser_id" curl --fail --silent \
-    http://127.0.0.1:9222/json/version >/dev/null; then
+  if docker exec "$browser_id" test -S /opt/browser/ardia/ArdiaControl.sock; then
     break
   fi
   if [ "$attempt" -eq 60 ]; then
