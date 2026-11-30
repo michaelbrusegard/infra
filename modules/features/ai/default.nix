@@ -348,6 +348,16 @@ in
       ) agentUiPorts;
     in
     {
+      imports = [
+        {
+          options.local.pi.providers = lib.mkOption {
+            type = lib.types.attrsOf lib.types.anything;
+            default = { };
+            description = "More providers for Pi's models.json, by ID, such as local models.";
+          };
+        }
+      ];
+
       programs = {
         # T3 and Loc create fresh worktrees for threads; trust their project
         # environments so the direnv-wrapped agents can start inside them.
@@ -479,7 +489,9 @@ in
           # returning the settings to declarative management.
           "${config.home.homeDirectory}/.claude/settings.json".force = true;
           ".pi/agent/AGENTS.md".source = agentInstructions;
-          ".pi/agent/models.json".text = builtins.toJSON piModels;
+          ".pi/agent/models.json".text = builtins.toJSON (
+            lib.recursiveUpdate piModels { providers = config.local.pi.providers; }
+          );
         }
         # Codex ignores symlinked SKILL.md files, so link whole directories.
         // skillFilesIn ".agents/skills" false

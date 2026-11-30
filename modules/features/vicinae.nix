@@ -206,7 +206,8 @@ in
                   type = "codex";
                   fields.executable = lib.getExe' config.programs.codex.package "codex";
                 };
-              };
+              }
+              // config.local.vicinae.aiProviders;
               defaultModel = "claude:sonnet";
             };
             dictation.preferences.model = "local:${dictationModel.id}";
@@ -275,6 +276,12 @@ in
           }
         );
         default = { };
+      };
+
+      options.local.vicinae.aiProviders = lib.mkOption {
+        type = lib.types.attrsOf (pkgs.formats.json { }).type;
+        default = { };
+        description = "More providers for Chat and Quick AI, by ID.";
       };
 
       config = lib.mkMerge (
