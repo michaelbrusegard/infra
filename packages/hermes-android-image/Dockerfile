@@ -1,4 +1,4 @@
-FROM redroid/redroid:15.0.0_64only-latest@sha256:b51bde9cef80f7bd7581148192f2b2f4d41f23c6344cfe88eceeb8ddd67490ee AS android-base
+FROM redroid/redroid:15.0.0-latest@sha256:81889852444606824d33eb0232fa5813bce3f0993afe871785120af0d7c991ad AS android-base
 
 FROM ubuntu:26.04@sha256:d66b366dac61b575bee2aef07e9c26e8070096fbe84a3d4d3eb0da069b5d76db AS tools
 # hadolint ignore=DL3008

@@ -60,7 +60,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: webmail
-          image: ghcr.io/bulwarkmail/webmail:1.22.0@sha256:d02b77b4dea0607dafcd2592a6d89d481b8dd400e4b2b72f5a4466972dc4c5a8
+          image: ghcr.io/bulwarkmail/webmail:1.22.1@sha256:fa3f75716ebce58fdea0fe31d0202b5d42c5396ad943c774ff311556c433c307
           ports:
             - name: http
               containerPort: 3000
