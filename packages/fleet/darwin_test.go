@@ -7,6 +7,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -60,7 +61,7 @@ func TestDarwinPlan(t *testing.T) {
 	if err := json.Unmarshal(out.Bytes(), &plan); err != nil {
 		t.Fatal(err)
 	}
-	if plan.Rev != revA || plan.Target != darwinNew || plan.Packages != 1 || plan.Added != 1 || plan.Kernel {
+	if plan.Rev != revA || plan.Target != darwinNew || plan.Packages != 1 || plan.Added != 1 || !slices.Equal(plan.AddedNames, []string{"foo"}) || plan.Kernel {
 		t.Fatalf("plan = %+v", plan)
 	}
 	var saved savedPlan

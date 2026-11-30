@@ -94,13 +94,15 @@ type Host struct {
 }
 
 type Plan struct {
-	Rev      string   `json:"rev"`
-	Target   string   `json:"target"`
-	Packages int      `json:"packages"`
-	Added    int      `json:"added"`
-	Removed  int      `json:"removed"`
-	Kernel   bool     `json:"kernel"`
-	Changes  []Change `json:"changes"`
+	Rev          string   `json:"rev"`
+	Target       string   `json:"target"`
+	Packages     int      `json:"packages"`
+	Added        int      `json:"added"`
+	Removed      int      `json:"removed"`
+	AddedNames   []string `json:"addedNames"`
+	RemovedNames []string `json:"removedNames"`
+	Kernel       bool     `json:"kernel"`
+	Changes      []Change `json:"changes"`
 }
 
 type Change struct {

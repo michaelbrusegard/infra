@@ -245,6 +245,7 @@ func TestStatusJSON(t *testing.T) {
 	ok := true
 	h := withPlan(behindHost(), newSys)
 	h.Plan.Changes = []Change{{Name: "netbird", From: "0.62.1", To: "0.63.0"}}
+	h.Plan.Added, h.Plan.AddedNames, h.Plan.RemovedNames = 1, []string{"foo"}, []string{}
 	h.Run = &Run{Action: actionPlan, Step: stepDone, StartedAt: at(now), FinishedAt: at(now), OK: &ok}
 	s := Status{CheckedAt: at(now), Rev: revA, Hosts: []Host{h, {Name: "lungo", Role: roleMac, State: stateUnknown}}}
 	data, err := json.Marshal(s)
@@ -253,7 +254,7 @@ func TestStatusJSON(t *testing.T) {
 	}
 	want := `{"checkedAt":"2026-11-29T21:00:00Z","rev":"` + revA + `","error":null,"running":null,"hosts":[` +
 		`{"name":"forte","role":"workstation","local":true,"state":"behind","current":"` + oldSys + `","target":"` + newSys + `","error":null,` +
-		`"plan":{"rev":"` + revA + `","target":"` + newSys + `","packages":0,"added":0,"removed":0,"kernel":false,"changes":[{"name":"netbird","from":"0.62.1","to":"0.63.0"}]},` +
+		`"plan":{"rev":"` + revA + `","target":"` + newSys + `","packages":0,"added":1,"removed":0,"addedNames":["foo"],"removedNames":[],"kernel":false,"changes":[{"name":"netbird","from":"0.62.1","to":"0.63.0"}]},` +
 		`"run":{"action":"plan","step":"done","message":"","startedAt":"2026-11-29T21:00:00Z","finishedAt":"2026-11-29T21:00:00Z","ok":true},"rebootNeeded":false},` +
 		`{"name":"lungo","role":"mac","local":false,"state":"unknown","current":null,"target":null,"error":null,"plan":null,"run":null,"rebootNeeded":false}]}`
 	if string(data) != want {

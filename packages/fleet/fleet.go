@@ -361,6 +361,12 @@ func (a *App) planMac(ctx context.Context, log io.Writer, name string, t Target)
 	if plan.Changes == nil {
 		plan.Changes = []Change{}
 	}
+	if plan.AddedNames == nil {
+		plan.AddedNames = []string{}
+	}
+	if plan.RemovedNames == nil {
+		plan.RemovedNames = []string{}
+	}
 	st, err := a.Store.Load()
 	if err != nil {
 		return Plan{}, err

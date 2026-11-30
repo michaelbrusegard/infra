@@ -58,7 +58,7 @@ func versions(list string) []string {
 }
 
 func parseNvd(out string) Plan {
-	plan := Plan{Changes: []Change{}}
+	plan := Plan{Changes: []Change{}, AddedNames: []string{}, RemovedNames: []string{}}
 	section := ""
 	for line := range strings.Lines(out) {
 		line = strings.TrimRight(line, "\r\n")
@@ -83,11 +83,12 @@ func parseNvd(out string) Plan {
 				To:   strings.Join(after, ", "),
 			})
 		case "Added packages":
-			plan.Added++
+			plan.AddedNames = append(plan.AddedNames, m[3])
 		case "Removed packages":
-			plan.Removed++
+			plan.RemovedNames = append(plan.RemovedNames, m[3])
 		}
 	}
 	plan.Packages = len(plan.Changes)
+	plan.Added, plan.Removed = len(plan.AddedNames), len(plan.RemovedNames)
 	return plan
 }

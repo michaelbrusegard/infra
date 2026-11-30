@@ -82,7 +82,7 @@ func TestParseNvdSmall(t *testing.T) {
 			out: "<<< /nix/var/nix/profiles/system-189-link\n>>> /nix/var/nix/profiles/system-191-link\n" +
 				"Added packages:\n[A.]  #1  vdirsyncer-discover  <none>\n" +
 				"Closure size: 3213 -> 3214 (23 paths added, 22 paths removed, delta +1, disk usage +336B).\n",
-			want: Plan{Added: 1, Changes: []Change{}},
+			want: Plan{Added: 1, AddedNames: []string{"vdirsyncer-discover"}, Changes: []Change{}},
 		},
 		{
 			name: "multiplicity alone is not a change",
@@ -92,7 +92,7 @@ func TestParseNvdSmall(t *testing.T) {
 		{
 			name: "removed and downgraded",
 			out:  "Version changes:\n[D.]  #1  breeze-icons  6.31.0 -> 6.26.0\nRemoved packages:\n[R-]  #1  foo  1.0\n[R.]  #2  bar  2.0 x2\n",
-			want: Plan{Packages: 1, Removed: 2, Changes: []Change{{Name: "breeze-icons", From: "6.31.0", To: "6.26.0"}}},
+			want: Plan{Packages: 1, Removed: 2, RemovedNames: []string{"foo", "bar"}, Changes: []Change{{Name: "breeze-icons", From: "6.31.0", To: "6.26.0"}}},
 		},
 		{
 			name: "no changes",
@@ -103,7 +103,10 @@ func TestParseNvdSmall(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got := parseNvd(tt.out)
-			if got.Packages != tt.want.Packages || got.Added != tt.want.Added || got.Removed != tt.want.Removed || !slices.Equal(got.Changes, tt.want.Changes) {
+			if got.Packages != tt.want.Packages || got.Added != tt.want.Added || got.Removed != tt.want.Removed || !slices.Equal(got.Changes, tt.want.Changes) ||
+				len(got.AddedNames) != got.Added || len(got.RemovedNames) != got.Removed ||
+				tt.want.AddedNames != nil && !slices.Equal(got.AddedNames, tt.want.AddedNames) ||
+				tt.want.RemovedNames != nil && !slices.Equal(got.RemovedNames, tt.want.RemovedNames) {
 				t.Fatalf("got %+v, want %+v", got, tt.want)
 			}
 		})
