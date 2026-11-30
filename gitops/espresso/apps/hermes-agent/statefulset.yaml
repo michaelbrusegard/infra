@@ -145,7 +145,7 @@ spec:
             - name: bootstrap-secret
               mountPath: /bootstrap-secret
         - name: prepare-android
-          image: ghcr.io/michaelbrusegard/hermes-android:sha-b56387c4ed5d8126400479782a3d3a619465d3d8@sha256:9f77579c4fdd8275a0261a85845bd3f6668dd4678f609e36491e1a3a6dc8629f
+          image: ghcr.io/michaelbrusegard/hermes-android:sha-cbfa95ed4e0eef62a36873ad3e9648b8976eec24@sha256:b79d4bdaccf3e17ef5a29abf90042a9c17751786705822a852fdc8d7fbe9219e
           command:
             - sh
             - -euc
@@ -382,7 +382,7 @@ spec:
               drop:
                 - ALL
         - name: android
-          image: ghcr.io/michaelbrusegard/hermes-android:sha-b56387c4ed5d8126400479782a3d3a619465d3d8@sha256:9f77579c4fdd8275a0261a85845bd3f6668dd4678f609e36491e1a3a6dc8629f
+          image: ghcr.io/michaelbrusegard/hermes-android:sha-cbfa95ed4e0eef62a36873ad3e9648b8976eec24@sha256:b79d4bdaccf3e17ef5a29abf90042a9c17751786705822a852fdc8d7fbe9219e
           ports:
             - containerPort: 5555
               name: android-adb
