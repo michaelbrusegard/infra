@@ -9,6 +9,7 @@ in
 {
   inherit (pkgs-unstable)
     aerospace
+    amd-debug-tools
     jankyborders
     postgresql
     fluffychat

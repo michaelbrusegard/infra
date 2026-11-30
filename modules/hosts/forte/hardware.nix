@@ -35,6 +35,16 @@
         fi
       '';
 
+      sleepStats = pkgs.writeShellApplication {
+        name = "sleep-stats";
+        runtimeInputs = [
+          pkgs.coreutils
+          pkgs.gawk
+          config.systemd.package
+        ];
+        text = builtins.readFile ./sleep-stats.sh;
+      };
+
       # Hibernate quirks: the touchpad (AMD GPIO 8) storms while wake-armed and
       # can abort hibernation, and the ITE aura controller keeps its sleep breathing
       # animation after resume until a USB re-attach re-initialises it.
@@ -95,6 +105,9 @@
         kernelParams = [
           "quiet"
           "nvidia-drm.modeset=1"
+          # The RTC wakes s2idle only through the ACPI alarm, and
+          # suspend-then-hibernate needs that wake to move on to hibernation.
+          "rtc_cmos.use_acpi_alarm=1"
         ];
         consoleLogLevel = 3;
 
@@ -253,7 +266,13 @@
       };
 
       systemd = {
-        sleep.settings.Sleep.HibernateMode = "shutdown";
+        sleep.settings.Sleep = {
+          HibernateMode = "shutdown";
+          HibernateDelaySec = "1h";
+        };
+
+        # The kernel logs the GPIO or IRQ that woke the machine.
+        tmpfiles.rules = [ "w /sys/power/pm_debug_messages - - - - 1" ];
 
         services."systemd-backlight@leds:asus::kbd_backlight".serviceConfig = {
           ExecStart = lib.mkForce [
@@ -286,9 +305,15 @@
 
         services.systemd-hibernate.serviceConfig.ExecStartPre = "${ecHealthCheck}";
         services.systemd-hybrid-sleep.serviceConfig.ExecStartPre = "${ecHealthCheck}";
+        services.systemd-suspend-then-hibernate.serviceConfig.ExecStartPre = "${ecHealthCheck}";
       };
 
-      environment.etc."systemd/system-sleep/00-forte-hibernate-wakeup-fix".source = hibernateWakeupFix;
+      environment = {
+        etc."systemd/system-sleep/00-forte-hibernate-wakeup-fix".source = hibernateWakeupFix;
+        etc."systemd/system-sleep/sleep-stats".source = lib.getExe sleepStats;
+        # amd-s2idle reports why s2idle did not reach hardware sleep.
+        systemPackages = [ pkgs.amd-debug-tools ];
+      };
 
       zramSwap = {
         enable = true;
