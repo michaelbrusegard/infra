@@ -28,6 +28,15 @@
       services.fail2ban = {
         enable = true;
         bantime = "1h";
+        # Remote logins to LAN hosts all jump through a router, so banning a
+        # private address would lock everyone out.
+        ignoreIP = [
+          "10.0.0.0/8"
+          "fd7a:115c:a1e0::/48"
+        ];
+        # OpenSSH logs logins from sshd-session, and startWhenNeeded runs each
+        # connection as an sshd@ unit, so the filter's own match sees none.
+        jails.sshd.settings.journalmatch = "_COMM=sshd + _COMM=sshd-session";
       };
     }
     // lib.optionalAttrs (!isWsl) {
