@@ -125,21 +125,19 @@ func (s Store) Log(name string) (io.WriteCloser, error) {
 func (s Store) Root(name string) string { return s.path(filepath.Join("gcroots", name)) }
 
 func (s Store) PruneRoots() error {
-	st, err := s.Load()
-	if err != nil {
-		return err
-	}
-	entries, err := os.ReadDir(s.path("gcroots"))
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	for _, e := range entries {
-		if h := st.host(e.Name()); h == nil || h.Plan == nil && !h.Run.active() {
-			err = errors.Join(err, os.Remove(s.Root(e.Name())))
+	return s.Update(func(st *Status) error {
+		entries, err := os.ReadDir(s.path("gcroots"))
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil
 		}
-	}
-	return err
+		if err != nil {
+			return err
+		}
+		for _, e := range entries {
+			if h := st.host(e.Name()); h == nil || h.Plan == nil && !h.Run.active() {
+				err = errors.Join(err, os.Remove(s.Root(e.Name())))
+			}
+		}
+		return err
+	})
 }
