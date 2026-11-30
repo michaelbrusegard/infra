@@ -186,7 +186,7 @@ spec:
             allowPrivilegeEscalation: false
       containers:
         - name: gateway
-          image: ghcr.io/michaelbrusegard/hermes-agent:sha-dec626eefe9867d7566c9d983614f8a8a129098e@sha256:ba7b78a56d8f3d87ffba19170b192a5bb12bbbbee5107bdbac1f9fc0a95dc606
+          image: ghcr.io/michaelbrusegard/hermes-agent:sha-04d666970401efb26c1288832cb9905cc2f3a666@sha256:ebd7e488e6222062f84ef34463dd8a55e22e8c0dc6fb43294d91f65dab27b00c
           args:
             - gateway
             - run
@@ -324,7 +324,7 @@ spec:
               drop:
                 - ALL
         - name: browser
-          image: ghcr.io/michaelbrusegard/hermes-browser:sha-b7cbd1aea57a4f56931d607102b66ad6870c3419@sha256:dde822a55556026980e7c236d4ef1acb1d7925943ae211c8ad9937bcd7146640
+          image: ghcr.io/michaelbrusegard/hermes-browser:sha-04d666970401efb26c1288832cb9905cc2f3a666@sha256:fbfb442d14665dc6ebd06845787edb476d5b648a23ba8fe6d8bdd6c5ce4ab29a
           env:
             - name: HOME
               value: /opt/browser
@@ -436,7 +436,7 @@ spec:
             # device nodes, which needs every capability the node allows.
             privileged: true
         - name: android-viewer
-          image: ghcr.io/michaelbrusegard/hermes-browser:sha-b7cbd1aea57a4f56931d607102b66ad6870c3419@sha256:dde822a55556026980e7c236d4ef1acb1d7925943ae211c8ad9937bcd7146640
+          image: ghcr.io/michaelbrusegard/hermes-browser:sha-04d666970401efb26c1288832cb9905cc2f3a666@sha256:fbfb442d14665dc6ebd06845787edb476d5b648a23ba8fe6d8bdd6c5ce4ab29a
           command:
             - android-viewer
           env:
