@@ -66,7 +66,7 @@ spec:
         # an underlay default before removing the main-table defaults. Public
         # application traffic has no fallback when the tunnel is unavailable.
         - name: preserve-cluster-routes
-          image: netbirdio/netbird:0.83.2@sha256:a2f6a659b281d4d6e9820ed07b6822fddfc992f31a6a01e7b1e65c5ad0fa3072
+          image: netbirdio/netbird:0.84.0@sha256:0095ff483b5a06b0f4e9528032e4dd28a9ec126dc2e246c2336d3a7a4d54fcbe
           command:
             - sh
             - -ec

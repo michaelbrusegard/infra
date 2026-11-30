@@ -17,7 +17,7 @@ spec:
     spec:
       containers:
         - name: dashboard
-          image: netbirdio/dashboard:v2.98.0@sha256:05b19af89c8797105b9036fb53a737724aa1f4cceb97c1d90e4376cdb3a54228
+          image: netbirdio/dashboard:v2.100.0@sha256:164e7e9c0d83ca5a51a856b155e55e85323453ed62e8c9d50fe74280d914d94e
           env:
             - name: NETBIRD_AGENT_NETWORK_ENABLED
               value: "true"
