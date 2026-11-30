@@ -16,6 +16,7 @@ Scope {
     property bool unlocking: false
     property real shutter: 0
     property bool sleepPending: false
+    property bool sleepFromLid: false
 
     readonly property string marker: Quickshell.env("XDG_RUNTIME_DIR") + "/desktop-shell-locked"
     readonly property string sessionPath: {
@@ -58,12 +59,16 @@ Scope {
     }
 
     // Sleep waits for the lock to be up, and is dropped if it never comes,
-    // so the machine never sleeps with the session open.
+    // so the machine never sleeps with the session open. What could have
+    // changed while locking is checked again: keep awake turned on, or the
+    // charger or a screen plugged in after the lid closed.
     function sleepWhenLocked() {
         if (!root.sleepPending || !lock.secure)
             return;
         root.sleepPending = false;
         sleepWait.stop();
+        if (Session.keepAwake || root.sleepFromLid && !Session.lidMaySleep())
+            return;
         sleeper.exec([Config.systemctl, Config.sleep]);
     }
 
@@ -286,8 +291,9 @@ Scope {
             root.requestLock();
         }
 
-        function onSleepRequested() {
+        function onSleepRequested(fromLid) {
             root.sleepPending = true;
+            root.sleepFromLid = fromLid;
             sleepWait.restart();
             root.requestLock();
             root.sleepWhenLocked();

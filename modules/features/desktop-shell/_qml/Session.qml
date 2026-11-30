@@ -18,7 +18,7 @@ Singleton {
     readonly property alias polkit: agent
 
     signal lockRequested
-    signal sleepRequested
+    signal sleepRequested(bool fromLid)
 
     function lock() {
         root.lockRequested();
@@ -26,12 +26,16 @@ Singleton {
 
     // The lock screen sleeps once it is up. Any block inhibitor, such as a
     // fleet update, makes logind refuse; the screen then stays locked.
-    function sleep() {
+    function sleep(fromLid) {
         if (root.keepAwake) {
             root.lock();
             return;
         }
-        root.sleepRequested();
+        root.sleepRequested(fromLid === true);
+    }
+
+    function lidMaySleep() {
+        return UPower.onBattery && !Hyprland.monitors.values.some(m => m.name !== Config.lidOutput);
     }
 
     function restart() {
@@ -50,8 +54,8 @@ Singleton {
 
     // A closed lid only sleeps on battery with no other screen to work on.
     function lidClosed() {
-        if (UPower.onBattery && !Hyprland.monitors.values.some(m => m.name !== Config.lidOutput))
-            root.sleep();
+        if (root.lidMaySleep())
+            root.sleep(true);
         else
             root.lock();
     }
