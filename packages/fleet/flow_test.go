@@ -409,7 +409,9 @@ func TestStart(t *testing.T) {
 	a, f := newTestApp(t)
 	refreshed(t, a)
 	unit := "systemd-run --user --unit=fleet-forte --collect --quiet" +
-		" --setenv=PATH=/run/current-system/sw/bin /nix/store/fleet/bin/fleet plan forte"
+		" --setenv=PATH=/run/current-system/sw/bin" +
+		" systemd-inhibit --what=sleep --mode=block --who=fleet --why=Updating forte" +
+		" /nix/store/fleet/bin/fleet plan forte"
 	f.set(unit, reply{})
 	f.set(listUnits, reply{})
 	if err := a.Start(context.Background(), actionPlan, []string{"forte"}); err != nil {

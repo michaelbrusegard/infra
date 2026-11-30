@@ -506,7 +506,7 @@ func (a *App) Start(ctx context.Context, action string, args []string) error {
 	if err != nil {
 		return err
 	}
-	unit, command := "fleet-refresh", []string{"status", "--refresh"}
+	unit, command, why := "fleet-refresh", []string{"status", "--refresh"}, ""
 	switch action {
 	case actionRefresh:
 		if len(args) != 0 {
@@ -519,7 +519,7 @@ func (a *App) Start(ctx context.Context, action string, args []string) error {
 		if err := canPlan(st, args[0]); err != nil {
 			return err
 		}
-		unit, command = "fleet-"+args[0], []string{action, args[0]}
+		unit, command, why = "fleet-"+args[0], []string{action, args[0]}, "Updating "+args[0]
 	case actionApply:
 		if len(args) != 3 {
 			return errors.New("apply needs a host and the reviewed rev and target")
@@ -527,7 +527,7 @@ func (a *App) Start(ctx context.Context, action string, args []string) error {
 		if err := canApplyReviewed(st, args[0], args[1], args[2]); err != nil {
 			return err
 		}
-		unit, command = "fleet-"+args[0], append([]string{action}, args...)
+		unit, command, why = "fleet-"+args[0], append([]string{action}, args...), "Updating "+args[0]
 	default:
 		return fmt.Errorf("unknown action %q; use plan, apply or refresh", action)
 	}
@@ -551,6 +551,9 @@ func (a *App) Start(ctx context.Context, action string, args []string) error {
 	run := []string{"--user", "--unit=" + unit, "--collect", "--quiet"}
 	for _, k := range sortedKeys(a.Env) {
 		run = append(run, "--setenv="+k+"="+a.Env[k])
+	}
+	if why != "" {
+		run = append(run, "systemd-inhibit", "--what=sleep", "--mode=block", "--who=fleet", "--why="+why)
 	}
 	run = append(run, a.Self)
 	run = append(run, command...)
