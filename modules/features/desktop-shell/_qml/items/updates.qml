@@ -22,7 +22,7 @@ BarItem {
             return "running";
         if (Fleet.finished !== "")
             return "done";
-        if (Fleet.failed)
+        if (Fleet.failed || Fleet.error !== "")
             return "failed";
         if (Fleet.restart)
             return "restart";
@@ -818,7 +818,7 @@ BarItem {
             Label {
                 anchors.verticalCenter: parent.verticalCenter
                 font.pixelSize: 12
-                text: Fleet.failed?.name ?? ""
+                text: Fleet.failed?.name ?? "updates"
             }
         }
 
