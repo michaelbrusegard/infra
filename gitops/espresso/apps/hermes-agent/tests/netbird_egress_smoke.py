@@ -13,6 +13,7 @@ import unittest
 from pathlib import Path
 
 STATEFULSET = Path(__file__).resolve().parents[1] / "statefulset.yaml"
+PRIVILEGED_TO_RUN_NESTED_ANDROID = {"android"}
 
 SETUP = """\
 set -eu
@@ -166,6 +167,9 @@ ip link del wt0
             name = container.splitlines()[0]
             with self.subTest(container=name):
                 context = container.split("          securityContext:\n", 1)[1]
+                if name in PRIVILEGED_TO_RUN_NESTED_ANDROID:
+                    self.assertIn("privileged: true", context)
+                    continue
                 self.assertRegex(
                     context, r"drop:\n(?: +-[^\n]*\n)* +-(?: ALL| NET_RAW)\n"
                 )
