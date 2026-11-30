@@ -30,7 +30,6 @@ buildGoModule {
   # where they exist.
   postInstall = ''
     wrapProgram $out/bin/fleet \
-      --set-default FLEET_REPO git@github.com:michaelbrusegard/infra.git \
       --set-default FLEET_SH ${bash}/bin/sh \
       --set-default FLEET_NIX_ENV ${nix}/bin/nix-env \
       --suffix PATH : ${

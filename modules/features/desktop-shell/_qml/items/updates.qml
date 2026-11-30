@@ -363,7 +363,7 @@ BarItem {
             shownPlan = plan
         Component.onCompleted: shownPlan = plan
 
-        readonly property var stepList: host.run?.action === "apply" ? ["building", "waiting", "activating", "checking"] : ["evaluating", "building", "diffing"]
+        readonly property var stepList: host.run?.action === "apply" ? ["evaluating", "waiting", "activating", "checking"] : ["evaluating", "building", "diffing"]
         readonly property real stepValue: {
             if (phase === "starting")
                 return 0.05;

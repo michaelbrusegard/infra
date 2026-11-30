@@ -36,6 +36,7 @@ type fakeRunner struct {
 	mu      sync.Mutex
 	replies map[string]reply
 	calls   []string
+	stdin   map[string]string
 }
 
 func (f *fakeRunner) set(key string, r reply) {
@@ -48,6 +49,9 @@ func (f *fakeRunner) Run(_ context.Context, c Command) (string, error) {
 	key := c.String()
 	f.mu.Lock()
 	f.calls = append(f.calls, key)
+	if c.Stdin != "" {
+		f.stdin[key] = c.Stdin
+	}
 	r, ok := f.replies[key]
 	f.mu.Unlock()
 	if !ok {
@@ -100,7 +104,7 @@ func setLungo(f *fakeRunner, system string) {
 
 func newTestApp(t *testing.T) (*App, *fakeRunner) {
 	t.Helper()
-	f := &fakeRunner{replies: map[string]reply{}}
+	f := &fakeRunner{replies: map[string]reply{}, stdin: map[string]string{}}
 	setMain(f, revA, newSys, darwinNew)
 	setForte(f, oldSys, oldKernel)
 	setLungo(f, darwinOld)
@@ -110,7 +114,7 @@ func newTestApp(t *testing.T) (*App, *fakeRunner) {
 		Shell:    "/nix/store/bash/bin/sh",
 		NixEnv:   "/nix/store/nix/bin/nix-env",
 		Self:     "/nix/store/fleet/bin/fleet",
-		Env:      map[string]string{"FLEET_REPO": repo, "PATH": "/run/current-system/sw/bin"},
+		Env:      map[string]string{"PATH": "/run/current-system/sw/bin"},
 		Store:    Store{Dir: t.TempDir()},
 		Runner:   f,
 		Now:      func() time.Time { return now },
@@ -144,9 +148,13 @@ func nvdSample(t *testing.T) string {
 	return string(data)
 }
 
+func forteBuild(a *App, rev string) string {
+	return "nix build " + flakeRef(repo, rev) + "#nixosConfigurations.forte.config.system.build.toplevel --no-link --print-out-paths"
+}
+
 func planForte(t *testing.T, a *App, f *fakeRunner) {
 	t.Helper()
-	f.set("nix build "+flakeRef(repo, revA)+"#nixosConfigurations.forte.config.system.build.toplevel --no-link --print-out-paths", reply{out: newSys + "\n"})
+	f.set(forteBuild(a, revA), reply{out: newSys + "\n"})
 	f.set("nvd --color never diff /run/current-system "+newSys, reply{out: nvdSample(t)})
 	f.set("readlink -f "+newSys+"/kernel", reply{out: newKernel + "\n"})
 	if err := a.Plan(context.Background(), "forte"); err != nil {
@@ -219,7 +227,7 @@ func TestPlanWorkstation(t *testing.T) {
 func TestPlanWorkstationWrongBuild(t *testing.T) {
 	a, f := newTestApp(t)
 	refreshed(t, a)
-	f.set("nix build "+flakeRef(repo, revA)+"#nixosConfigurations.forte.config.system.build.toplevel --no-link --print-out-paths", reply{out: newerSy + "\n"})
+	f.set(forteBuild(a, revA), reply{out: newerSy + "\n"})
 	err := a.Plan(context.Background(), "forte")
 	checkErr(t, err, "not the evaluated target")
 	forte := load(t, a).host("forte")
@@ -297,7 +305,7 @@ func TestApplyWorkstation(t *testing.T) {
 			setForte(f, newSys, newKernel)
 		},
 	})
-	if err := a.Apply(context.Background(), "forte"); err != nil {
+	if err := a.Apply(context.Background(), "forte", revA, newSys); err != nil {
 		t.Fatal(err)
 	}
 	if stepDuringSwitch != stepActivating {
@@ -318,7 +326,7 @@ func TestApplyWorkstationDismissed(t *testing.T) {
 	refreshed(t, a)
 	planForte(t, a, f)
 	f.set(pkexecKey(a), reply{err: &ExitError{Command: pkexec, Code: 126}})
-	checkErr(t, a.Apply(context.Background(), "forte"), "dismissed")
+	checkErr(t, a.Apply(context.Background(), "forte", revA, newSys), "dismissed")
 	forte := load(t, a).host("forte")
 	if forte.State != stateBehind || forte.Plan == nil || forte.Run.Step != stepFailed {
 		t.Fatalf("forte = %+v run %+v", forte, forte.Run)
@@ -334,7 +342,7 @@ func TestApplyWorkstationSwitchFailed(t *testing.T) {
 		err:   &ExitError{Command: pkexec, Code: 4, Detail: "warning: the following units failed: foo.service"},
 		do:    func() { setForte(f, newSys, oldKernel) },
 	})
-	checkErr(t, a.Apply(context.Background(), "forte"), "units failed")
+	checkErr(t, a.Apply(context.Background(), "forte", revA, newSys), "units failed")
 	forte := load(t, a).host("forte")
 	if forte.State != stateCurrent || forte.Plan != nil || forte.RebootNeeded || *forte.Run.OK {
 		t.Fatalf("forte = %+v run %+v", forte, forte.Run)
@@ -348,9 +356,13 @@ func TestApplyMac(t *testing.T) {
 	if err := a.Plan(context.Background(), "lungo"); err != nil {
 		t.Fatal(err)
 	}
-	f.set(sshPrefix+"sudo -n /run/current-system/sw/bin/fleet-darwin apply", reply{do: func() { setLungo(f, darwinNew) }})
-	if err := a.Apply(context.Background(), "lungo"); err != nil {
+	macApply := sshPrefix + "sudo -n /run/current-system/sw/bin/fleet-darwin apply"
+	f.set(macApply, reply{do: func() { setLungo(f, darwinNew) }})
+	if err := a.Apply(context.Background(), "lungo", revA, darwinNew); err != nil {
 		t.Fatal(err)
+	}
+	if got := f.stdin[macApply]; got != revA+" "+darwinNew+"\n" {
+		t.Fatalf("fleet-darwin apply got %q on stdin", got)
 	}
 	lungo := load(t, a).host("lungo")
 	if lungo.State != stateCurrent || lungo.Plan != nil || lungo.RebootNeeded || !*lungo.Run.OK {
@@ -361,11 +373,11 @@ func TestApplyMac(t *testing.T) {
 func TestApplyRefusesWithoutMatchingPlan(t *testing.T) {
 	a, f := newTestApp(t)
 	refreshed(t, a)
-	checkErr(t, a.Apply(context.Background(), "forte"), "no plan")
+	checkErr(t, a.Apply(context.Background(), "forte", revA, newSys), "no plan")
 	planForte(t, a, f)
 	setMain(f, revB, newerSy, darwinNew)
 	refreshed(t, a)
-	checkErr(t, a.Apply(context.Background(), "forte"), "no plan")
+	checkErr(t, a.Apply(context.Background(), "forte", revA, newSys), "no plan")
 	if f.called(pkexec) {
 		t.Fatal("ran pkexec without a matching plan")
 	}
@@ -392,25 +404,26 @@ const listUnits = "systemctl --user list-units --plain --no-legend --state=activ
 func TestStart(t *testing.T) {
 	a, f := newTestApp(t)
 	refreshed(t, a)
-	unit := "systemd-run --user --unit=fleet-forte --collect --quiet --setenv=FLEET_REPO=" + repo +
+	unit := "systemd-run --user --unit=fleet-forte --collect --quiet" +
 		" --setenv=PATH=/run/current-system/sw/bin /nix/store/fleet/bin/fleet plan forte"
 	f.set(unit, reply{})
 	f.set(listUnits, reply{})
-	if err := a.Start(context.Background(), actionPlan, "forte"); err != nil {
+	if err := a.Start(context.Background(), actionPlan, []string{"forte"}); err != nil {
 		t.Fatal(err)
 	}
-	refresh := "systemd-run --user --unit=fleet-refresh --collect --quiet --setenv=FLEET_REPO=" + repo +
+	refresh := "systemd-run --user --unit=fleet-refresh --collect --quiet" +
 		" --setenv=PATH=/run/current-system/sw/bin /nix/store/fleet/bin/fleet status --refresh"
 	f.set(refresh, reply{})
-	if err := a.Start(context.Background(), actionRefresh, ""); err != nil {
+	if err := a.Start(context.Background(), actionRefresh, nil); err != nil {
 		t.Fatal(err)
 	}
-	checkErr(t, a.Start(context.Background(), actionApply, "forte"), "no plan")
-	checkErr(t, a.Start(context.Background(), actionRefresh, "forte"), "takes no host")
-	checkErr(t, a.Start(context.Background(), "switch", "forte"), "unknown action")
+	checkErr(t, a.Start(context.Background(), actionApply, []string{"forte", revA, newSys}), "no plan")
+	checkErr(t, a.Start(context.Background(), actionApply, []string{"forte"}), "reviewed rev and target")
+	checkErr(t, a.Start(context.Background(), actionRefresh, []string{"forte"}), "takes no host")
+	checkErr(t, a.Start(context.Background(), "switch", []string{"forte"}), "unknown action")
 
 	f.set(listUnits, reply{out: "fleet-status.service loaded activating start start Check which machines are behind main\n"})
-	checkErr(t, a.Start(context.Background(), actionPlan, "forte"), "busy with a refresh")
+	checkErr(t, a.Start(context.Background(), actionPlan, []string{"forte"}), "busy with a refresh")
 	f.set(listUnits, reply{})
 
 	release, err := a.Store.TryRunLock()
@@ -418,7 +431,7 @@ func TestStart(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer release()
-	err = a.Start(context.Background(), actionPlan, "forte")
+	err = a.Start(context.Background(), actionPlan, []string{"forte"})
 	if _, ok := errors.AsType[*BusyError](err); !ok || !errors.Is(err, errBusy) {
 		t.Fatalf("err = %v, want busy", err)
 	}
@@ -456,5 +469,90 @@ func TestStatusFileIsJSON(t *testing.T) {
 		if _, ok := doc[k]; !ok {
 			t.Errorf("status.json lacks %s", k)
 		}
+	}
+}
+
+func TestApplyWorkstationRefusesAfterMainMoved(t *testing.T) {
+	tests := []struct {
+		name  string
+		moved func(f *fakeRunner)
+	}{
+		{name: "new rev", moved: func(f *fakeRunner) { setMain(f, revB, newerSy, darwinNew) }},
+		{name: "same rev, other target", moved: func(f *fakeRunner) { setMain(f, revA, newerSy, darwinNew) }},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			a, f := newTestApp(t)
+			refreshed(t, a)
+			planForte(t, a, f)
+			tt.moved(f)
+			checkErr(t, a.Apply(context.Background(), "forte", revA, newSys), "main moved since the review")
+			if f.called(pkexec) {
+				t.Fatal("switched after main moved")
+			}
+			forte := load(t, a).host("forte")
+			if forte.Plan != nil || forte.Run.Step != stepFailed {
+				t.Fatalf("forte = %+v run %+v", forte, forte.Run)
+			}
+		})
+	}
+}
+
+func TestApplyRefusesAnotherPlanThanReviewed(t *testing.T) {
+	a, f := newTestApp(t)
+	refreshed(t, a)
+	planForte(t, a, f)
+	f.set(sshPrefix+"sudo -n /run/current-system/sw/bin/fleet-darwin plan", reply{out: darwinPlan(revA, darwinNew)})
+	if err := a.Plan(context.Background(), "lungo"); err != nil {
+		t.Fatal(err)
+	}
+	checkErr(t, a.Apply(context.Background(), "forte", revA, newerSy), "not the one reviewed")
+	checkErr(t, a.Apply(context.Background(), "forte", revB, newSys), "not the one reviewed")
+	checkErr(t, a.Apply(context.Background(), "lungo", revA, "/nix/store/other-darwin-system"), "not the one reviewed")
+	checkErr(t, a.Start(context.Background(), actionApply, []string{"forte", revA, newerSy}), "not the one reviewed")
+	if f.called(pkexec) || f.called(sshPrefix+"sudo -n /run/current-system/sw/bin/fleet-darwin apply") {
+		t.Fatal("applied a plan that was not reviewed")
+	}
+	st := load(t, a)
+	if st.Running != "" || st.host("forte").Plan == nil || st.host("lungo").Plan == nil || st.host("forte").Run.Action != actionPlan {
+		t.Fatalf("status = %+v", st)
+	}
+}
+
+func TestApplyMacMarksPlanStaleWhenTheMacRefuses(t *testing.T) {
+	a, f := newTestApp(t)
+	refreshed(t, a)
+	f.set(sshPrefix+"sudo -n /run/current-system/sw/bin/fleet-darwin plan", reply{out: darwinPlan(revA, darwinNew)})
+	if err := a.Plan(context.Background(), "lungo"); err != nil {
+		t.Fatal(err)
+	}
+	f.set(sshPrefix+"sudo -n /run/current-system/sw/bin/fleet-darwin apply", reply{err: &ExitError{Command: "ssh", Code: 1, Detail: "fleet: main is at " + revB + ", not the reviewed " + revA + ": " + errMainMoved.Error()}})
+	checkErr(t, a.Apply(context.Background(), "lungo", revA, darwinNew), "main moved")
+	if load(t, a).host("lungo").Plan != nil {
+		t.Fatal("kept a plan the Mac refused as stale")
+	}
+}
+
+func TestCancelRaceWithApply(t *testing.T) {
+	a, f := newTestApp(t)
+	refreshed(t, a)
+	planForte(t, a, f)
+	var cancelErr error
+	f.set("git ls-remote "+repo+" refs/heads/main", reply{out: revA + "\trefs/heads/main\n", do: func() { cancelErr = a.Cancel("forte") }})
+	f.set(pkexecKey(a), reply{lines: []string{authorized}, do: func() { setForte(f, newSys, newKernel) }})
+	if err := a.Apply(context.Background(), "forte", revA, newSys); err != nil {
+		t.Fatal(err)
+	}
+	checkErr(t, cancelErr, "cannot be cancelled")
+
+	a, f = newTestApp(t)
+	refreshed(t, a)
+	planForte(t, a, f)
+	if err := a.Cancel("forte"); err != nil {
+		t.Fatal(err)
+	}
+	checkErr(t, a.Apply(context.Background(), "forte", revA, newSys), "no plan")
+	if f.called(pkexec) {
+		t.Fatal("applied a cancelled plan")
 	}
 }

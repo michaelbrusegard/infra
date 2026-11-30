@@ -118,8 +118,11 @@ Singleton {
         root.run("plan", name, ["start", "plan", name]);
     }
 
+    // The rev and target the card showed, so only the reviewed plan applies.
     function apply(name) {
-        root.run("apply", name, ["start", "apply", name]);
+        const plan = root.host(name)?.plan;
+        if (plan)
+            root.run("apply", name, ["start", "apply", name, plan.rev, plan.target]);
     }
 
     function cancel(name) {

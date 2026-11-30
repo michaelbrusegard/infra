@@ -21,13 +21,16 @@ const (
 	exitBusy  = 75
 )
 
-const usage = `usage: fleet [--repo URL] <command>
+const usage = `usage: fleet <command>
 
-  status [--refresh] [--json]       show the hosts, refreshing them from main first
-  plan <host>                       build main for a host and list what changes
-  apply <host>                      switch a host to its plan
-  start <plan|apply|refresh> [host] run one of those detached, as a systemd user unit
-  cancel <host>                     drop a host's plan
+  status [--refresh] [--json]   show the hosts, refreshing them from main first
+  plan <host>                   build main for a host and list what changes
+  apply <host> <rev> <target>   switch a host to the plan reviewed as rev and target
+  start refresh                 run a refresh detached, as a systemd user unit
+  start plan <host>             likewise for plan
+  start apply <host> <rev> <target>
+                                likewise for apply
+  cancel <host>                 drop a host's plan
 `
 
 type usageError string
@@ -52,11 +55,11 @@ func lookup(env, program string) string {
 	return path
 }
 
-func newApp(repo string) *App {
+func newApp() *App {
 	hostname, _ := os.Hostname()
 	self, _ := os.Executable()
 	a := &App{
-		Repo:     repo,
+		Repo:     mainRepo,
 		Hostname: hostname,
 		Shell:    lookup("FLEET_SH", "sh"),
 		NixEnv:   lookup("FLEET_NIX_ENV", "nix-env"),
@@ -65,7 +68,7 @@ func newApp(repo string) *App {
 		Runner:   execRunner{},
 		Now:      time.Now,
 	}
-	a.Env = map[string]string{"FLEET_REPO": a.Repo, "FLEET_SH": a.Shell, "FLEET_NIX_ENV": a.NixEnv}
+	a.Env = map[string]string{"FLEET_SH": a.Shell, "FLEET_NIX_ENV": a.NixEnv}
 	for _, k := range []string{"PATH", "XDG_STATE_HOME", "SSH_AUTH_SOCK"} {
 		if v, ok := os.LookupEnv(k); ok {
 			a.Env[k] = v
@@ -118,6 +121,14 @@ func host(args []string) (string, error) {
 	return args[0], nil
 }
 
+func reviewed(r io.Reader) (string, string, error) {
+	var rev, target string
+	if _, err := fmt.Fscan(io.LimitReader(r, 4096), &rev, &target); err != nil {
+		return "", "", usageError("fleet darwin apply reads the reviewed rev and target on stdin")
+	}
+	return rev, target, nil
+}
+
 func runDarwin(ctx context.Context, args []string) error {
 	if len(args) != 1 || (args[0] != actionPlan && args[0] != actionApply) {
 		return usageError("usage: fleet darwin <plan|apply>")
@@ -127,7 +138,7 @@ func runDarwin(ctx context.Context, args []string) error {
 		dir = "/var/lib/fleet-darwin"
 	}
 	d := &Darwin{
-		Repo:      os.Getenv("FLEET_REPO"),
+		Repo:      mainRepo,
 		Attribute: os.Getenv("FLEET_ATTRIBUTE"),
 		NixEnv:    lookup("FLEET_NIX_ENV", "nix-env"),
 		StateDir:  dir,
@@ -136,23 +147,20 @@ func runDarwin(ctx context.Context, args []string) error {
 		Log:       os.Stderr,
 		Out:       os.Stdout,
 	}
-	if d.Repo == "" || d.Attribute == "" {
-		return errors.New("FLEET_REPO and FLEET_ATTRIBUTE must be set")
+	if d.Attribute == "" {
+		return errors.New("FLEET_ATTRIBUTE must be set")
 	}
 	if args[0] == actionPlan {
 		return d.Plan(ctx)
 	}
-	return d.Apply(ctx)
+	rev, target, err := reviewed(os.Stdin)
+	if err != nil {
+		return err
+	}
+	return d.Apply(ctx, rev, target)
 }
 
 func dispatch(ctx context.Context, args []string) error {
-	global := flag.NewFlagSet("fleet", flag.ContinueOnError)
-	global.SetOutput(io.Discard)
-	repo := global.String("repo", os.Getenv("FLEET_REPO"), "")
-	if err := global.Parse(args); err != nil {
-		return usageError(err.Error())
-	}
-	args = global.Args()
 	if len(args) == 0 {
 		return usageError("no command")
 	}
@@ -163,11 +171,7 @@ func dispatch(ctx context.Context, args []string) error {
 	case "git-ssh":
 		return runGitSSH(args)
 	}
-	a := newApp(*repo)
-	needsRepo := command == "status" || command == actionPlan || command == actionApply
-	if needsRepo && a.Repo == "" {
-		return errors.New("set the repository with --repo or FLEET_REPO")
-	}
+	a := newApp()
 	switch command {
 	case "status":
 		flags := flag.NewFlagSet("status", flag.ContinueOnError)
@@ -191,26 +195,22 @@ func dispatch(ctx context.Context, args []string) error {
 			return loadErr
 		}
 		return errors.Join(printStatus(os.Stdout, st, *asJSON), err)
-	case actionPlan, actionApply:
+	case actionPlan:
 		name, err := host(args)
 		if err != nil {
 			return err
 		}
-		return a.Locked(func() error {
-			if command == actionPlan {
-				return a.Plan(ctx, name)
-			}
-			return a.Apply(ctx, name)
-		})
+		return a.Locked(func() error { return a.Plan(ctx, name) })
+	case actionApply:
+		if len(args) != 3 {
+			return usageError("usage: fleet apply <host> <rev> <target>")
+		}
+		return a.Locked(func() error { return a.Apply(ctx, args[0], args[1], args[2]) })
 	case "start":
-		if len(args) < 1 || len(args) > 2 {
-			return usageError("usage: fleet start <plan|apply|refresh> [host]")
+		if len(args) == 0 {
+			return usageError("usage: fleet start <plan|apply|refresh> [host [rev target]]")
 		}
-		name := ""
-		if len(args) == 2 {
-			name = args[1]
-		}
-		return a.Start(ctx, args[0], name)
+		return a.Start(ctx, args[0], args[1:])
 	case "cancel":
 		name, err := host(args)
 		if err != nil {

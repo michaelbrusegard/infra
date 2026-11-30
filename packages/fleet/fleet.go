@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -18,7 +19,19 @@ const (
 	bootedSystem  = "/run/booted-system"
 	darwinHelper  = "/run/current-system/sw/bin/fleet-darwin"
 	authorized    = "fleet:authorized"
+	mainRepo      = "git@github.com:michaelbrusegard/infra.git"
 )
+
+var (
+	errMainMoved   = errors.New("main moved since the review; plan again")
+	errNotReviewed = errors.New("the plan is not the one reviewed; plan again")
+)
+
+func staleError(err error) bool {
+	return slices.ContainsFunc([]error{errMainMoved, errNotReviewed}, func(e error) bool {
+		return errors.Is(err, e) || err != nil && strings.Contains(err.Error(), e.Error())
+	})
+}
 
 type App struct {
 	Repo     string
@@ -175,13 +188,21 @@ func (a *App) rebootNeeded(ctx context.Context, log io.Writer, name string, t Ta
 	return booted != "" && running != "" && booted != running
 }
 
-func (a *App) probe(ctx context.Context, log io.Writer, rev, name string, t Target) Probe {
-	p := Probe{Local: name == a.Hostname}
+func (a *App) evaluate(ctx context.Context, log io.Writer, rev string, t Target) (string, error) {
 	out, err := a.run(ctx, log, "nix", "eval", "--raw", flakeRef(a.Repo, rev)+"#"+t.Attribute+".outPath")
 	if err != nil {
-		p.Error = "evaluate target: " + err.Error()
+		return "", fmt.Errorf("evaluate target: %w", err)
+	}
+	return strings.TrimSpace(out), nil
+}
+
+func (a *App) probe(ctx context.Context, log io.Writer, rev, name string, t Target) Probe {
+	p := Probe{Local: name == a.Hostname}
+	target, err := a.evaluate(ctx, log, rev, t)
+	if err != nil {
+		p.Error = err.Error()
 	} else {
-		p.Target = strings.TrimSpace(out)
+		p.Target = target
 	}
 	current, err := a.current(ctx, log, name, t)
 	switch {
@@ -256,19 +277,26 @@ func (a *App) target(name string) (Status, Host, Target, error) {
 	return st, *h, t, nil
 }
 
-func (a *App) begin(name, action, step string) (io.WriteCloser, error) {
-	log, err := a.Store.Log(name)
+func (a *App) begin(name, action, step string, check func(Status) error) (io.WriteCloser, error) {
+	err := a.Store.Update(func(s *Status) error {
+		if err := check(*s); err != nil {
+			return err
+		}
+		s.Running = NullString(name)
+		s.host(name).Run = startRun(action, step, a.Now())
+		return nil
+	})
 	if err != nil {
 		return nil, err
 	}
-	err = a.onHost(name, func(s *Status, h *Host) {
-		s.Running = NullString(name)
-		h.Run = startRun(action, step, a.Now())
-	})
+	log, err := a.Store.Log(name)
 	if err != nil {
-		_ = log.Close()
+		return nil, errors.Join(err, a.onHost(name, func(s *Status, h *Host) {
+			s.Running = ""
+			finish(h.Run, err, a.Now())
+		}))
 	}
-	return log, err
+	return log, nil
 }
 
 func (a *App) Plan(ctx context.Context, name string) error {
@@ -276,10 +304,7 @@ func (a *App) Plan(ctx context.Context, name string) error {
 	if err != nil {
 		return err
 	}
-	if err := canPlan(st, name); err != nil {
-		return err
-	}
-	log, err := a.begin(name, actionPlan, stepBuilding)
+	log, err := a.begin(name, actionPlan, stepBuilding, func(s Status) error { return canPlan(s, name) })
 	if err != nil {
 		return err
 	}
@@ -355,29 +380,50 @@ func (a *App) planMac(ctx context.Context, log io.Writer, name string, t Target)
 	return plan, nil
 }
 
-func (a *App) Apply(ctx context.Context, name string) error {
-	st, h, t, err := a.target(name)
+func (a *App) unchanged(ctx context.Context, log io.Writer, rev, target string, t Target) error {
+	latest, err := resolveRev(ctx, a.Runner, log, a.Repo)
 	if err != nil {
 		return err
 	}
-	if err := canApply(st, name); err != nil {
+	if latest != rev {
+		return fmt.Errorf("main is at %s, not the reviewed %s: %w", latest, rev, errMainMoved)
+	}
+	built, err := a.evaluate(ctx, log, rev, t)
+	if err != nil {
+		return err
+	}
+	if built != target {
+		return fmt.Errorf("main evaluates to %s, not the reviewed %s: %w", built, target, errMainMoved)
+	}
+	return nil
+}
+
+func (a *App) Apply(ctx context.Context, name, rev, target string) error {
+	_, h, t, err := a.target(name)
+	if err != nil {
 		return err
 	}
 	first := stepActivating
 	if h.Role == roleWorkstation {
-		first = stepWaiting
+		first = stepEvaluating
 	}
-	log, err := a.begin(name, actionApply, first)
+	log, err := a.begin(name, actionApply, first, func(s Status) error { return canApplyReviewed(s, name, rev, target) })
 	if err != nil {
 		return err
 	}
 	defer func() { _ = log.Close() }()
-	target := string(h.Target)
 	if h.Role == roleMac {
-		_, err = a.run(ctx, log, "ssh", sshArgs(string(t.SSH), "sudo", "-n", darwinHelper, "apply")...)
-	} else {
+		_, err = a.Runner.Run(ctx, Command{
+			Name:  "ssh",
+			Args:  sshArgs(string(t.SSH), "sudo", "-n", darwinHelper, "apply"),
+			Log:   log,
+			Stdin: rev + " " + target + "\n",
+		})
+	} else if err = a.unchanged(ctx, log, rev, target, t); err == nil {
+		a.step(name, stepWaiting)
 		err = a.switchWorkstation(ctx, log, name, target)
 	}
+	stale := staleError(err)
 	a.step(name, stepChecking)
 	current, checkErr := a.current(ctx, log, name, t)
 	reboot := a.rebootNeeded(ctx, log, name, t)
@@ -397,7 +443,7 @@ func (a *App) Apply(ctx context.Context, name string) error {
 			h.Current = NullString(current)
 			h.State = stateOf(Probe{Current: current, Target: string(h.Target)})
 		}
-		if h.State == stateCurrent {
+		if h.State == stateCurrent || stale {
 			h.Plan = nil
 		}
 		h.RebootNeeded = reboot
@@ -444,29 +490,33 @@ func (a *App) Cancel(name string) error {
 	})
 }
 
-func (a *App) Start(ctx context.Context, action, name string) error {
+func (a *App) Start(ctx context.Context, action string, args []string) error {
 	st, err := a.Store.Load()
 	if err != nil {
 		return err
 	}
-	unit, args := "fleet-refresh", []string{"status", "--refresh"}
+	unit, command := "fleet-refresh", []string{"status", "--refresh"}
 	switch action {
 	case actionRefresh:
-		if name != "" {
+		if len(args) != 0 {
 			return errors.New("refresh takes no host")
 		}
-	case actionPlan, actionApply:
-		if name == "" {
-			return fmt.Errorf("%s needs a host", action)
+	case actionPlan:
+		if len(args) != 1 {
+			return errors.New("plan needs a host")
 		}
-		check := canPlan
-		if action == actionApply {
-			check = canApply
-		}
-		if err := check(st, name); err != nil {
+		if err := canPlan(st, args[0]); err != nil {
 			return err
 		}
-		unit, args = "fleet-"+name, []string{action, name}
+		unit, command = "fleet-"+args[0], []string{action, args[0]}
+	case actionApply:
+		if len(args) != 3 {
+			return errors.New("apply needs a host and the reviewed rev and target")
+		}
+		if err := canApplyReviewed(st, args[0], args[1], args[2]); err != nil {
+			return err
+		}
+		unit, command = "fleet-"+args[0], append([]string{action}, args...)
 	default:
 		return fmt.Errorf("unknown action %q; use plan, apply or refresh", action)
 	}
@@ -492,7 +542,7 @@ func (a *App) Start(ctx context.Context, action, name string) error {
 		run = append(run, "--setenv="+k+"="+a.Env[k])
 	}
 	run = append(run, a.Self)
-	run = append(run, args...)
+	run = append(run, command...)
 	_, err = a.Runner.Run(ctx, Command{Name: "systemd-run", Args: run})
 	return err
 }

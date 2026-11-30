@@ -15,6 +15,7 @@ type Command struct {
 	Name   string
 	Args   []string
 	Log    io.Writer
+	Stdin  string
 	OnLine func(string)
 }
 
@@ -76,6 +77,9 @@ func (execRunner) Run(ctx context.Context, c Command) (string, error) {
 		log = io.Discard
 	}
 	logf(log, "$ %s\n", c)
+	if c.Stdin != "" {
+		cmd.Stdin = strings.NewReader(c.Stdin)
+	}
 	var stdout, stderr bytes.Buffer
 	outputs := []io.Writer{&stdout, log}
 	if c.OnLine != nil {

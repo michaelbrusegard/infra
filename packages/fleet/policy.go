@@ -88,6 +88,16 @@ func canApply(s Status, name string) error {
 	return nil
 }
 
+func canApplyReviewed(s Status, name, rev, target string) error {
+	if err := canApply(s, name); err != nil {
+		return err
+	}
+	if !planMatches(s.host(name).Plan, rev, target) {
+		return fmt.Errorf("the plan for %s is not the one reviewed; review it again", name)
+	}
+	return nil
+}
+
 func canCancel(s Status, name string) error {
 	if _, err := managed(s, name); err != nil {
 		return err

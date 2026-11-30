@@ -7,6 +7,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -14,12 +15,9 @@ const darwinAttribute = "darwinConfigurations.lungo.system"
 
 func newTestDarwin(t *testing.T, system string) (*Darwin, *fakeRunner, *bytes.Buffer) {
 	t.Helper()
-	f := &fakeRunner{replies: map[string]reply{}}
-	f.set("git ls-remote "+repo+" refs/heads/main", reply{out: revA + "\trefs/heads/main\n"})
-	f.set("nix build "+flakeRef(repo, revA)+"#"+darwinAttribute+" --no-link --print-out-paths", reply{out: system + "\n"})
-	f.set("nvd --color never diff /run/current-system "+system, reply{out: "Version changes:\n[U*]  #1  netbird  0.62.1 -> 0.63.0\nAdded packages:\n[A.]  #1  foo  1.0\n"})
+	f := &fakeRunner{replies: map[string]reply{}, stdin: map[string]string{}}
 	var out bytes.Buffer
-	return &Darwin{
+	d := &Darwin{
 		Repo:      repo,
 		Attribute: darwinAttribute,
 		NixEnv:    "/nix/store/nix/bin/nix-env",
@@ -28,7 +26,11 @@ func newTestDarwin(t *testing.T, system string) (*Darwin, *fakeRunner, *bytes.Bu
 		Runner:    f,
 		Log:       &bytes.Buffer{},
 		Out:       &out,
-	}, f, &out
+	}
+	f.set("git ls-remote "+repo+" refs/heads/main", reply{out: revA + "\trefs/heads/main\n"})
+	f.set("nix build "+flakeRef(repo, revA)+"#"+darwinAttribute+" --no-link --print-out-paths", reply{out: system + "\n"})
+	f.set("nvd --color never diff /run/current-system "+system, reply{out: "Version changes:\n[U*]  #1  netbird  0.62.1 -> 0.63.0\nAdded packages:\n[A.]  #1  foo  1.0\n"})
+	return d, f, &out
 }
 
 func fakeSystem(t *testing.T, activateUser string) string {
@@ -94,6 +96,7 @@ func TestDarwinApply(t *testing.T) {
 		activateUser string
 		noSudoUser   bool
 		mainRev      string
+		reviewed     string
 		noPlan       bool
 		want         string
 		wantProfile  bool
@@ -103,7 +106,8 @@ func TestDarwinApply(t *testing.T) {
 		{name: "switch", wantProfile: true, wantActivate: true},
 		{name: "legacy activate-user", activateUser: "#!/bin/sh\necho hi\n", wantProfile: true, wantSudo: true, wantActivate: true},
 		{name: "legacy activate-user without SUDO_USER", activateUser: "#!/bin/sh\necho hi\n", noSudoUser: true, want: "SUDO_USER", wantProfile: true},
-		{name: "main moved", mainRev: revB, want: "main moved"},
+		{name: "main moved", mainRev: revB, want: "main moved since the review"},
+		{name: "another plan than reviewed", reviewed: "/nix/store/other-darwin-system", want: "not the one reviewed"},
 		{name: "no plan", noPlan: true, want: "no plan"},
 	}
 	for _, tt := range tests {
@@ -127,7 +131,11 @@ func TestDarwinApply(t *testing.T) {
 			for _, key := range []string{profile, sudo, activate} {
 				f.set(key, reply{})
 			}
-			checkErr(t, d.Apply(context.Background()), tt.want)
+			reviewed := system
+			if tt.reviewed != "" {
+				reviewed = tt.reviewed
+			}
+			checkErr(t, d.Apply(context.Background(), revA, reviewed), tt.want)
 			for key, want := range map[string]bool{profile: tt.wantProfile, sudo: tt.wantSudo, activate: tt.wantActivate} {
 				if got := f.ran(key); got != want {
 					t.Errorf("ran %q = %v, want %v", key, got, want)
@@ -138,5 +146,32 @@ func TestDarwinApply(t *testing.T) {
 				t.Errorf("plan file removed = %v after %q", removed, tt.want)
 			}
 		})
+	}
+}
+
+func TestDarwinIsSerialized(t *testing.T) {
+	d, f, _ := newTestDarwin(t, darwinNew)
+	if err := d.Plan(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	release, err := d.lock()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release()
+	checkErr(t, d.Plan(context.Background()), "busy")
+	checkErr(t, d.Apply(context.Background(), revA, darwinNew), "busy")
+	if f.called("/nix/store/nix/bin/nix-env") {
+		t.Fatal("applied while another run held the lock")
+	}
+}
+
+func TestReviewed(t *testing.T) {
+	rev, target, err := reviewed(strings.NewReader(revA + " " + darwinNew + "\n"))
+	if err != nil || rev != revA || target != darwinNew {
+		t.Fatalf("got %q %q %v", rev, target, err)
+	}
+	if _, _, err := reviewed(strings.NewReader("")); err == nil {
+		t.Fatal("accepted an empty stdin")
 	}
 }

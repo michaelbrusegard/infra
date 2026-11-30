@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 )
 
 const deprecatedActivateUser = "# nix-darwin: deprecated"
@@ -35,7 +36,36 @@ func (d *Darwin) run(ctx context.Context, name string, args ...string) (string, 
 
 func (d *Darwin) planFile() string { return filepath.Join(d.StateDir, "plan.json") }
 
+func (d *Darwin) lock() (func(), error) {
+	if err := os.MkdirAll(d.StateDir, 0o700); err != nil {
+		return nil, err
+	}
+	f, err := flock(filepath.Join(d.StateDir, "lock"), syscall.LOCK_EX|syscall.LOCK_NB)
+	if errors.Is(err, errBusy) {
+		return nil, errors.New("fleet-darwin is busy with another plan or apply")
+	}
+	if err != nil {
+		return nil, err
+	}
+	return func() { _ = f.Close() }, nil
+}
+
+func removeIfPresent(path string) error {
+	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	return nil
+}
+
 func (d *Darwin) Plan(ctx context.Context) error {
+	release, err := d.lock()
+	if err != nil {
+		return err
+	}
+	defer release()
+	if err := removeIfPresent(d.planFile()); err != nil {
+		return err
+	}
 	rev, err := resolveRev(ctx, d.Runner, d.Log, d.Repo)
 	if err != nil {
 		return err
@@ -55,9 +85,6 @@ func (d *Darwin) Plan(ctx context.Context) error {
 	plan := parseNvd(out)
 	plan.Rev = rev
 	plan.Target = path
-	if err := os.MkdirAll(d.StateDir, 0o700); err != nil {
-		return err
-	}
 	if err := writeJSON(d.planFile(), savedPlan{Rev: rev, Path: path}); err != nil {
 		return err
 	}
@@ -82,7 +109,12 @@ func needsActivateUser(system string) bool {
 	return true
 }
 
-func (d *Darwin) Apply(ctx context.Context) error {
+func (d *Darwin) Apply(ctx context.Context, rev, target string) error {
+	release, err := d.lock()
+	if err != nil {
+		return err
+	}
+	defer release()
 	var saved savedPlan
 	if err := readJSON(d.planFile(), &saved); err != nil {
 		return err
@@ -90,12 +122,15 @@ func (d *Darwin) Apply(ctx context.Context) error {
 	if saved.Rev == "" || saved.Path == "" {
 		return errors.New("there is no plan; run fleet-darwin plan first")
 	}
-	rev, err := resolveRev(ctx, d.Runner, d.Log, d.Repo)
+	if saved != (savedPlan{Rev: rev, Path: target}) {
+		return fmt.Errorf("it planned %s at %s, not the reviewed %s at %s: %w", saved.Path, saved.Rev, target, rev, errNotReviewed)
+	}
+	latest, err := resolveRev(ctx, d.Runner, d.Log, d.Repo)
 	if err != nil {
 		return err
 	}
-	if rev != saved.Rev {
-		return fmt.Errorf("main moved from %s to %s since the plan; plan again", saved.Rev, rev)
+	if latest != saved.Rev {
+		return fmt.Errorf("main is at %s, not the reviewed %s: %w", latest, saved.Rev, errMainMoved)
 	}
 	if _, err := d.run(ctx, d.NixEnv, "-p", systemProfile, "--set", saved.Path); err != nil {
 		return fmt.Errorf("set the system profile: %w", err)
