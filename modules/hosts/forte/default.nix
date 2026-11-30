@@ -24,7 +24,16 @@
     ];
     boot.tmp.cleanOnBoot = true;
 
-    home-manager.sharedModules = [ { local.fleet.enable = true; } ];
+    home-manager.sharedModules = [
+      { local.fleet.enable = true; }
+      # Caches rebuilt on every boot took gigabytes of RAM on the tmpfs root.
+      (
+        { homePersistenceRoot, ... }:
+        {
+          home.persistence.${homePersistenceRoot}.directories = [ ".cache" ];
+        }
+      )
+    ];
 
     system.stateVersion = "26.05";
   };
