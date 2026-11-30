@@ -43,6 +43,44 @@ uint8_t wooting_usb_leds(void);
 bool wooting_usb_gaming(void);
 
 /*
+ * The host's music lighting, written as a feature report to the gaming
+ * interface, with no report ID and exactly WOOTING_MUSIC_SIZE bytes:
+ *
+ *  0  3   "WML"
+ *  3  u8  version, 2
+ *  4  u8  flags: bit 0 playing, bit 1 album art colours present
+ *  5  u8  zero
+ *  6  3   art colour A, red green blue, or zero
+ *  9  3   art colour B, or zero
+ * 12  16  magnitudes, bass to treble, 0 to 255
+ * 28  32  zero
+ *
+ * Any other write is ignored: another length, a report ID, another version,
+ * other flag bits, art without playing, colours without art, a stop with
+ * any field set, or a byte that is not zero where it has to be. A host
+ * sends one with each analysis frame while playing, a heartbeat with zero
+ * magnitudes at least every 250 ms while playing silence, and a stop with
+ * every field clear when the player stops or pauses. Reading the feature
+ * report still returns the scan report, which is the same length.
+ */
+#define WOOTING_MUSIC_SIZE 60
+#define WOOTING_MUSIC_BANDS 16
+
+typedef struct {
+    uint8_t flags;
+    uint8_t a[3], b[3];
+    uint8_t bands[WOOTING_MUSIC_BANDS];
+    /* timer_read32() when the latest report came. */
+    uint32_t at;
+} wooting_music_t;
+
+#define WOOTING_MUSIC_PLAYING 0x01
+#define WOOTING_MUSIC_ART 0x02
+
+/* The latest music report, or false if none came since the host configured the keyboard. */
+bool wooting_usb_music(wooting_music_t *music);
+
+/*
  * Whether the host has configured the keyboard and not suspended it. It is
  * false from power-on until enumeration, and after a bus reset until the host
  * configures the keyboard again, which TinyUSB does not report as an unmount.

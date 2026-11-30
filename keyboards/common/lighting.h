@@ -18,6 +18,10 @@
  * Colours go to lighting_board_set() as stock draws them, before white
  * balance and gamma, and the brightness to lighting_board_level() as the
  * brightness setting scaled by idle dimming, 255 being full.
+ *
+ * A board that defines LIGHTING_MUSIC also shows the host's music as a
+ * spectrum over the noise, as music.h describes, and keeps the lights from
+ * dimming while it plays.
  */
 
 /* The RGB Matrix effect. */
@@ -50,6 +54,13 @@ bool lighting_board_down(void);
 
 /* The noise's phase after the effects move on by `moved` ms from `phase`. */
 uint32_t lighting_board_phase(uint32_t phase, uint16_t moved);
+
+#ifdef LIGHTING_MUSIC
+#    include "music.h"
+
+/* The host's latest music report, or false if none came since it configured the board. */
+bool lighting_board_music(music_report_t *report);
+#endif
 
 void lighting_board_level(uint8_t level);
 void lighting_board_set(uint8_t led, rgb_t rgb);

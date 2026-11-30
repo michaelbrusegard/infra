@@ -8,3 +8,6 @@ include tests/personal/foostan_corne_v4_1/rgb_matrix.mk
 RGB_MATRIX_DRIVER = custom
 include keyboards/crkbd/keymaps/personal/rules.mk
 SRC += tests/personal/foostan_corne_v4_1/led_config.c
+
+# The image builds with Bootmagic, whose header defaults the keys info.json leaves out.
+VPATH += quantum/bootmagic

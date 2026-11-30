@@ -1,6 +1,9 @@
 #include <algorithm>
 #include <array>
+#include <cmath>
+#include <map>
 #include <set>
+#include <string>
 
 #include "../lighting_test.hpp"
 
@@ -10,6 +13,7 @@ extern "C" {
 #include "physical.h"
 #include "rgb.h"
 #include "stock_rgb.h"
+#include "usb.h"
 }
 
 static bool gaming;
@@ -23,6 +27,24 @@ static uint8_t level;
 
 extern "C" void wooting_rgb_level(uint8_t next) {
     level = next;
+}
+
+// Stands in for usb.c's music report. While `music_live`, the host sends
+// the latest report again every host frame, 30 times a second, as it does
+// while it plays.
+static constexpr uint32_t host_frame_ms = 33;
+static bool               music_heard, music_live;
+static wooting_music_t    music_now;
+
+extern "C" bool wooting_usb_music(wooting_music_t* music) {
+    if (!music_heard) {
+        return false;
+    }
+    if (music_live) {
+        music_now.at += (timer_read32() - music_now.at) / host_frame_ms * host_frame_ms;
+    }
+    *music = music_now;
+    return true;
 }
 
 // Stands in for matrix.c's keys before Rappy Snappy: the test matrix, plus
@@ -59,7 +81,9 @@ extern "C" void wooting_physical_presses(matrix_row_t presses[MATRIX_ROWS]) {
 class Wooting : public LightingTest {
    protected:
     void SetUp() override {
-        gaming = false;
+        gaming      = false;
+        music_heard = music_live = false;
+        music_now               = {};
         LightingTest::SetUp();
     }
 
@@ -1051,4 +1075,739 @@ TEST_F(CapsIndicator, NumAndScrollLockShowNothing) {
     Frame base = restart(0);
     host_leds(true, false, true);
     EXPECT_TRUE(unlit_except(after(3 * frame_ms), base));
+}
+
+// Music from the host, as usb.c hands it over. The noise holds still at
+// speed 0, so the board only moves with the music. Geometry, heights and
+// hues are worked out here from keyboard.json's LED points and the PWM the
+// driver sends, not from music.h.
+class Music : public FnLighting {
+   protected:
+    typedef std::array<uint8_t, WOOTING_MUSIC_BANDS> Bands;
+
+    void SetUp() override {
+        FnLighting::SetUp();
+        restart(0);
+    }
+
+    // A playing report, with art colours if `art`, that the host keeps
+    // sending until the next one.
+    void send(const Bands& bands, bool art = false, rgb_t a = black, rgb_t b = black) {
+        music_heard     = true;
+        music_live      = true;
+        music_now       = {};
+        music_now.flags = WOOTING_MUSIC_PLAYING | (art ? WOOTING_MUSIC_ART : 0);
+        music_now.a[0] = a.r, music_now.a[1] = a.g, music_now.a[2] = a.b;
+        music_now.b[0] = b.r, music_now.b[1] = b.g, music_now.b[2] = b.b;
+        std::copy(bands.begin(), bands.end(), music_now.bands);
+        music_now.at = timer_read32();
+    }
+
+    // A report the host sends for one host frame only.
+    void report(const Bands& bands) {
+        send(bands);
+        idle_for(host_frame_ms);
+    }
+
+    static Bands all(uint8_t energy) {
+        Bands bands;
+        bands.fill(energy);
+        return bands;
+    }
+
+    static Bands only(size_t band, uint8_t energy = 255) {
+        Bands bands{};
+        bands[band] = energy;
+        return bands;
+    }
+
+    void stop() {
+        music_live = false;
+        music_now  = {};
+        music_now.at = timer_read32();
+    }
+
+    // Long enough for a crossfade, and for columns to fall all the way.
+    void settle() {
+        idle_for(MUSIC_FADE_MS + 3 * frame_ms);
+    }
+    void calm() {
+        idle_for(2 * 255 * 1000 / MUSIC_FALL);
+    }
+
+    // How high a flat spectrum of `energy` stands, out of 255: quiet music stands lower.
+    static int height(uint8_t energy) {
+        return energy * energy / 255;
+    }
+
+    static uint8_t at(uint8_t row, uint8_t col) {
+        return g_led_config.matrix_co[row][col];
+    }
+
+    // The noise at phase 0 blending gold and violet, as stock draws it.
+    static Frame stock_look() {
+        Frame frame{};
+        for (uint8_t row = 0; row < MATRIX_ROWS; row++) {
+            for (uint8_t col = 0; col < MATRIX_COLS; col++) {
+                uint8_t i = at(row, col);
+                if (i != NO_LED) {
+                    frame[i] = noise_blend(gold, violet, noise_amount_at(0, row * 16U, col * 16U, NOISE_SCALE));
+                }
+            }
+        }
+        return frame;
+    }
+
+    static uint8_t min_x() {
+        uint8_t m = 255;
+        for (const led_point_t& p : g_led_config.point) m = std::min(m, p.x);
+        return m;
+    }
+    static uint8_t max_x() {
+        uint8_t m = 0;
+        for (const led_point_t& p : g_led_config.point) m = std::max(m, p.x);
+        return m;
+    }
+    static int x(uint8_t i) {
+        return g_led_config.point[i].x;
+    }
+    // Rows counted from the bottom of the board, where a key is 16 units.
+    static int up(uint8_t i) {
+        return (64 - g_led_config.point[i].y) / 16;
+    }
+    static constexpr int rows = 5;
+    // Where band `band` sits across the board, and how far apart bands are.
+    static double band_x(double band) {
+        return min_x() + band * double(max_x() - min_x()) / (WOOTING_MUSIC_BANDS - 1);
+    }
+    static double band_gap() {
+        return double(max_x() - min_x()) / (WOOTING_MUSIC_BANDS - 1);
+    }
+    // Where a key's span across its row starts and ends: halfway to its neighbours, or 8 past its middle at an end.
+    static std::pair<double, double> edges(uint8_t i) {
+        double left = 8, right = 8;
+        for (uint8_t j = 0; j < RGB_MATRIX_LED_COUNT; j++) {
+            if (j == i || up(j) != up(i)) continue;
+            double d = x(j) - x(i);
+            if (d < 0 && (left == 8 || -d / 2 < left)) left = -d / 2;
+            if (d > 0 && (right == 8 || d / 2 < right)) right = d / 2;
+        }
+        return {x(i) - left, x(i) + right};
+    }
+    static double span(uint8_t i) {
+        return edges(i).second - edges(i).first;
+    }
+    static std::vector<uint8_t> row(int r) {
+        std::vector<uint8_t> leds;
+        for (uint8_t i = 0; i < RGB_MATRIX_LED_COUNT; i++) {
+            if (up(i) == r) leds.push_back(i);
+        }
+        std::sort(leds.begin(), leds.end(), [](uint8_t a, uint8_t b) { return x(a) < x(b); });
+        return leds;
+    }
+    static uint8_t nearest(int r, double at) {
+        uint8_t best = row(r)[0];
+        for (uint8_t i : row(r)) best = std::fabs(x(i) - at) < std::fabs(x(best) - at) ? i : best;
+        return best;
+    }
+
+    // The PWM the LED driver sends for `c` at full brightness.
+    static std::array<int, 3> pwm(rgb_t c) {
+        uint8_t channels[3];
+        lighting_pwm(channels, c.r, c.g, c.b, 255);
+        return {channels[0], channels[1], channels[2]};
+    }
+    static int value(rgb_t c) {
+        auto p = pwm(c);
+        return std::max({p[0], p[1], p[2]});
+    }
+    static bool bright(rgb_t c) {
+        return value(c) >= 150;
+    }
+    static bool dark(rgb_t c) {
+        return value(c) <= 25;
+    }
+    // How white an LED looks after gamma: its weakest channel against its strongest.
+    static double whiteness(rgb_t c) {
+        auto p = pwm(c);
+        int  top = std::max({p[0], p[1], p[2]});
+        return top ? double(std::min({p[0], p[1], p[2]})) / top : 0;
+    }
+    // The hue an LED shows after gamma and white balance, in degrees, or -1 for none.
+    static double hue(rgb_t c) {
+        auto   p = pwm(c);
+        double r = p[0] * 255.0 / 220, g = p[1], b = p[2], top = std::max({r, g, b}), low = std::min({r, g, b});
+        if (top == low) return -1;
+        double h = top == r ? std::fmod((g - b) / (top - low), 6) : top == g ? (b - r) / (top - low) + 2 : (r - g) / (top - low) + 4;
+        return std::fmod(h * 60 + 360, 360);
+    }
+    static double apart(double a, double b) {
+        double d = std::fabs(a - b);
+        return std::min(d, 360 - d);
+    }
+    // How far round from `from` to `to` the shorter way, signed.
+    static double turn(double from, double to) {
+        return std::fmod(to - from + 540, 360) - 180;
+    }
+
+    // The bass and treble ends of the board, lit.
+    static uint8_t bass() {
+        return row(0).front();
+    }
+    static uint8_t treble() {
+        return row(0).back();
+    }
+
+    std::vector<Frame> record(unsigned ms) {
+        recorded.clear();
+        recording = true;
+        idle_for(ms);
+        recording = false;
+        return recorded;
+    }
+
+    // Every lit key above the bottom row touches a lit key in the row under it.
+    static testing::AssertionResult attached(const Frame& frame) {
+        for (int r = 1; r < rows; r++) {
+            for (uint8_t i : row(r)) {
+                bool held = dark(frame[i]);
+                for (uint8_t under : row(r - 1)) {
+                    held = held || (edges(under).first < edges(i).second && edges(i).first < edges(under).second && !dark(frame[under]));
+                }
+                if (!held) {
+                    return testing::AssertionFailure() << "LED " << +i << " at x " << x(i) << " in row " << r << " floats over dark keys";
+                }
+            }
+        }
+        return testing::AssertionSuccess();
+    }
+};
+
+TEST_F(Music, LooksAsStockUntilTheHostPlays) {
+    EXPECT_TRUE(shows(flushed, stock_look()));
+    music_heard     = true;
+    music_now.flags = 0;
+    music_now.at    = timer_read32();
+    EXPECT_TRUE(shows(after(1000), stock_look())) << "a stop report changed the look";
+    EXPECT_EQ(level, 255);
+}
+
+// Each band lights the keys nearest it by their physical x, so a column
+// follows the stagger: in different rows it is under different matrix
+// columns. A band alone flows into its neighbours and no further.
+TEST_F(Music, EachBandLightsTheKeysAtItsPlaceAcrossTheBoard) {
+    bool staggered = false;
+    for (size_t band = 0; band < WOOTING_MUSIC_BANDS; band++) {
+        SCOPED_TRACE(testing::Message() << "band " << band);
+        send(only(band));
+        settle();
+        std::set<uint8_t> cols;
+        for (int r = 0; r < rows; r++) {
+            for (uint8_t i : row(r)) {
+                if (std::fabs(x(i) - band_x(band)) - span(i) / 2 >= 2 * band_gap()) {
+                    EXPECT_TRUE(dark(flushed[i])) << "LED " << +i << " at x " << x(i) << " in row " << r << " is lit";
+                }
+            }
+        }
+        for (int r = 0; r < 2; r++) {
+            uint8_t near = nearest(r, band_x(band));
+            EXPECT_TRUE(bright(flushed[near])) << "LED " << +near << " at x " << x(near) << " in row " << r << " is unlit";
+            for (uint8_t matrix_row = 0; matrix_row < MATRIX_ROWS; matrix_row++) {
+                for (uint8_t col = 0; col < MATRIX_COLS; col++) {
+                    if (at(matrix_row, col) == near) cols.insert(col);
+                }
+            }
+        }
+        staggered = staggered || cols.size() > 1;
+        calm();
+    }
+    EXPECT_TRUE(staggered) << "the nearest keys are all in one matrix column, so the test checks no stagger";
+}
+
+TEST_F(Music, ColumnsRiseFromTheBottomAsFarAsTheirEnergy) {
+    int previous = 0;
+    for (uint8_t energy : {0, 60, 110, 160, 200, 230, 255}) {
+        SCOPED_TRACE(testing::Message() << "energy " << +energy);
+        send(all(energy));
+        settle();
+        int lit = 0;
+        for (uint8_t i = 0; i < RGB_MATRIX_LED_COUNT; i++) {
+            // A key's share of the height, as rows of 255 / 5 from the bottom.
+            int bottom = up(i) * 255 / rows, top = (up(i) + 1) * 255 / rows;
+            if (top <= height(energy)) {
+                EXPECT_TRUE(bright(flushed[i])) << "LED " << +i << " in row " << up(i) << " is below the column's top and unlit";
+            }
+            if (bottom >= height(energy)) {
+                EXPECT_TRUE(flushed[i] == black) << "LED " << +i << " in row " << up(i) << " is above the column and lit";
+            }
+            lit += bright(flushed[i]);
+        }
+        EXPECT_GE(lit, previous) << "a louder spectrum lit fewer keys";
+        previous = lit;
+        calm();
+    }
+    EXPECT_EQ(previous, RGB_MATRIX_LED_COUNT);
+}
+
+// A column that ends partway into a key lights it partway, so heights show
+// finer than one row.
+TEST_F(Music, AKeyAColumnEndsInLightsAsFarAsItReaches) {
+    std::vector<int> shown;
+    for (uint8_t energy : {114, 128, 140, 151, 161}) {
+        send(all(energy));
+        settle();
+        int sum = 0;
+        for (uint8_t i : row(1)) {
+            sum += value(flushed[i]);
+        }
+        shown.push_back(sum / int(row(1).size()));
+        calm();
+    }
+    for (size_t k = 1; k < shown.size(); k++) {
+        EXPECT_GT(shown[k], shown[k - 1] + 3) << "the second row does not brighten as the columns rise through it";
+    }
+    EXPECT_LE(shown.front(), 25);
+    EXPECT_GE(shown.back(), 150);
+}
+
+TEST_F(Music, BandsStandAtTheirOwnHeightsAtOnce) {
+    Bands bands{};
+    for (size_t band = 0; band < WOOTING_MUSIC_BANDS; band++) {
+        bands[band] = band < 6 ? 255 : band < 12 ? 0 : 180;
+    }
+    send(bands);
+    settle();
+    auto band_at = [](double at) { return (at - min_x()) * (WOOTING_MUSIC_BANDS - 1.0) / (max_x() - min_x()); };
+    for (int r : {0, rows - 1}) {
+        for (uint8_t i : row(r)) {
+            // The bands a key's span reaches.
+            double lo = band_at(x(i) - span(i) / 2), hi = band_at(x(i) + span(i) / 2);
+            SCOPED_TRACE(testing::Message() << "LED " << +i << " in row " << r << " reaching bands " << lo << " to " << hi);
+            if (hi < 4.5) {
+                EXPECT_TRUE(bright(flushed[i])) << "the bass is not full height";
+            } else if (lo > 7 && hi < 10) {
+                EXPECT_TRUE(dark(flushed[i])) << "the quiet middle is lit";
+            } else if (lo > 12.5) {
+                EXPECT_EQ(bright(flushed[i]), r == 0) << "the treble is not half height";
+            }
+        }
+    }
+}
+
+// A kick in the bass moves only the bass end of the board; the rest of
+// the board, and the brightness, hold steady.
+TEST_F(Music, AKickMovesOnlyTheBass) {
+    Bands quiet = all(100), kick = quiet;
+    kick[0] = kick[1] = 255;
+    send(quiet);
+    settle();
+    calm();
+    std::vector<Frame> frames;
+    for (int beat = 0; beat < 8; beat++) {
+        send(kick);
+        for (const Frame& frame : record(80)) frames.push_back(frame);
+        send(quiet);
+        for (const Frame& frame : record(240)) frames.push_back(frame);
+    }
+    for (uint8_t i = 0; i < RGB_MATRIX_LED_COUNT; i++) {
+        bool moved = false;
+        for (const Frame& frame : frames) moved = moved || !(frame[i] == frames.front()[i]);
+        if (x(i) - span(i) / 2 > band_x(4)) {
+            EXPECT_FALSE(moved) << "LED " << +i << " at x " << x(i) << " moves with the kick";
+        }
+        if (x(i) < band_x(1) && up(i) == rows - 1) {
+            EXPECT_TRUE(moved) << "LED " << +i << " at the top left never shows the kick";
+        }
+    }
+    EXPECT_EQ(level, 255);
+}
+
+// A sound sliding up the spectrum moves across the board: the lit columns'
+// middle moves right with it, though the columns it left take a moment to fall.
+TEST_F(Music, ABandThatMovesUpTheSpectrumMovesAcrossTheBoard) {
+    std::vector<double> middle;
+    send(all(0));
+    settle();
+    for (size_t band = 0; band < WOOTING_MUSIC_BANDS; band++) {
+        send(only(band));
+        idle_for(80);
+        double sum = 0;
+        int    lit = 0;
+        for (uint8_t i = 0; i < RGB_MATRIX_LED_COUNT; i++) {
+            if (bright(flushed[i])) sum += x(i), lit++;
+        }
+        ASSERT_GT(lit, 0) << "band " << band << " lights nothing";
+        middle.push_back(sum / lit);
+    }
+    for (size_t k = 1; k < middle.size(); k++) {
+        EXPECT_GT(middle[k], middle[k - 1]) << "band " << k;
+    }
+    EXPECT_LT(middle.front(), 16);
+    EXPECT_GT(middle.back(), 180);
+}
+
+// A loud band that lasts a single report shows nothing, so the board does
+// not flicker with the spectrum's jitter, and a band that holds for a
+// second report shows at once.
+TEST_F(Music, LoneReportsDoNotFlicker) {
+    Bands steady = all(150);
+    send(steady);
+    settle();
+    Frame still = flushed;
+    uint32_t seed = 1;
+    auto     jitter = [&]() {
+        Bands bands = steady;
+        for (uint8_t& band : bands) {
+            seed = seed * 1103515245 + 12345;
+            band = 150 + (seed >> 16) % 106;
+        }
+        return bands;
+    };
+    recorded.clear();
+    recording = true;
+    for (int beat = 0; beat < 30; beat++) {
+        report(jitter());
+        report(steady);
+    }
+    recording = false;
+    for (const Frame& frame : recorded) {
+        ASSERT_TRUE(shows(frame, still)) << "a lone report shows";
+    }
+}
+
+TEST_F(Music, AnAccentShowsByItsSecondReport) {
+    send(all(60));
+    settle();
+    Frame quiet = flushed;
+    Bands accent = all(60);
+    accent[0] = accent[1] = accent[2] = 255;
+    send(accent);
+    EXPECT_TRUE(shows(after(host_frame_ms - frame_ms), quiet)) << "the accent shows before its second report";
+    idle_for(host_frame_ms + 3 * frame_ms);
+    EXPECT_TRUE(bright(flushed[nearest(rows - 1, band_x(1))])) << "the accent is not full height by its second report";
+}
+
+// Quiet music leaves most of the board dark, and silence all of it.
+TEST_F(Music, QuietMusicIsMostlyDarkAndSilenceIsDark) {
+    Bands quiet;
+    for (size_t band = 0; band < WOOTING_MUSIC_BANDS; band++) quiet[band] = 120 - band * 4;
+    send(quiet);
+    settle();
+    int lit = 0;
+    for (uint8_t i = 0; i < RGB_MATRIX_LED_COUNT; i++) {
+        lit += !dark(flushed[i]);
+        if (up(i) >= 2) EXPECT_TRUE(flushed[i] == black) << "LED " << +i << " in row " << up(i) << " is lit by quiet music";
+    }
+    EXPECT_LE(lit, RGB_MATRIX_LED_COUNT / 4);
+    send(all(255));
+    settle();
+    send(all(0));
+    calm();
+    for (uint8_t i = 0; i < RGB_MATRIX_LED_COUNT; i++) {
+        EXPECT_TRUE(flushed[i] == black) << "LED " << +i << " is lit in silence";
+    }
+}
+
+// However the music moves, nothing lights apart from the contour: no tips
+// float over it, and the top of a column falls with it.
+TEST_F(Music, NothingLightsApartFromTheContour) {
+    std::vector<Frame> frames;
+    auto               watch = [&](unsigned ms) {
+        for (const Frame& frame : record(ms)) frames.push_back(frame);
+    };
+    send(all(255));
+    watch(100);
+    send(all(0));
+    watch(600);
+    for (size_t band = 0; band < WOOTING_MUSIC_BANDS; band++) {
+        send(only(band));
+        watch(70);
+    }
+    uint32_t seed = 7;
+    for (int beat = 0; beat < 60; beat++) {
+        Bands bands;
+        for (uint8_t& band : bands) {
+            seed = seed * 1103515245 + 12345;
+            band = (seed >> 16) % 256;
+        }
+        send(bands);
+        watch(2 * host_frame_ms);
+    }
+    for (size_t f = 0; f < frames.size(); f++) {
+        ASSERT_TRUE(attached(frames[f])) << "frame " << f;
+    }
+}
+
+// Steady music holds still: nothing moves but the music, and a key keeps
+// its colour however high its column stands.
+TEST_F(Music, AKeysColourHoldsWhateverTheMusic) {
+    send(all(140));
+    settle();
+    std::vector<Frame> frames = record(2000);
+    for (const Frame& frame : frames) {
+        ASSERT_TRUE(shows(frame, frames.front())) << "the board moves with steady music";
+    }
+    send(all(255));
+    settle();
+    Frame loud = flushed;
+    for (uint8_t energy : {180, 220}) {
+        send(all(energy));
+        settle();
+        for (uint8_t i = 0; i < RGB_MATRIX_LED_COUNT; i++) {
+            if (bright(flushed[i])) {
+                EXPECT_LE(apart(hue(flushed[i]), hue(loud[i])), 10) << "LED " << +i << " changes colour with the height at " << +energy;
+            }
+        }
+    }
+    for (uint8_t b : row(0)) {
+        for (int r = 1; r < rows; r++) {
+            uint8_t t = nearest(r, x(b));
+            if (std::abs(x(b) - x(t)) <= 4) {
+                EXPECT_LE(apart(hue(loud[b]), hue(loud[t])), 10) << "LED " << +t << " in row " << r << " is another colour than LED " << +b << " under it";
+            }
+        }
+    }
+}
+
+struct Cover {
+    const char* name;
+    bool        art;
+    rgb_t       a, b;
+};
+
+// The bass end shows the art's first colour and the treble end its second,
+// and the middle turns from one to the other the short way round, so the
+// board shows the cover's colours and no rainbow.
+TEST_F(Music, TheBassAndTrebleShowTheArtsTwoColours) {
+    for (const Cover& cover : {
+             Cover{"red and blue", true, {0xFF, 0x10, 0x10}, {0x10, 0x30, 0xFF}},
+             Cover{"orange and teal", true, {0xF0, 0x80, 0x10}, {0x10, 0xC0, 0xB0}},
+             Cover{"green and violet", true, {0x20, 0xC0, 0x30}, {0x80, 0x20, 0xD0}},
+             Cover{"dull brown and slate", true, {0x80, 0x50, 0x30}, {0x40, 0x50, 0x80}},
+         }) {
+        SCOPED_TRACE(cover.name);
+        send(all(255), cover.art, cover.a, cover.b);
+        settle();
+        double from = hue(flushed[bass()]), to = hue(flushed[treble()]);
+        EXPECT_LE(apart(from, hue(cover.a)), 25) << "the bass is not the first colour";
+        EXPECT_LE(apart(to, hue(cover.b)), 25) << "the treble is not the second colour";
+        double way = turn(from, to);
+        for (uint8_t i = 0; i < RGB_MATRIX_LED_COUNT; i++) {
+            if (up(i) < rows - 1) {
+                EXPECT_LE(whiteness(flushed[i]), 0.35) << "LED " << +i << " is washed out";
+            }
+            double along = turn(from, hue(flushed[i])) / way;
+            EXPECT_TRUE(along > -0.15 && along < 1.15) << "LED " << +i << " at hue " << int(hue(flushed[i])) << " is off the way from " << int(from) << " to " << int(to);
+        }
+        calm();
+    }
+}
+
+// Art without colour, or none, shows the board's own gold at the bass and
+// violet at the treble, meeting in rose.
+TEST_F(Music, ColourlessArtShowsGoldRoseAndViolet) {
+    std::map<std::string, Frame> lit;
+    for (const Cover& cover : {
+             Cover{"no art", false, black, black},
+             Cover{"white art", true, white, white},
+             Cover{"grey art", true, {0x80, 0x80, 0x80}, {0x30, 0x30, 0x30}},
+             Cover{"black art", true, black, black},
+             Cover{"nearly black art", true, {0x20, 0x00, 0x00}, {0x00, 0x10, 0x20}},
+             Cover{"greyish art", true, {0x80, 0x70, 0x70}, {0x70, 0x70, 0x80}},
+         }) {
+        send(all(255), cover.art, cover.a, cover.b);
+        settle();
+        lit[cover.name] = flushed;
+    }
+    for (const auto& [name, frame] : lit) {
+        EXPECT_TRUE(shows(frame, lit["no art"])) << name << " is not the board's own palette";
+    }
+    const Frame& frame = lit["no art"];
+    EXPECT_LE(apart(hue(frame[bass()]), hue(gold)), 20) << "the bass is not gold";
+    EXPECT_LE(apart(hue(frame[treble()]), hue(violet)), 20) << "the treble is not violet";
+    double middle = hue(frame[nearest(1, (min_x() + max_x()) / 2.0)]);
+    EXPECT_LE(apart(middle, 340), 25) << "the middle is not rose";
+}
+
+// Art whose colours are alike, or that has only one, still varies: the
+// board shows the cover's colour and an accent related to it.
+TEST_F(Music, AlikeOrSingleArtColoursGetARelatedAccent) {
+    for (const Cover& cover : {
+             Cover{"two blues", true, {0x10, 0x30, 0xFF}, {0x20, 0x50, 0xE0}},
+             Cover{"red and grey", true, {0xE0, 0x20, 0x20}, {0x80, 0x80, 0x80}},
+             Cover{"black and teal", true, black, {0x10, 0xC0, 0xB0}},
+         }) {
+        SCOPED_TRACE(cover.name);
+        send(all(255), cover.art, cover.a, cover.b);
+        settle();
+        rgb_t  colour = value(cover.a) && whiteness(cover.a) < 0.5 ? cover.a : cover.b;
+        double end    = colour == cover.a ? hue(flushed[bass()]) : hue(flushed[treble()]);
+        EXPECT_LE(apart(end, hue(colour)), 25) << "the board does not show the cover's colour";
+        double furthest = 0;
+        for (uint8_t i = 0; i < RGB_MATRIX_LED_COUNT; i++) {
+            furthest = std::max(furthest, apart(hue(flushed[i]), hue(colour)));
+        }
+        EXPECT_GE(furthest, 30) << "the board is one colour";
+        EXPECT_LE(furthest, 90) << "the accent is unrelated to the cover";
+        calm();
+    }
+}
+
+// New art fades the colours over to its palette, with no jump or flash.
+TEST_F(Music, NewArtCrossfades) {
+    send(all(255), true, {0xFF, 0x10, 0x10}, {0x10, 0x30, 0xFF});
+    settle();
+    Frame before = flushed;
+    recorded.clear();
+    recording = true;
+    send(all(255), true, {0x20, 0xC0, 0x30}, {0xF0, 0x80, 0x10});
+    settle();
+    recording = false;
+    expect_smooth(0, 40);
+    EXPECT_LE(apart(hue(flushed[bass()]), hue(rgb_t{0x20, 0xC0, 0x30})), 25);
+    EXPECT_FALSE(shows(recorded[recorded.size() / 3], before));
+    EXPECT_FALSE(shows(recorded[recorded.size() / 3], flushed));
+}
+
+TEST_F(Music, StartingAndStoppingCrossfade) {
+    recording = true;
+    send(all(200));
+    settle();
+    calm();
+    stop();
+    settle();
+    calm();
+    recording = false;
+    expect_smooth(0, 40);
+    EXPECT_TRUE(shows(flushed, stock_look()));
+}
+
+TEST_F(Music, StopRevertsWithinAFade) {
+    send(all(255));
+    settle();
+    stop();
+    Frame early = after(4 * frame_ms);
+    EXPECT_FALSE(shows(early, stock_look()));
+    EXPECT_TRUE(shows(after(MUSIC_FADE_MS), stock_look()));
+}
+
+TEST_F(Music, WithoutAHeartbeatItRevertsAfterTheTimeout) {
+    send(all(255));
+    settle();
+    Frame playing = flushed;
+    music_live    = false;
+    EXPECT_TRUE(shows(after(MUSIC_TIMEOUT_MS - 3 * frame_ms), playing)) << "changed before the timeout";
+    EXPECT_TRUE(shows(after(3 * frame_ms + MUSIC_FADE_MS + 3 * frame_ms), stock_look()));
+}
+
+// However loud, no LED channel gets more than the power limit, and the whole
+// board draws less than it does all white.
+TEST_F(Music, StaysWithinThePowerLimit) {
+    int white_total = 0;
+    for (int channel : pwm(white)) white_total += channel * RGB_MATRIX_LED_COUNT;
+    for (bool art : {false, true}) {
+        send(all(255), art, white, white);
+        settle();
+        int total = 0;
+        for (const Frame& frame : record(200)) {
+            int sum = 0;
+            for (rgb_t c : frame) {
+                for (int channel : pwm(c)) {
+                    ASSERT_LE(channel, LIGHTING_POWER_LIMIT);
+                    sum += channel;
+                }
+            }
+            total = std::max(total, sum);
+        }
+        EXPECT_LT(total, white_total * 3 / 4);
+    }
+}
+
+TEST_F(Music, FnShowsItsOwnPaletteWhilePlaying) {
+    send(all(180));
+    settle();
+    Frame playing = flushed;
+    press(fns()[0]);
+    EXPECT_TRUE(shows(after(3 * frame_ms), stock()));
+    release(fns()[0]);
+    EXPECT_TRUE(unlit_except(after(trails_fade_ms), playing, {led(fns()[0])}));
+}
+
+TEST_F(Music, TrailsAndCapsLockShowOverTheMusic) {
+    send(all(180));
+    settle();
+    Frame     playing = flushed;
+    KeymapKey h       = key(KC_H);
+    uint32_t  at      = timer_read32();
+    led_t     caps{};
+    caps.caps_lock = true;
+    driver.set_leds(caps.raw);
+    tap(h);
+    for (unsigned ms : {40u, 100u, 300u, 800u}) {
+        idle_for(ms - (timer_read32() - at));
+        SCOPED_TRACE(testing::Message() << ms << " ms after the press");
+        EXPECT_TRUE(shows_trail(flushed[led(h)], playing[led(h)], timer_read32() - at));
+        EXPECT_TRUE(flushed[Music::at(LIGHTING_CAPS_ROW, LIGHTING_CAPS_COL)] == noise_rgb565(0xFFFF));
+    }
+    EXPECT_TRUE(unlit_except(flushed, playing, {led(h), Music::at(LIGHTING_CAPS_ROW, LIGHTING_CAPS_COL)}));
+    driver.set_leds(0);
+    EXPECT_TRUE(shows(after(trails_fade_ms), playing));
+}
+
+TEST_F(Music, KeepsTheLightsFromDimmingWhilePlaying) {
+    send(all(0));
+    idle_until(off_ms + 4000);
+    idle_for(3100);
+    EXPECT_EQ(level, 255);
+    // Idle time counts from the stop.
+    stop();
+    idle_for(3 * frame_ms);
+    advance_time(dim_ms - 1000);
+    idle_for(3 * frame_ms);
+    EXPECT_EQ(level, 255) << "dimmed early";
+    advance_time(1000);
+    idle_for(2100);
+    EXPECT_EQ(level, 127);
+}
+
+TEST_F(Music, PlayingBringsBackLightsThatWentOff) {
+    idle_until(off_ms);
+    idle_for(3100);
+    ASSERT_EQ(level, 0);
+    send(all(255));
+    idle_for(600);
+    EXPECT_EQ(level, 255);
+    EXPECT_FALSE(shows(flushed, stock_look()));
+}
+
+TEST_F(Music, OffWhileTheHostSleeps) {
+    send(all(255));
+    settle();
+    Frame playing = flushed;
+    rgb_matrix_set_suspend_state(true);
+    EXPECT_TRUE(shows(flushed, Frame{}));
+    EXPECT_TRUE(shows(after(10 * frame_ms), Frame{}));
+    rgb_matrix_set_suspend_state(false);
+    settle();
+    EXPECT_TRUE(shows(flushed, playing));
+}
+
+TEST_F(Music, OffWhenTheLightsAreTurnedOff) {
+    send(all(255));
+    settle();
+    rgb_matrix_disable_noeeprom();
+    EXPECT_TRUE(shows(after(10 * frame_ms), Frame{}));
+    rgb_matrix_enable_noeeprom();
+}
+
+TEST_F(Music, TheBrightnessSettingStillApplies) {
+    hsv_t hsv = rgb_matrix_get_hsv();
+    rgb_matrix_sethsv_noeeprom(hsv.h, hsv.s, 100);
+    send(all(255));
+    settle();
+    EXPECT_EQ(level, 100);
+    rgb_matrix_sethsv_noeeprom(hsv.h, hsv.s, 0);
+    EXPECT_TRUE(shows(after(3 * frame_ms), Frame{}));
+    EXPECT_EQ(level, 0);
+    rgb_matrix_sethsv_noeeprom(hsv.h, hsv.s, hsv.v);
 }

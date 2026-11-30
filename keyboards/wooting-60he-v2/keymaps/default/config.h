@@ -12,6 +12,9 @@
 /* The most PWM any LED channel gets, out of 255, as stock_rgb.h describes. */
 #define LIGHTING_POWER_LIMIT 220
 
+/* The host's music shows as a spectrum, as music.h describes, through the gaming interface. */
+#define LIGHTING_MUSIC
+
 /* The effect dims and turns the lights off itself, so there is no RGB_MATRIX_TIMEOUT. */
 #define RGB_MATRIX_SLEEP
 

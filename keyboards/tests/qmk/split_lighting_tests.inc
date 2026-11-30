@@ -245,11 +245,14 @@ TEST_F(SplitLighting, TheNoiseIsTheSharedTimersSoTheHalvesAgree) {
     EXPECT_TRUE(found) << "the frame is not the noise at the timer's phase";
 }
 
-TEST_F(SplitLighting, BootmagicKeepsEepromAndLightsItsHalfRed) {
+// The board's fixture gives bootmagic_frame(), what each half shows before it jumps to the bootloader.
+TEST_F(SplitLighting, BootmagicKeepsEepromAndLightsItsHalf) {
     for (bool left : {true, false}) {
         SCOPED_TRACE(left ? "left half" : "right half");
         half(left);
         eeconfig_update_handedness(left);
+        Frame expected = bootmagic_frame(left);
+        ASSERT_FALSE(half_shows(left, expected, Frame{})) << "the expected frame leaves the half dark";
         int      inits = driver_inits;
         uint32_t at    = timer_read32();
         bootmagic_reset_eeprom();
@@ -257,12 +260,11 @@ TEST_F(SplitLighting, BootmagicKeepsEepromAndLightsItsHalfRed) {
         EXPECT_GE(timer_read32() - at, (uint32_t)RGB_MATRIX_LED_COUNT) << "did not wait for the frame to go out";
         for (uint8_t i = 0; i < RGB_MATRIX_LED_COUNT; i++) {
             bool own = left == (i < split_at[0]);
-            EXPECT_EQ(flushed[i], own ? split_pwm({255, 0, 0}) : black) << "LED " << +i;
+            EXPECT_EQ(flushed[i], own ? expected[i] : black) << "LED " << +i;
         }
         EXPECT_TRUE(eeconfig_is_enabled()) << "EEPROM was erased";
         EXPECT_EQ(eeconfig_read_handedness(), left) << "the half forgot its side";
     }
-    EXPECT_EQ(split_pwm({255, 0, 0}), (rgb_t{84, 0, 0}));
 }
 
 TEST_F(SplitLighting, RolloverIsNKeyFromEveryBootWithoutWritingEeprom) {

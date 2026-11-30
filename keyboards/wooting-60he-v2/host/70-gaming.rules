@@ -7,4 +7,10 @@ SUBSYSTEM!="hidraw", GOTO="wooting_60he_v2_gaming_end"
 ATTRS{idVendor}=="31e3", ATTRS{idProduct}=="134f", ATTRS{product}=="Wooting Restore (60HE v2)", TAG+="uaccess"
 ATTRS{idVendor}=="feed", ATTRS{idProduct}=="60e2", ATTRS{product}=="60HE v2 (QMK)", ENV{WOOTING_60HE_V2_QMK}="1", IMPORT{builtin}="usb_id"
 ENV{WOOTING_60HE_V2_QMK}=="1", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess", TAG+="systemd", ENV{SYSTEMD_USER_WANTS}+="wooting-60he-v2-gaming.service"
+# wooting-music lights the Corne v4.1 and Lulu RP2040 through QMK's raw HID
+# interface, which is interface 1 and the only one of theirs with an OUT
+# endpoint: the keyboard, mouse and media keys only send, so they stay closed.
+ATTRS{idVendor}=="4653", ATTRS{idProduct}=="0004", ENV{QMK_RAW_HID_MUSIC}="1"
+ATTRS{idVendor}=="4273", ATTRS{idProduct}=="7685", ENV{QMK_RAW_HID_MUSIC}="1"
+ENV{QMK_RAW_HID_MUSIC}=="1", ATTRS{bInterfaceNumber}=="01", ATTRS{bNumEndpoints}=="02", TAG+="uaccess"
 LABEL="wooting_60he_v2_gaming_end"

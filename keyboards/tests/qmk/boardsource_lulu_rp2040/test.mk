@@ -8,3 +8,6 @@ include tests/personal/boardsource_lulu_rp2040/rgb_matrix.mk
 RGB_MATRIX_DRIVER = custom
 include keyboards/boardsource/lulu/keymaps/personal/rules.mk
 SRC += tests/personal/boardsource_lulu_rp2040/led_config.c
+
+# The image builds with Bootmagic, whose header defaults the keys info.json leaves out.
+VPATH += quantum/bootmagic

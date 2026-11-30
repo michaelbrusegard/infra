@@ -9,6 +9,16 @@ class Lulu : public SplitTest {
     KeymapKey fn() {
         return key(MO(1));
     }
+
+    // The whole half lights red.
+    Frame bootmagic_frame(bool left) {
+        Frame frame{};
+        for (uint8_t i : half_leds(left)) {
+            frame[i] = split_pwm({255, 0, 0});
+        }
+        EXPECT_EQ(split_pwm({255, 0, 0}), (rgb_t{84, 0, 0}));
+        return frame;
+    }
 };
 
 using SplitLighting = Lulu;
@@ -26,6 +36,7 @@ TEST_F(Lulu, AColdStartRevealsAloneWhenTheOtherHalfNeverAnswers) {
 }
 
 #include "../split_lighting_tests.inc"
+#include "../split_music_tests.inc"
 
 TEST_F(Lulu, BootmagicIsTheTopOuterKeyOfEachHalf) {
     EXPECT_KEYCODE_EQ(base(BOOTMAGIC_ROW, BOOTMAGIC_COLUMN), KC_EQL);

@@ -82,7 +82,8 @@ static const uint8_t report_descriptor[] = {
  * single byte, 1 for on, with no report ID. It is its own interface so the
  * host can grant access to it without exposing the keyboard's keystrokes.
  * The same interface answers a feature report read with the scanner's
- * timing, laid out in scan_stats.h; writes to it are ignored.
+ * timing, laid out in scan_stats.h, and takes a feature report write of
+ * the same length as music lighting, laid out in usb.h.
  */
 static const uint8_t gaming_report_descriptor[] = {
     HID_USAGE_PAGE_N(0xFF57, 2),
@@ -102,6 +103,7 @@ static const uint8_t gaming_report_descriptor[] = {
 };
 
 _Static_assert(WOOTING_SCAN_STATS_SIZE <= CFG_TUD_HID_EP_BUFSIZE, "the scan report fits TinyUSB's control buffer");
+_Static_assert(WOOTING_MUSIC_SIZE == WOOTING_SCAN_STATS_SIZE, "the music report is the feature report the descriptor declares");
 
 static const tusb_desc_device_t device_descriptor = {
     .bLength = sizeof(tusb_desc_device_t),
@@ -159,8 +161,10 @@ static uint8_t latest[REPORT_SIZE];
 static uint8_t sent[REPORT_SIZE];
 static uint8_t sent_len;
 
-static uint8_t leds;
-static bool    gaming;
+static uint8_t         leds;
+static bool            gaming;
+static wooting_music_t music;
+static bool            music_heard;
 
 static bool any_key(const uint8_t state[REPORT_SIZE]) {
     for (int i = 0; i < REPORT_SIZE; i++) {
@@ -311,14 +315,16 @@ uint32_t tusb_time_millis_api(void) {
 }
 
 void tud_mount_cb(void) {
-    leds   = 0;
-    gaming = false;
+    leds        = 0;
+    gaming      = false;
+    music_heard = false;
     resync();
 }
 
 void tud_umount_cb(void) {
-    leds   = 0;
-    gaming = false;
+    leds        = 0;
+    gaming      = false;
+    music_heard = false;
 }
 
 void tud_resume_cb(void) {
@@ -358,8 +364,38 @@ uint16_t tud_hid_get_report_cb(uint8_t instance, uint8_t report_id, hid_report_t
     return len;
 }
 
+static bool music_valid(const uint8_t *report) {
+    uint8_t flags = report[4];
+    if (memcmp(report, "WML", 3) != 0 || report[3] != 2 || flags & ~(WOOTING_MUSIC_PLAYING | WOOTING_MUSIC_ART)) return false;
+    if (flags == WOOTING_MUSIC_ART) return false;
+    for (int i = 5; i < WOOTING_MUSIC_SIZE; i++) {
+        bool zero = i == 5 || i >= 12 + WOOTING_MUSIC_BANDS || !(flags & WOOTING_MUSIC_PLAYING) || (i < 12 && !(flags & WOOTING_MUSIC_ART));
+        if (zero && report[i]) return false;
+    }
+    return true;
+}
+
+static void set_music(const uint8_t *report) {
+    if (!music_valid(report)) return;
+    music_heard = true;
+    music.flags = report[4];
+    music.at    = timer_read32();
+    memcpy(music.a, report + 6, 3);
+    memcpy(music.b, report + 9, 3);
+    memcpy(music.bands, report + 12, WOOTING_MUSIC_BANDS);
+}
+
+bool wooting_usb_music(wooting_music_t *out) {
+    if (!music_heard) return false;
+    *out = music;
+    return true;
+}
+
 void tud_hid_set_report_cb(uint8_t instance, uint8_t report_id, hid_report_type_t report_type, const uint8_t *buffer, uint16_t bufsize) {
-    (void)report_id;
+    if (instance == ITF_GAMING && report_type == HID_REPORT_TYPE_FEATURE) {
+        if (report_id == 0 && bufsize == WOOTING_MUSIC_SIZE) set_music(buffer);
+        return;
+    }
     if (report_type != HID_REPORT_TYPE_OUTPUT || bufsize < 1) return;
     if (instance == ITF_GAMING) {
         gaming = buffer[0] == 1;

@@ -45,8 +45,9 @@ PWR_TypeDef *fake_pwr(void) {
     return &pwr;
 }
 
+static uint32_t now_ms;
 uint32_t timer_read32(void) {
-    return 0;
+    return now_ms;
 }
 
 /* matrix.c's scan report, as a pattern the feature report has to carry unchanged. */
@@ -623,6 +624,135 @@ static void test_gaming(void) {
     drain();
 }
 
+/* A music report as the host writes it, with `n` of its bytes changed. Playing reports carry art colours and a ramp of magnitudes. */
+static void set_music_report(uint16_t value, uint16_t length, uint8_t flags, int n, const int *at, const uint8_t *to) {
+    uint8_t report[64] = {'W', 'M', 'L', 2, flags};
+    if (flags & WOOTING_MUSIC_ART) memcpy(report + 6, (const uint8_t[6]){0x11, 0x22, 0x33, 0x44, 0x55, 0x66}, 6);
+    if (flags & WOOTING_MUSIC_PLAYING) {
+        for (int i = 0; i < WOOTING_MUSIC_BANDS; i++) report[12 + i] = 255 - 16 * i;
+    }
+    for (int i = 0; i < n; i++) report[at[i]] = to[i];
+    control(0x21, 0x09, value, 1, length, report);
+}
+
+#define MUSIC(flags) set_music_report(0x0300, WOOTING_MUSIC_SIZE, (flags), 0, NULL, NULL)
+
+static bool music_is(uint8_t flags, uint8_t first_band, uint32_t at) {
+    wooting_music_t m;
+    if (!wooting_usb_music(&m)) return false;
+    return m.flags == flags && m.bands[0] == first_band && m.at == at;
+}
+
+/*
+ * Music lighting: a feature report write of the scan report's length, no
+ * report ID, "WML" version 2. Anything else changes nothing, and reads of
+ * the feature report, the gaming report and the keyboard LEDs are as before.
+ */
+static void test_music(void) {
+    wooting_music_t m;
+    delivered_count = 0;
+    assert(!wooting_usb_music(&m));
+
+    now_ms = 1000;
+    MUSIC(WOOTING_MUSIC_PLAYING | WOOTING_MUSIC_ART);
+    assert(wooting_usb_music(&m));
+    assert(m.flags == 3 && m.at == 1000);
+    SAME(m.a, 3, BYTES(0x11, 0x22, 0x33));
+    SAME(m.b, 3, BYTES(0x44, 0x55, 0x66));
+    for (int i = 0; i < WOOTING_MUSIC_BANDS; i++) assert(m.bands[i] == 255 - 16 * i);
+
+    /* Every report replaces the last: no art clears the colours, a heartbeat's zero magnitudes clear the bands. */
+    now_ms = 1100;
+    MUSIC(WOOTING_MUSIC_PLAYING);
+    assert(music_is(1, 255, 1100));
+    assert(wooting_usb_music(&m) && m.a[0] == 0 && m.b[2] == 0);
+    now_ms = 1350;
+    static const int every_band[] = {12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27};
+    static const uint8_t silent[16];
+    set_music_report(0x0300, WOOTING_MUSIC_SIZE, WOOTING_MUSIC_PLAYING, 16, every_band, silent);
+    assert(music_is(1, 0, 1350));
+    assert(wooting_usb_music(&m));
+    for (int i = 0; i < WOOTING_MUSIC_BANDS; i++) assert(m.bands[i] == 0);
+    now_ms = 1400;
+    MUSIC(WOOTING_MUSIC_PLAYING | WOOTING_MUSIC_ART);
+    assert(music_is(3, 255, 1400));
+
+    /* Every malformed write is ignored. */
+    now_ms = 2000;
+    static const struct {
+        uint16_t value, length;
+        uint8_t  flags;
+        int      at;
+        uint8_t  to;
+    } bad[] = {
+        {0x0300, WOOTING_MUSIC_SIZE - 1, 3, 0, 'W'},
+        {0x0300, WOOTING_MUSIC_SIZE + 1, 3, 0, 'W'},
+        {0x0300, 64, 3, 0, 'W'},
+        {0x0301, WOOTING_MUSIC_SIZE, 3, 0, 'W'},
+        {0x0200, WOOTING_MUSIC_SIZE, 3, 0, 'W'},
+        {0x0300, WOOTING_MUSIC_SIZE, 3, 0, 'w'},
+        {0x0300, WOOTING_MUSIC_SIZE, 3, 2, 'X'},
+        {0x0300, WOOTING_MUSIC_SIZE, 3, 3, 0},
+        {0x0300, WOOTING_MUSIC_SIZE, 3, 3, 1},
+        {0x0300, WOOTING_MUSIC_SIZE, 3, 3, 3},
+        {0x0300, WOOTING_MUSIC_SIZE, 3, 4, 0x07},
+        {0x0300, WOOTING_MUSIC_SIZE, 3, 4, 0x83},
+        {0x0300, WOOTING_MUSIC_SIZE, 3, 4, WOOTING_MUSIC_ART},
+        {0x0300, WOOTING_MUSIC_SIZE, 3, 5, 0x01},
+        {0x0300, WOOTING_MUSIC_SIZE, 1, 6, 0x01},
+        {0x0300, WOOTING_MUSIC_SIZE, 1, 11, 0x01},
+        {0x0300, WOOTING_MUSIC_SIZE, 3, 28, 0x01},
+        {0x0300, WOOTING_MUSIC_SIZE, 3, WOOTING_MUSIC_SIZE - 1, 0x01},
+        {0x0300, WOOTING_MUSIC_SIZE, 0, 6, 0x01},
+        {0x0300, WOOTING_MUSIC_SIZE, 0, 12, 0x01},
+        {0x0300, WOOTING_MUSIC_SIZE, 0, 27, 0x01},
+    };
+    for (size_t i = 0; i < sizeof(bad) / sizeof(bad[0]); i++) {
+        set_music_report(bad[i].value, bad[i].length, bad[i].flags, 1, &bad[i].at, &bad[i].to);
+        if (!music_is(3, 255, 1400)) {
+            fprintf(stderr, "test_usb.c:%d: bad music report %zu was taken\n", __LINE__, i);
+            abort();
+        }
+    }
+    assert(request(0x21, 0x09, 0x0300, 1, 65, (const uint8_t[65]){'W', 'M', 'L', 2, 1}) == 0 && stalled);
+    assert(music_is(3, 255, 1400));
+
+    /* The keyboard interface takes no music, and keeps its LEDs. */
+    uint8_t leds_before = wooting_usb_leds();
+    control(0x21, 0x09, 0x0300, 0, WOOTING_MUSIC_SIZE, (const uint8_t[WOOTING_MUSIC_SIZE]){'W', 'M', 'L', 2, 1, 0, 0, 0, 0, 0, 0, 0, 9});
+    assert(music_is(3, 255, 1400) && wooting_usb_leds() == leds_before);
+
+    /* The scan report and gaming mode read and write as before. */
+    int reports = scan_reports;
+    assert(control(0xA1, 0x01, 0x0300, 1, WOOTING_SCAN_STATS_SIZE, NULL) == WOOTING_SCAN_STATS_SIZE);
+    for (int i = 0; i < WOOTING_SCAN_STATS_SIZE; i++) assert(ctrl_in[i] == (uint8_t)(i ^ 0x5A));
+    assert(scan_reports == reports + 1);
+    bool was = get_gaming();
+    set_gaming(1, 0x01);
+    assert(get_gaming() && music_is(3, 255, 1400));
+    set_gaming(1, was);
+
+    /* Stop clears every field; playing again takes the next report as it is. */
+    now_ms = 2500;
+    MUSIC(0);
+    assert(music_is(0, 0, 2500));
+    assert(wooting_usb_music(&m) && m.a[0] == 0 && m.bands[WOOTING_MUSIC_BANDS - 1] == 0);
+    now_ms = 2600;
+    MUSIC(WOOTING_MUSIC_PLAYING);
+    assert(music_is(1, 255, 2600));
+
+    /* Configuring again forgets it. */
+    enumerate(TUSB_SPEED_HIGH);
+    assert(!wooting_usb_music(&m));
+    MUSIC(WOOTING_MUSIC_PLAYING);
+    assert(music_is(1, 255, 2600));
+    control(0x00, 9, 0, 0, 0, NULL);
+    assert(!wooting_usb_music(&m));
+    control(0x00, 9, 1, 0, 0, NULL);
+    drain();
+    now_ms = 0;
+}
+
 /* QMK's own report code, through protocol/wooting.c, with keyboard.json's NKRO default. */
 static void test_qmk(void) {
     protocol_post_init();
@@ -684,6 +814,7 @@ int main(void) {
     test_reports();
     test_protocol();
     test_gaming();
+    test_music();
     test_qmk();
     puts("usb: all passed");
     return 0;

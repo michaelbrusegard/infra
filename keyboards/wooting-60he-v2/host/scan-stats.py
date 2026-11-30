@@ -1,14 +1,13 @@
 import errno
 import fcntl
-import glob
 import os
 import struct
 import sys
 import time
 
+from wooting_hid import GONE, RULES, find
+
 SIZE = 60
-RULES = "keyboards/wooting-60he-v2/host/70-gaming.rules"
-GONE = {errno.ENODEV, errno.ENOENT, errno.ENXIO, errno.ESHUTDOWN}
 TRANSIENT = {
     errno.EPROTO,
     errno.EILSEQ,
@@ -19,7 +18,6 @@ TRANSIENT = {
 }
 RETRIES = 5
 ACL_GRACE_S = 1.0
-DESCRIPTOR = bytes.fromhex("0657ff0901")
 STATES = {0: "off", 1: "scanning", 2: "waiting for QMK", 3: "faulted"}
 STAGES = {
     1: "ADC would not stop",
@@ -68,28 +66,6 @@ class DeviceGoneError(Exception):
 
 def hidiocgfeature(length):
     return (3 << 30) | (length << 16) | (ord("H") << 8) | 0x07
-
-
-def matches(sys_path):
-    try:
-        with open(os.path.join(sys_path, "device/uevent")) as uevent:
-            if "HID_ID=0003:0000FEED:000060E2" not in uevent.read().split():
-                return False
-        with open(
-            os.path.join(sys_path, "device/report_descriptor"), "rb"
-        ) as descriptor:
-            return descriptor.read(len(DESCRIPTOR)) == DESCRIPTOR
-    except OSError as error:
-        if error.errno in GONE:
-            return False
-        raise
-
-
-def find():
-    for sys_path in sorted(glob.glob("/sys/class/hidraw/hidraw*")):
-        if matches(sys_path):
-            return "/dev/" + os.path.basename(sys_path)
-    return None
 
 
 def no_access(device, error):

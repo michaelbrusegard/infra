@@ -95,6 +95,16 @@ for Ctrl, hold the outer left thumb for Super in gaming mode, then press G
 to leave it. All three use the same [lighting effect](keyboards/common/lighting.c).
 LED output is capped at 220/255 on the Wooting and 110/255 on the splits.
 
+**Music lighting (Linux).** Run `nix run .#wooting-music` while using a player
+that supports MPRIS. Each connected keyboard with music firmware displays
+the same spectrum in the album's colors. Flash both halves of a split so
+the spectrum spans the whole board. Plug the Corne in by its left half: both
+halves then show every frame at full precision (237 of 237 in testing),
+while with USB on the right the left half lit for only 3 of 238. Bass lifts the
+left side, treble lifts the right, and silence lets the lights fade to black.
+Pause playback or stop the helper with Ctrl+C to return to the normal effect.
+Run `nix run .#wooting-music -- --dry-run` to see the spectrum in the terminal.
+
 ## Installing a NixOS machine
 
 Ristretto, Forte, Macchiato, Cortado and the Espresso nodes all install the

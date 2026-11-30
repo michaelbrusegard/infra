@@ -9,6 +9,11 @@ class Corne : public SplitTest {
     KeymapKey fn() {
         return at(7, 3);
     }
+
+    // Only the bootloader key lights, blue: Q on the left half and P on the right.
+    Frame bootmagic_frame(bool left) {
+        return palette({}, {}, {(uint16_t)(left ? KC_Q : KC_P)}, {}, {});
+    }
 };
 
 using SplitLighting = Corne;
@@ -37,6 +42,7 @@ TEST_F(Corne, AColdStartRevealsBothHalvesOnceTheyAreLinked) {
 }
 
 #include "../split_lighting_tests.inc"
+#include "../split_music_tests.inc"
 
 TEST_F(Corne, Base) {
     EXPECT_EQ(keymap_layer_count(), 2);

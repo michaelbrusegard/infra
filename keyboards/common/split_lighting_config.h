@@ -8,12 +8,23 @@
  * the same way, and the timer every 100 ms. The half with USB keeps scanning,
  * and so keeps the transport running, while the host sleeps. LIGHTING_SYNC is
  * one message from the half with USB to the other, when the power-on reveal
- * starts and when the halves reconnect.
+ * starts and when the halves reconnect. LIGHTING_MUSIC_SYNC carries the
+ * host's latest music report the same way, at most 30 times a second.
  */
 #define SPLIT_LAYER_STATE_ENABLE
 #define SPLIT_LED_STATE_ENABLE
 #define SPLIT_ACTIVITY_ENABLE
-#define SPLIT_TRANSACTION_IDS_USER LIGHTING_SYNC
+#define SPLIT_TRANSACTION_IDS_USER LIGHTING_SYNC, LIGHTING_MUSIC_SYNC
+
+/*
+ * The host's music shows as a spectrum, as music.h describes. The host
+ * writes it to the half with USB as a QMK Raw HID report on the Wooting's
+ * gaming usage, and LIGHTING_MUSIC_SYNC hands the latest to the other half,
+ * as split_lighting.c describes.
+ */
+#define LIGHTING_MUSIC
+#define RAW_USAGE_PAGE 0xFF57
+#define RAW_USAGE_ID 0x02
 
 /* The half with USB starts the reveal on both halves at once. */
 #define LIGHTING_REVEAL_WAITS

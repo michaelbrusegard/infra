@@ -11,6 +11,7 @@ pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
   plymouth-nixos-connect = pkgs.callPackage ./plymouth-nixos-connect { };
   rustdesk-flutter = pkgs.callPackage ./rustdesk { };
   stalwart-native-scim = pkgs.callPackage ./stalwart-oss { };
+  wooting-music = pkgs.callPackage ./wooting-music { };
 }
 // {
   images = pkgs.callPackage ./images { };

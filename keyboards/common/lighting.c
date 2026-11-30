@@ -35,6 +35,43 @@ static uint8_t level;
 static uint32_t input_at;
 /* Kept across the effect restarting, so only a cold start reveals. */
 static reveal_t reveal;
+#ifdef LIGHTING_MUSIC
+static music_t      music;
+static music_spot_t spots[RGB_MATRIX_LED_COUNT];
+
+/*
+ * Every LED's place on the board, from the physical positions QMK has for
+ * them, where a key is 16 units tall and spans halfway to the keys either
+ * side of it in its row, and 8 units past its middle at the end of one.
+ */
+static void place(void) {
+    uint8_t min_x = UINT8_MAX, max_x = 0, min_y = UINT8_MAX, max_y = 0;
+    for (uint8_t i = 0; i < RGB_MATRIX_LED_COUNT; i++) {
+        led_point_t p = g_led_config.point[i];
+        min_x = p.x < min_x ? p.x : min_x, max_x = p.x > max_x ? p.x : max_x;
+        min_y = p.y < min_y ? p.y : min_y, max_y = p.y > max_y ? p.y : max_y;
+    }
+    for (uint8_t i = 0; i < RGB_MATRIX_LED_COUNT; i++) {
+        led_point_t p = g_led_config.point[i];
+        /* The nearest keys' distances on either side, 0 for none. */
+        uint8_t left = 0, right = 0;
+        for (uint8_t j = 0; j < RGB_MATRIX_LED_COUNT; j++) {
+            led_point_t q = g_led_config.point[j];
+            if (q.y != p.y) {
+                continue;
+            }
+            if (q.x < p.x && (!left || p.x - q.x < left)) {
+                left = p.x - q.x;
+            }
+            if (q.x > p.x && (!right || q.x - p.x < right)) {
+                right = q.x - p.x;
+            }
+        }
+        uint8_t wide = (left ? left : 16) / 2 + (right ? right : 16) / 2;
+        spots[i]     = music_spot(p.x, p.y, min_x, max_x, min_y, max_y, 16, wide);
+    }
+}
+#endif
 
 static void init(void) {
     lighting_board_layout(leds);
@@ -44,6 +81,10 @@ static void init(void) {
     white_trail = (trail_t){.color = noise_rgb565(TRAIL_WHITE), .speed = TRAIL_WHITE_SPEED};
     cyan_trail  = (trail_t){.color = noise_rgb565(TRAIL_CYAN), .speed = TRAIL_CYAN_SPEED};
     dim_init(&dim, last_input_activity_elapsed());
+#ifdef LIGHTING_MUSIC
+    music_init(&music);
+    place();
+#endif
     input_at = timer_read32() - last_input_activity_elapsed();
     /* Presses from before the effect started, such as while the host slept, are stale. */
     matrix_row_t stale[MATRIX_ROWS] = {0};
@@ -82,10 +123,10 @@ void lighting_reveal_from(uint16_t elapsed) {
 
 /*
  * Every key that went down starts both trails, whether it was reported or
- * not. Stock counts a scan with any key down as input, not only changes.
- * Returns how long ago the last input was.
+ * not. Stock counts a scan with any key down as input, not only changes,
+ * and music playing counts too. Returns how long ago the last input was.
  */
-static uint32_t input(void) {
+static uint32_t input(bool playing) {
     matrix_row_t presses[MATRIX_ROWS] = {0};
     bool         pressed              = false;
     lighting_board_presses(presses);
@@ -104,7 +145,7 @@ static uint32_t input(void) {
             }
         }
     }
-    uint32_t now = timer_read32(), since = pressed || lighting_board_down() ? 0 : last_input_activity_elapsed();
+    uint32_t now = timer_read32(), since = pressed || playing || lighting_board_down() ? 0 : last_input_activity_elapsed();
     if (since < now - input_at) {
         input_at = now - since;
     }
@@ -145,7 +186,11 @@ static rgb_t colour(uint8_t led) {
     if (fn_shown) {
         return leds[led].fn;
     }
-    rgb_t rgb = noise_blend(noise_rgb565(NOISE_GOLD), noise_rgb565(NOISE_VIOLET), noise_amount_at(noise_phase, leds[led].row, leds[led].col, NOISE_SCALE));
+    uint8_t amount = noise_amount_at(noise_phase, leds[led].row, leds[led].col, NOISE_SCALE);
+    rgb_t rgb = noise_blend(noise_rgb565(NOISE_GOLD), noise_rgb565(NOISE_VIOLET), amount);
+#ifdef LIGHTING_MUSIC
+    rgb = music_colour(&music, spots[led], rgb);
+#endif
     rgb       = trail_over(&white_trail, led, rgb);
     return trail_over(&cyan_trail, led, rgb);
 }
@@ -161,8 +206,13 @@ bool lighting_effect(effect_params_t *params) {
         }
         uint16_t elapsed = g_rgb_timer - last_frame;
         last_frame       = g_rgb_timer;
-        uint8_t factor   = dim_advance(&dim, input(), elapsed);
-        level            = rgb_matrix_config.hsv.v * factor / RGB_MATRIX_MAXIMUM_BRIGHTNESS;
+        bool playing     = false;
+#ifdef LIGHTING_MUSIC
+        music_report_t report;
+        playing = music_frame(&music, lighting_board_music(&report) ? &report : NULL, now);
+#endif
+        uint8_t factor = dim_advance(&dim, input(playing), elapsed);
+        level          = rgb_matrix_config.hsv.v * factor / RGB_MATRIX_MAXIMUM_BRIGHTNESS;
         lighting_board_level(level);
         /*
          * Stock draws nothing while the lights are off, and draws the Fn layer
