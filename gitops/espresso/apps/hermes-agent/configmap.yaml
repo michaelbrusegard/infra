@@ -209,7 +209,7 @@ data:
         command: mobile-mcp
         env:
           ANDROID_SERIAL: 127.0.0.1:5555
-          ADB_VENDOR_KEYS: /opt/android/adb
+          ADB_VENDOR_KEYS: /opt/android/adb/adbkey
           MOBILECLI_HOME: /tmp/mobilecli
         tools:
           exclude:

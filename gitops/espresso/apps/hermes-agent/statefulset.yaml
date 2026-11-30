@@ -252,8 +252,9 @@ spec:
               value: /opt/browser/ardia
             - name: DO_NOT_TRACK
               value: "1"
+            # adb loads only *.adbkey files from a folder, so name the key.
             - name: ADB_VENDOR_KEYS
-              value: /opt/android/adb
+              value: /opt/android/adb/adbkey
             - name: ANDROID_SERIAL
               value: 127.0.0.1:5555
             - name: ANDROID_VIEW_URL
