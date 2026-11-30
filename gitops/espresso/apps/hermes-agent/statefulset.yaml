@@ -324,7 +324,7 @@ spec:
               drop:
                 - ALL
         - name: browser
-          image: ghcr.io/michaelbrusegard/hermes-browser:sha-dec626eefe9867d7566c9d983614f8a8a129098e@sha256:6ef07231080bfaffec4a173f5475ed215163f518a93543660fa797ec3a8368d1
+          image: ghcr.io/michaelbrusegard/hermes-browser:sha-b7cbd1aea57a4f56931d607102b66ad6870c3419@sha256:dde822a55556026980e7c236d4ef1acb1d7925943ae211c8ad9937bcd7146640
           env:
             - name: HOME
               value: /opt/browser
@@ -436,7 +436,7 @@ spec:
             # device nodes, which needs every capability the node allows.
             privileged: true
         - name: android-viewer
-          image: ghcr.io/michaelbrusegard/hermes-browser:sha-dec626eefe9867d7566c9d983614f8a8a129098e@sha256:6ef07231080bfaffec4a173f5475ed215163f518a93543660fa797ec3a8368d1
+          image: ghcr.io/michaelbrusegard/hermes-browser:sha-b7cbd1aea57a4f56931d607102b66ad6870c3419@sha256:dde822a55556026980e7c236d4ef1acb1d7925943ae211c8ad9937bcd7146640
           command:
             - android-viewer
           env:
