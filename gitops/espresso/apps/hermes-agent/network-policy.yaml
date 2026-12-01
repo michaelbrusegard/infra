@@ -112,6 +112,9 @@ spec:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: media
             k8s:app: musicgrabber
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: media
+            k8s:app: audiobookshelf
       toPorts:
         - ports:
             - port: "8989"
@@ -121,6 +124,8 @@ spec:
             - port: "5055"
               protocol: TCP
             - port: "8080"
+              protocol: TCP
+            - port: "80"
               protocol: TCP
     # searxng runs with hostNetwork (IPv6 source rotation), so it is reached
     # through the node IPs instead of a pod endpoint

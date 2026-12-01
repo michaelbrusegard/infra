@@ -18,7 +18,7 @@ spec:
       annotations:
         configmap.reloader.stakater.com/reload: hermes-agent-bootstrap
         hermes.michaelbrusegard.com/netbird-setup-key: hermes-agent
-        secret.reloader.stakater.com/reload: hermes-agent-env,hermes-alert-webhook,hermes-viewer-auth,media-arr-env,mealie-api,seerr-api
+        secret.reloader.stakater.com/reload: audiobookshelf-api,hermes-agent-env,hermes-alert-webhook,hermes-viewer-auth,media-arr-env,mealie-api,seerr-api
       labels:
         app: hermes-agent
     spec:
@@ -231,6 +231,13 @@ spec:
                   key: API_KEY
             - name: MUSICGRABBER_URL
               value: http://musicgrabber-internal.media.svc.cluster.local:8080
+            - name: AUDIOBOOKSHELF_URL
+              value: http://audiobookshelf-internal.media.svc.cluster.local
+            - name: AUDIOBOOKSHELF_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: audiobookshelf-api
+                  key: API_KEY
             - name: PROMETHEUS_URL
               value: http://kube-prometheus-stack-prometheus.monitoring.svc.cluster.local:9090
             - name: SEARXNG_URL

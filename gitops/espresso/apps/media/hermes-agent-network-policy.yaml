@@ -9,6 +9,7 @@ spec:
       - key: app
         operator: In
         values:
+          - audiobookshelf
           - musicgrabber
           - radarr
           - seerr
@@ -27,4 +28,6 @@ spec:
             - port: "5055"
               protocol: TCP
             - port: "8080"
+              protocol: TCP
+            - port: "80"
               protocol: TCP
