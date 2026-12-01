@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
@@ -12,6 +13,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strings"
 	"text/tabwriter"
 	"time"
 )
@@ -24,13 +26,14 @@ const (
 const usage = `usage: fleet <command>
 
   status [--refresh] [--json]   show the hosts, refreshing them from main first
-  plan <host>                   build main for a host and list what changes
-  apply <host> <rev> <target>   switch a host to the plan reviewed as rev and target
+  plan <name>                   build main for a host or cluster and list what changes
+  apply <name> <rev> <targets>  switch to the plan reviewed as rev and targets
+                                (a cluster's planned targets, comma-joined in node order)
+  restart <name>                restart a server, router, or a cluster one node at a time
   start refresh                 run a refresh detached, as a systemd user unit
-  start plan <host>             likewise for plan
-  start apply <host> <rev> <target>
-                                likewise for apply
-  cancel <host>                 drop a host's plan
+  start plan|apply|restart ...  likewise for plan, apply and restart
+  cancel <name>                 drop the plans of a host or cluster
+  reboot                        restart this machine unless a switch is running here
 `
 
 type usageError string
@@ -121,25 +124,30 @@ func host(args []string) (string, error) {
 	return args[0], nil
 }
 
-func reviewed(r io.Reader) (string, string, error) {
-	var rev, target string
-	if _, err := fmt.Fscan(io.LimitReader(r, 4096), &rev, &target); err != nil {
-		return "", "", usageError("fleet darwin apply reads the reviewed rev and target on stdin")
+func stdinFields(r io.Reader, want ...int) ([]string, error) {
+	line, err := bufio.NewReader(io.LimitReader(r, 4096)).ReadString('\n')
+	if err != nil && !errors.Is(err, io.EOF) {
+		return nil, err
 	}
-	return rev, target, nil
+	fields := strings.Fields(line)
+	if !slices.Contains(want, len(fields)) {
+		return nil, usageError("fleet host reads its arguments on stdin")
+	}
+	return fields, nil
 }
 
-func runDarwin(ctx context.Context, args []string) error {
-	if len(args) != 1 || (args[0] != actionPlan && args[0] != actionApply) {
-		return usageError("usage: fleet darwin <plan|apply>")
+func runHost(ctx context.Context, args []string) error {
+	if len(args) != 1 || (args[0] != actionPlan && args[0] != actionApply && args[0] != "confirm") {
+		return usageError("usage: fleet host <plan|apply|confirm>")
 	}
-	dir := os.Getenv("FLEET_DARWIN_STATE")
+	dir := os.Getenv("FLEET_HOST_STATE")
 	if dir == "" {
-		dir = "/var/lib/fleet-darwin"
+		dir = "/var/lib/fleet-host"
 	}
-	d := &Darwin{
+	d := &HostSide{
 		Repo:      mainRepo,
 		Attribute: os.Getenv("FLEET_ATTRIBUTE"),
+		Platform:  os.Getenv("FLEET_PLATFORM"),
 		NixEnv:    lookup("FLEET_NIX_ENV", "nix-env"),
 		StateDir:  dir,
 		SudoUser:  os.Getenv("SUDO_USER"),
@@ -150,14 +158,21 @@ func runDarwin(ctx context.Context, args []string) error {
 	if d.Attribute == "" {
 		return errors.New("FLEET_ATTRIBUTE must be set")
 	}
-	if args[0] == actionPlan {
+	switch args[0] {
+	case actionPlan:
 		return d.Plan(ctx)
+	case "confirm":
+		fields, err := stdinFields(os.Stdin, 1)
+		if err != nil {
+			return err
+		}
+		return d.Confirm(fields[0])
 	}
-	rev, target, err := reviewed(os.Stdin)
+	fields, err := stdinFields(os.Stdin, 2, 3)
 	if err != nil {
 		return err
 	}
-	return d.Apply(ctx, rev, target)
+	return d.Apply(ctx, fields[0], fields[1], strings.Join(fields[2:], ""))
 }
 
 func dispatch(ctx context.Context, args []string) error {
@@ -166,8 +181,8 @@ func dispatch(ctx context.Context, args []string) error {
 	}
 	command, args := args[0], args[1:]
 	switch command {
-	case "darwin":
-		return runDarwin(ctx, args)
+	case "host":
+		return runHost(ctx, args)
 	case "git-ssh":
 		return runGitSSH(args)
 	}
@@ -206,11 +221,22 @@ func dispatch(ctx context.Context, args []string) error {
 			return usageError("usage: fleet apply <host> <rev> <target>")
 		}
 		return a.Locked(func() error { return a.Apply(ctx, args[0], args[1], args[2]) })
+	case actionRestart:
+		name, err := host(args)
+		if err != nil {
+			return err
+		}
+		return a.Locked(func() error { return a.Restart(ctx, name) })
 	case "start":
 		if len(args) == 0 {
 			return usageError("usage: fleet start <plan|apply|refresh> [host [rev target]]")
 		}
 		return a.Start(ctx, args[0], args[1:])
+	case "reboot":
+		if len(args) != 0 {
+			return usageError("usage: fleet reboot")
+		}
+		return a.Reboot(ctx)
 	case "cancel":
 		name, err := host(args)
 		if err != nil {

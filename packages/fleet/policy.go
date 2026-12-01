@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 )
@@ -16,20 +17,33 @@ type Probe struct {
 	Offline      bool
 	Error        string
 	RebootNeeded bool
+	LockedBy     string
+	Attention    string
 }
-
-func supported(role string) bool { return role == roleWorkstation || role == roleMac }
 
 func planMatches(p *Plan, rev, target string) bool {
 	return p != nil && rev != "" && target != "" && p.Rev == rev && p.Target == target
 }
 
-func managed(s Status, name string) (*Host, error) {
-	h := s.host(name)
-	if h == nil {
-		return nil, fmt.Errorf("%s is not a managed host; known hosts come from fleet status --refresh", name)
+func members(s *Status, name string) []*Host {
+	if h := s.host(name); h != nil && h.Cluster == "" {
+		return []*Host{h}
 	}
-	return h, nil
+	var out []*Host
+	for i := range s.Hosts {
+		if string(s.Hosts[i].Cluster) == name {
+			out = append(out, &s.Hosts[i])
+		}
+	}
+	return out
+}
+
+func managed(s *Status, name string) ([]*Host, error) {
+	hosts := members(s, name)
+	if len(hosts) == 0 {
+		return nil, fmt.Errorf("%s is not a managed host or cluster; known ones come from fleet status --refresh", name)
+	}
+	return hosts, nil
 }
 
 func idle(s Status) error {
@@ -39,67 +53,116 @@ func idle(s Status) error {
 	return nil
 }
 
+func reachable(hosts []*Host) error {
+	for _, h := range hosts {
+		if h.Attention != "" {
+			return fmt.Errorf("%s needs a hand first: %s", h.Name, h.Attention)
+		}
+		if h.LockedBy != "" {
+			return &BusyError{Running: h.Name + " from " + string(h.LockedBy)}
+		}
+		if h.State == stateOffline {
+			return fmt.Errorf("%s is offline", h.Name)
+		}
+	}
+	return nil
+}
+
 func canPlan(s Status, name string) error {
-	h, err := managed(s, name)
+	hosts, err := managed(&s, name)
 	if err != nil {
 		return err
 	}
 	if err := idle(s); err != nil {
 		return err
 	}
-	if !supported(h.Role) {
-		return fmt.Errorf("fleet cannot update %s hosts yet", h.Role)
+	if err := reachable(hosts); err != nil {
+		return err
 	}
-	switch h.State {
-	case stateBehind:
-	case stateCurrent:
+	behind := 0
+	for _, h := range hosts {
+		switch h.State {
+		case stateBehind:
+			if s.Rev == "" || h.Target == "" {
+				return fmt.Errorf("%s has no target; refresh first", h.Name)
+			}
+			behind++
+		case stateCurrent:
+		default:
+			return fmt.Errorf("the state of %s is unknown; refresh first", h.Name)
+		}
+	}
+	if behind == 0 {
 		return fmt.Errorf("%s already runs main", name)
-	case stateOffline:
-		return fmt.Errorf("%s is offline", name)
-	default:
-		return fmt.Errorf("the state of %s is unknown; refresh first", name)
-	}
-	if s.Rev == "" || h.Target == "" {
-		return fmt.Errorf("%s has no target; refresh first", name)
 	}
 	return nil
 }
 
 func canApply(s Status, name string) error {
-	h, err := managed(s, name)
+	hosts, err := managed(&s, name)
 	if err != nil {
 		return err
 	}
 	if err := idle(s); err != nil {
 		return err
 	}
-	if !supported(h.Role) {
-		return fmt.Errorf("fleet cannot update %s hosts yet", h.Role)
+	if err := reachable(hosts); err != nil {
+		return err
 	}
-	if h.Plan == nil {
+	planned := 0
+	for _, h := range hosts {
+		if h.State == stateBehind && !planMatches(h.Plan, string(s.Rev), string(h.Target)) {
+			if h.Plan == nil {
+				return fmt.Errorf("%s has no plan; plan it first", h.Name)
+			}
+			return fmt.Errorf("the plan for %s no longer matches main; plan it again", h.Name)
+		}
+		if h.Plan == nil {
+			continue
+		}
+		if h.State != stateBehind {
+			return fmt.Errorf("%s is %s, not behind", h.Name, h.State)
+		}
+		planned++
+	}
+	if planned == 0 {
 		return fmt.Errorf("%s has no plan; plan it first", name)
-	}
-	if !planMatches(h.Plan, string(s.Rev), string(h.Target)) {
-		return fmt.Errorf("the plan for %s no longer matches main; plan it again", name)
-	}
-	if h.State != stateBehind {
-		return fmt.Errorf("%s is %s, not behind", name, h.State)
 	}
 	return nil
 }
 
-func canApplyReviewed(s Status, name, rev, target string) error {
+func canApplyReviewed(s Status, name, rev, targets string) error {
 	if err := canApply(s, name); err != nil {
 		return err
 	}
-	if !planMatches(s.host(name).Plan, rev, target) {
+	if r, t := reviewedTargets(members(&s, name)); r != rev || t != targets {
 		return fmt.Errorf("the plan for %s is not the one reviewed; review it again", name)
 	}
 	return nil
 }
 
+func canRestart(s Status, name string) error {
+	hosts, err := managed(&s, name)
+	if err != nil {
+		return err
+	}
+	if err := idle(s); err != nil {
+		return err
+	}
+	if hosts[0].Role == roleWorkstation {
+		return fmt.Errorf("restart %s from its own menu", name)
+	}
+	if err := reachable(hosts); err != nil {
+		return err
+	}
+	if !slices.ContainsFunc(hosts, func(h *Host) bool { return h.RebootNeeded }) {
+		return fmt.Errorf("%s does not need a restart", name)
+	}
+	return nil
+}
+
 func canCancel(s Status, name string) error {
-	if _, err := managed(s, name); err != nil {
+	if _, err := managed(&s, name); err != nil {
 		return err
 	}
 	if s.Running == NullString(name) {
@@ -146,17 +209,22 @@ func knownTarget(old Status, rev, name string) string {
 
 func mergeRefresh(old Status, rev string, inventory map[string]Target, probes map[string]Probe, now time.Time) Status {
 	merged := Status{
-		CheckedAt: at(now),
-		Rev:       NullString(rev),
-		Running:   old.Running,
-		Hosts:     []Host{},
+		CheckedAt:  at(now),
+		Rev:        NullString(rev),
+		Running:    old.Running,
+		Controller: old.Controller,
+		Hosts:      []Host{},
 	}
 	for name, t := range inventory {
 		p := probes[name]
 		h := Host{
 			Name:         name,
 			Role:         t.Role,
+			Platform:     t.Platform,
 			Local:        p.Local,
+			Cluster:      t.Cluster,
+			LockedBy:     NullString(p.LockedBy),
+			Attention:    NullString(p.Attention),
 			State:        stateOf(p),
 			Current:      NullString(p.Current),
 			Target:       NullString(p.Target),

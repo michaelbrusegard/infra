@@ -12,6 +12,7 @@
     ];
     configuration = "espresso";
     deploy.buildOnTarget = true;
+    update.role = "cluster";
   });
 
   flake.modules.nixos.espresso = {

@@ -6,6 +6,7 @@
       "deploy"
     ];
     deploy.buildOnTarget = true;
+    update.role = "router";
   };
 
   flake.modules.nixos.cortado = {

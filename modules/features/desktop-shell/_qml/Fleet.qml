@@ -19,6 +19,9 @@ Singleton {
     readonly property string checkedAt: status?.checkedAt ?? ""
     readonly property string error: status?.error ?? ""
     readonly property string rev: status?.rev ?? ""
+    // Hosts, with each cluster's nodes folded into one entry named after the
+    // cluster, since a cluster is planned, applied and restarted as one.
+    readonly property var units: unitsOf(hosts)
 
     // A command the bar started, until the CLI's next write shows its effect,
     // so the button answers the click at once.
@@ -27,45 +30,113 @@ Singleton {
     property string pendingSnapshot: ""
     property bool refreshAsked: false
 
-    // A host whose update just finished, while its check mark shows.
+    // A host or cluster whose update or restart just finished, while its
+    // check mark shows.
     property string finished: ""
+    property string finishedAction: ""
     property var wasApplying: ({})
 
     readonly property bool busy: running !== "" || pending !== ""
     readonly property bool refreshing: refreshAsked || hosts.some(h => live(h) && h.run.action === "refresh")
-    readonly property int behind: hosts.filter(h => h.state === "behind" || h.plan).length
-    readonly property var active: hosts.find(h => h.name === pending || live(h) && h.run.action !== "refresh") ?? null
-    readonly property var failed: hosts.find(h => isFailed(h)) ?? null
-    readonly property var restart: hosts.find(h => h.rebootNeeded && h.local) ?? hosts.find(h => h.rebootNeeded) ?? null
+    readonly property int behind: units.filter(u => u.state === "behind" || u.plan).length
+    readonly property var active: units.find(u => u.name === pending || live(u) && u.run.action !== "refresh") ?? null
+    readonly property var failed: units.find(u => isFailed(u) || u.attention) ?? null
+    readonly property var toRestart: units.find(u => u.rebootNeeded && u.local) ?? units.find(u => u.rebootNeeded) ?? null
 
     readonly property var groups: {
-        const out = [];
-        for (const h of hosts) {
-            let group = out.find(g => g.role === h.role);
-            if (!group) {
-                group = {
-                    role: h.role,
-                    label: roleLabel(h.role),
-                    names: []
-                };
-                out.push(group);
+        const known = [
+            {
+                role: "workstation",
+                label: "workstations"
+            },
+            {
+                role: "server",
+                label: "servers"
+            },
+            {
+                role: "router",
+                label: "routers"
+            },
+            {
+                role: "cluster",
+                label: "cluster"
             }
-            group.names.push(h.name);
-        }
-        return out;
-    }
-
-    function roleLabel(role) {
-        return ({
-                workstation: "this laptop",
-                mac: "mac",
-                server: "servers",
-                cluster: "cluster"
-            })[role] ?? role;
+        ];
+        for (const u of units)
+            if (!known.some(g => g.role === u.role))
+                known.push({
+                    role: u.role,
+                    label: u.role
+                });
+        return known.map(g => {
+            const members = units.filter(u => u.role === g.role);
+            return {
+                role: g.role,
+                label: g.label,
+                names: members.filter(u => u.local).concat(members.filter(u => !u.local)).map(u => u.name)
+            };
+        }).filter(g => g.names.length > 0);
     }
 
     function host(name) {
         return hosts.find(h => h.name === name) ?? null;
+    }
+
+    function unit(name) {
+        return units.find(u => u.name === name) ?? null;
+    }
+
+    function nodesIn(list, cluster) {
+        return list.filter(h => h.cluster === cluster).sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+    }
+
+    function nodes(cluster) {
+        return nodesIn(hosts, cluster);
+    }
+
+    // The machines a name stands for: a cluster's nodes, or the one host.
+    function members(name) {
+        const list = nodes(name);
+        if (list.length > 0)
+            return list;
+        const h = host(name);
+        return h ? [h] : [];
+    }
+
+    function unitsOf(list) {
+        const out = [];
+        for (const h of list) {
+            if (!h.cluster)
+                out.push(h);
+            else if (!out.some(u => u.name === h.cluster))
+                out.push(clusterUnit(h.cluster, nodesIn(list, h.cluster)));
+        }
+        return out;
+    }
+
+    // A cluster in the shape of a host. Its run is the node being worked on,
+    // or the one that failed, and its plan is the first node's, since the
+    // nodes share one configuration. Nodes that are current get no plan.
+    function clusterUnit(name, nodes) {
+        const states = nodes.map(n => n.state);
+        const planned = nodes.filter(n => n.plan);
+        const working = nodes.find(n => live(n) && n.run.step !== "queued") ?? nodes.find(n => live(n));
+        const source = working ?? nodes.find(n => isFailed(n)) ?? nodes.filter(n => n.run).pop();
+        return {
+            name: name,
+            role: "cluster",
+            local: false,
+            nodes: nodes,
+            state: states.every(s => s === "offline") ? "offline" : states.includes("behind") ? "behind" : states.some(s => s === "unknown" || !s) ? "unknown" : "current",
+            error: nodes.find(n => n.error)?.error ?? null,
+            lockedBy: nodes.find(n => n.lockedBy)?.lockedBy ?? null,
+            attention: nodes.find(n => n.attention)?.attention ?? null,
+            rebootNeeded: nodes.some(n => n.rebootNeeded),
+            plan: planned.length > 0 && nodes.every(n => n.plan || n.state !== "behind") ? planned[0].plan : null,
+            run: source ? Object.assign({
+                node: source.name
+            }, source.run) : null
+        };
     }
 
     function live(h) {
@@ -76,8 +147,8 @@ Singleton {
         return !!h?.run && h.run.action !== "refresh" && (h.run.step === "failed" || h.run.ok === false);
     }
 
-    function snapshot(h) {
-        return JSON.stringify([h?.run ?? null, h?.plan ?? null]);
+    function snapshot(name) {
+        return JSON.stringify(members(name).map(h => [h.run ?? null, h.plan ?? null]));
     }
 
     function read(text) {
@@ -88,19 +159,20 @@ Singleton {
             return;
         }
         const applying = {};
-        for (const h of next.hosts ?? []) {
-            const now = live(h) && h.run.action === "apply";
-            if (root.wasApplying[h.name] && !now && h.run?.step === "done") {
-                root.finished = h.name;
+        for (const u of unitsOf(next.hosts ?? [])) {
+            const now = live(u) && (u.run.action === "apply" || u.run.action === "restart") ? u.run.action : "";
+            if (root.wasApplying[u.name] && !now && u.run?.step === "done") {
+                root.finished = u.name;
+                root.finishedAction = root.wasApplying[u.name];
                 settle.restart();
             }
-            applying[h.name] = now;
+            applying[u.name] = now;
         }
         root.wasApplying = applying;
         if (root.refreshAsked && next.checkedAt !== root.checkedAt)
             root.refreshAsked = false;
         root.status = next;
-        if (root.pending !== "" && root.snapshot(root.host(root.pending)) !== root.pendingSnapshot)
+        if (root.pending !== "" && root.snapshot(root.pending) !== root.pendingSnapshot)
             root.pending = "";
     }
 
@@ -109,7 +181,7 @@ Singleton {
             return;
         root.pending = name;
         root.pendingAction = action;
-        root.pendingSnapshot = root.snapshot(root.host(name));
+        root.pendingSnapshot = root.snapshot(name);
         giveUp.restart();
         Quickshell.execDetached([Config.fleet].concat(command));
     }
@@ -118,11 +190,18 @@ Singleton {
         root.run("plan", name, ["start", "plan", name]);
     }
 
-    // The rev and target the card showed, so only the reviewed plan applies.
+    // The rev and targets the card showed, so only the reviewed plan applies.
+    // A cluster's targets are its planned nodes', in node order.
     function apply(name) {
-        const plan = root.host(name)?.plan;
-        if (plan)
-            root.run("apply", name, ["start", "apply", name, plan.rev, plan.target]);
+        if (!root.unit(name)?.plan)
+            return;
+        const plans = root.members(name).map(h => h.plan).filter(p => p);
+        root.run("apply", name, ["start", "apply", name, plans[0].rev, plans.map(p => p.target).join(",")]);
+    }
+
+    // A machine other than this one, or a cluster one node at a time.
+    function restart(name) {
+        root.run("restart", name, ["start", "restart", name]);
     }
 
     function cancel(name) {
@@ -146,7 +225,7 @@ Singleton {
     }
 
     function reboot() {
-        Quickshell.execDetached([Config.systemctl, "reboot"]);
+        Quickshell.execDetached([Config.fleet, "reboot"]);
     }
 
     FileView {

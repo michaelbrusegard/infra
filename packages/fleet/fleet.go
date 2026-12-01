@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -17,9 +18,11 @@ const (
 	systemProfile = "/nix/var/nix/profiles/system"
 	currentSystem = "/run/current-system"
 	bootedSystem  = "/run/booted-system"
-	darwinHelper  = "/run/current-system/sw/bin/fleet-darwin"
+	hostHelper    = "/run/current-system/sw/bin/fleet-host"
 	authorized    = "fleet:authorized"
 	mainRepo      = "git@github.com:michaelbrusegard/infra.git"
+
+	maxEvaluations = 2
 )
 
 var (
@@ -43,6 +46,19 @@ type App struct {
 	Store    Store
 	Runner   Runner
 	Now      func() time.Time
+	Sleep    func(context.Context, time.Duration) error
+	Token    func() string
+	GuardDir string
+}
+
+func (a *App) localAttention() string {
+	dir := a.GuardDir
+	if dir == "" {
+		dir = guardDir
+	}
+	state, _ := os.ReadFile(dir + "/state")
+	why, _ := os.ReadFile(dir + "/reason")
+	return remoteProbe{Guard: strings.TrimSpace(string(state)), Why: strings.TrimSpace(string(why))}.attention()
 }
 
 type BusyError struct{ Running string }
@@ -68,10 +84,6 @@ func (s *syncWriter) Write(p []byte) (int, error) {
 }
 
 func logf(w io.Writer, format string, args ...any) { _, _ = fmt.Fprintf(w, format, args...) }
-
-func sshArgs(alias string, remote ...string) []string {
-	return append([]string{"-o", "BatchMode=yes", "-o", "ConnectTimeout=10", alias}, remote...)
-}
 
 func (a *App) run(ctx context.Context, log io.Writer, name string, args ...string) (string, error) {
 	return a.Runner.Run(ctx, Command{Name: name, Args: args, Log: log})
@@ -160,16 +172,16 @@ func (a *App) inventory(ctx context.Context, log io.Writer) (string, map[string]
 	return rev, inv, nil
 }
 
-func (a *App) current(ctx context.Context, log io.Writer, name string, t Target) (string, error) {
+func (a *App) observe(ctx context.Context, log io.Writer, name string, t Target) (string, bool, error) {
 	if name == a.Hostname {
 		out, err := a.run(ctx, log, "readlink", "-f", currentSystem)
-		return strings.TrimSpace(out), err
+		return strings.TrimSpace(out), a.rebootNeeded(ctx, log, name, t), err
 	}
 	if t.SSH == "" {
-		return "", fmt.Errorf("%s has no ssh alias", name)
+		return "", false, fmt.Errorf("%s has no ssh alias", name)
 	}
-	out, err := a.run(ctx, log, "ssh", sshArgs(string(t.SSH), "readlink", currentSystem)...)
-	return strings.TrimSpace(out), err
+	p, err := a.probeRemote(ctx, log, string(t.SSH))
+	return p.Current, p.rebootNeeded(), err
 }
 
 func (a *App) kernel(ctx context.Context, log io.Writer, system string) string {
@@ -196,26 +208,43 @@ func (a *App) evaluate(ctx context.Context, log io.Writer, rev string, t Target)
 	return strings.TrimSpace(out), nil
 }
 
-func (a *App) probe(ctx context.Context, log io.Writer, rev, name string, t Target, known string) Probe {
+func (a *App) probe(ctx context.Context, log io.Writer, rev, name string, t Target, known string, evals chan struct{}) Probe {
 	p := Probe{Local: name == a.Hostname, Target: known}
 	if known == "" {
+		evals <- struct{}{}
 		target, err := a.evaluate(ctx, log, rev, t)
+		<-evals
 		if err != nil {
 			p.Error = err.Error()
 		} else {
 			p.Target = target
 		}
 	}
-	current, err := a.current(ctx, log, name, t)
-	switch {
-	case err == nil:
-		p.Current = current
-	case p.Local || t.SSH == "":
-		p.Error = "read the running system: " + err.Error()
-	default:
-		p.Offline = true
+	if p.Local {
+		out, err := a.run(ctx, log, "readlink", "-f", currentSystem)
+		if err != nil {
+			p.Error = "read the running system: " + err.Error()
+		}
+		p.Current = strings.TrimSpace(out)
+		p.RebootNeeded = a.rebootNeeded(ctx, log, name, t)
+		p.Attention = a.localAttention()
+		return p
 	}
-	p.RebootNeeded = a.rebootNeeded(ctx, log, name, t)
+	if t.SSH == "" {
+		p.Error = name + " has no ssh alias"
+		return p
+	}
+	remote, err := a.probeRemote(ctx, log, string(t.SSH))
+	if err != nil {
+		p.Offline = true
+		return p
+	}
+	p.Current = remote.Current
+	p.RebootNeeded = remote.rebootNeeded()
+	p.Attention = remote.attention()
+	if holder := remote.lockedBy(); holder != a.Hostname {
+		p.LockedBy = holder
+	}
 	return p
 }
 
@@ -246,11 +275,12 @@ func (a *App) Refresh(ctx context.Context) error {
 		return err
 	}
 	probes := map[string]Probe{}
+	evals := make(chan struct{}, maxEvaluations)
 	var mu sync.Mutex
 	var wg sync.WaitGroup
 	for name, t := range inv {
 		wg.Go(func() {
-			p := a.probe(ctx, log, rev, name, t, knownTarget(old, rev, name))
+			p := a.probe(ctx, log, rev, name, t, knownTarget(old, rev, name), evals)
 			mu.Lock()
 			probes[name] = p
 			mu.Unlock()
@@ -259,213 +289,19 @@ func (a *App) Refresh(ctx context.Context) error {
 	wg.Wait()
 	return errors.Join(a.update(func(s *Status) {
 		*s = mergeRefresh(*s, rev, inv, probes, a.Now())
+		s.Controller = a.Hostname
 		finishRefreshing(s, nil, a.Now())
 	}), a.Store.PruneRoots())
 }
 
-func (a *App) target(name string) (Status, Host, Target, error) {
-	st, err := a.Store.Load()
-	if err != nil {
-		return st, Host{}, Target{}, err
-	}
-	h, err := managed(st, name)
-	if err != nil {
-		return st, Host{}, Target{}, err
-	}
-	inv, err := a.Store.Inventory()
-	if err != nil {
-		return st, *h, Target{}, err
-	}
-	t, ok := inv[name]
-	if !ok {
-		return st, *h, t, fmt.Errorf("%s is missing from the inventory; refresh first", name)
-	}
-	return st, *h, t, nil
-}
-
-func (a *App) begin(name, action, step string, check func(Status) error) (io.WriteCloser, error) {
-	err := a.Store.Update(func(s *Status) error {
-		if err := check(*s); err != nil {
-			return err
-		}
-		s.Running = NullString(name)
-		s.host(name).Run = startRun(action, step, a.Now())
-		return nil
-	})
-	if err != nil {
-		return nil, err
-	}
-	log, err := a.Store.Log(name)
-	if err != nil {
-		return nil, errors.Join(err, a.onHost(name, func(s *Status, h *Host) {
-			s.Running = ""
-			finish(h.Run, err, a.Now())
-		}))
-	}
-	return log, nil
-}
-
-func (a *App) Plan(ctx context.Context, name string) error {
-	st, h, t, err := a.target(name)
-	if err != nil {
-		return err
-	}
-	log, err := a.begin(name, actionPlan, stepBuilding, func(s Status) error { return canPlan(s, name) })
-	if err != nil {
-		return err
-	}
-	defer func() { _ = log.Close() }()
-	var plan Plan
-	if h.Role == roleMac {
-		plan, err = a.planMac(ctx, log, name, t)
-	} else {
-		plan, err = a.planWorkstation(ctx, log, string(st.Rev), h, t)
-	}
-	if err != nil {
-		logf(log, "plan failed: %v\n", err)
-	}
-	return errors.Join(err, a.onHost(name, func(s *Status, h *Host) {
-		s.Running = ""
-		h.Plan = nil
-		if err == nil {
-			h.Plan = &plan
-		}
-		finish(h.Run, err, a.Now())
-	}), a.Store.PruneRoots())
-}
-
-func (a *App) planWorkstation(ctx context.Context, log io.Writer, rev string, h Host, t Target) (Plan, error) {
-	out, err := a.run(ctx, log, "nix", "build", flakeRef(a.Repo, rev)+"#"+t.Attribute, "--out-link", a.Store.Root(h.Name), "--print-out-paths")
-	if err != nil {
-		return Plan{}, fmt.Errorf("build: %w", err)
-	}
-	path := lastLine([]byte(out))
-	if path != string(h.Target) {
-		return Plan{}, fmt.Errorf("the build produced %s, not the evaluated target %s", path, h.Target)
-	}
-	a.step(h.Name, stepDiffing)
-	out, err = a.run(ctx, log, "nvd", "--color", "never", "diff", currentSystem, path)
-	if err != nil {
-		return Plan{}, fmt.Errorf("diff: %w", err)
-	}
-	plan := parseNvd(out)
-	plan.Rev = rev
-	plan.Target = path
-	plan.Kernel = a.kernel(ctx, log, currentSystem) != a.kernel(ctx, log, path)
-	return plan, nil
-}
-
-func (a *App) planMac(ctx context.Context, log io.Writer, name string, t Target) (Plan, error) {
-	out, err := a.run(ctx, log, "ssh", sshArgs(string(t.SSH), "sudo", "-n", darwinHelper, "plan")...)
-	if err != nil {
-		return Plan{}, fmt.Errorf("plan on %s: %w", name, err)
-	}
-	var plan Plan
-	if err := json.Unmarshal([]byte(out), &plan); err != nil {
-		return Plan{}, fmt.Errorf("fleet-darwin plan printed something other than a plan: %w", err)
-	}
-	if plan.Changes == nil {
-		plan.Changes = []Change{}
-	}
-	if plan.AddedNames == nil {
-		plan.AddedNames = []string{}
-	}
-	if plan.RemovedNames == nil {
-		plan.RemovedNames = []string{}
-	}
-	st, err := a.Store.Load()
-	if err != nil {
-		return Plan{}, err
-	}
-	if plan.Rev != string(st.Rev) {
-		logf(log, "%s planned %s, status has %s; refreshing\n", name, plan.Rev, st.Rev)
-		if err := a.Refresh(ctx); err != nil {
-			return Plan{}, err
-		}
-		if st, err = a.Store.Load(); err != nil {
-			return Plan{}, err
-		}
-	}
-	h := st.host(name)
-	if h == nil || !planMatches(&plan, string(st.Rev), string(h.Target)) {
-		return Plan{}, fmt.Errorf("%s built %s at %s, which is not what main evaluates to", name, plan.Target, plan.Rev)
-	}
-	return plan, nil
-}
-
-func (a *App) unchanged(ctx context.Context, log io.Writer, rev, target string, t Target) error {
-	latest, err := resolveRev(ctx, a.Runner, log, a.Repo)
-	if err != nil {
-		return err
-	}
-	if latest != rev {
-		return fmt.Errorf("main is at %s, not the reviewed %s: %w", latest, rev, errMainMoved)
-	}
-	built, err := a.evaluate(ctx, log, rev, t)
-	if err != nil {
-		return err
-	}
-	if built != target {
-		return fmt.Errorf("main evaluates to %s, not the reviewed %s: %w", built, target, errMainMoved)
-	}
-	return nil
-}
-
-func (a *App) Apply(ctx context.Context, name, rev, target string) error {
-	_, h, t, err := a.target(name)
-	if err != nil {
-		return err
-	}
-	first := stepActivating
-	if h.Role == roleWorkstation {
-		first = stepEvaluating
-	}
-	log, err := a.begin(name, actionApply, first, func(s Status) error { return canApplyReviewed(s, name, rev, target) })
-	if err != nil {
-		return err
-	}
-	defer func() { _ = log.Close() }()
-	if h.Role == roleMac {
-		_, err = a.Runner.Run(ctx, Command{
-			Name:  "ssh",
-			Args:  sshArgs(string(t.SSH), "sudo", "-n", darwinHelper, "apply"),
-			Log:   log,
-			Stdin: rev + " " + target + "\n",
-		})
-	} else if err = a.unchanged(ctx, log, rev, target, t); err == nil {
-		a.step(name, stepWaiting)
-		err = a.switchWorkstation(ctx, log, name, target)
-	}
-	stale := staleError(err)
-	a.step(name, stepChecking)
-	current, checkErr := a.current(ctx, log, name, t)
-	reboot := a.rebootNeeded(ctx, log, name, t)
-	switch {
-	case err != nil:
-	case checkErr != nil:
-		err = fmt.Errorf("read the running system: %w", checkErr)
-	case current != target:
-		err = fmt.Errorf("%s still runs %s", name, current)
-	}
-	if err != nil {
-		logf(log, "apply failed: %v\n", err)
-	}
-	return errors.Join(err, a.onHost(name, func(s *Status, h *Host) {
-		s.Running = ""
-		if checkErr == nil {
-			h.Current = NullString(current)
-			h.State = stateOf(Probe{Current: current, Target: string(h.Target)})
-		}
-		if h.State == stateCurrent || stale {
-			h.Plan = nil
-		}
-		h.RebootNeeded = reboot
-		finish(h.Run, err, a.Now())
-	}), a.Store.PruneRoots())
+func localSwitchScript(nixEnv string) string {
+	inner := fmt.Sprintf(`%s -p %s --set "$1" && "$1"/bin/switch-to-configuration switch`, nixEnv, systemProfile)
+	return fmt.Sprintf(`echo %s && exec %s/systemd-run --unit=%s --collect --quiet --wait --pipe --setenv=PATH=%s %s/sh -c %s fleet-switch "$1"`,
+		authorized, systemBin, switchUnit, systemBin, systemBin, shellQuote(inner))
 }
 
 func (a *App) switchWorkstation(ctx context.Context, log io.Writer, name, target string) error {
-	script := fmt.Sprintf(`echo %s && %s -p %s --set "$1" && "$1"/bin/switch-to-configuration switch`, authorized, a.NixEnv, systemProfile)
+	script := localSwitchScript(a.NixEnv)
 	var mu sync.Mutex
 	authed := false
 	_, err := a.Runner.Run(ctx, Command{
@@ -491,20 +327,6 @@ func (a *App) switchWorkstation(ctx context.Context, log io.Writer, name, target
 		return fmt.Errorf("switch: %w", err)
 	}
 	return nil
-}
-
-func (a *App) Cancel(name string) error {
-	err := a.Store.Update(func(s *Status) error {
-		if err := canCancel(*s, name); err != nil {
-			return err
-		}
-		s.host(name).Plan = nil
-		return nil
-	})
-	if err != nil {
-		return err
-	}
-	return a.Store.PruneRoots()
 }
 
 func (a *App) Start(ctx context.Context, action string, args []string) error {
@@ -534,8 +356,16 @@ func (a *App) Start(ctx context.Context, action string, args []string) error {
 			return err
 		}
 		unit, command, why = "fleet-"+args[0], append([]string{action}, args...), "Updating "+args[0]
+	case actionRestart:
+		if len(args) != 1 {
+			return errors.New("restart needs a host or cluster")
+		}
+		if err := canRestart(st, args[0]); err != nil {
+			return err
+		}
+		unit, command, why = "fleet-"+args[0], []string{action, args[0]}, "Restarting "+args[0]
 	default:
-		return fmt.Errorf("unknown action %q; use plan, apply or refresh", action)
+		return fmt.Errorf("unknown action %q; use plan, apply, restart or refresh", action)
 	}
 	release, err := a.Store.TryRunLock()
 	if errors.Is(err, errBusy) {

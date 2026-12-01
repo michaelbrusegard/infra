@@ -31,8 +31,13 @@ func statusWith(rev string, running string, hosts ...Host) Status {
 }
 
 func TestCanPlan(t *testing.T) {
-	router := behindHost()
-	router.Name, router.Role = "ristretto", "router"
+	locked := behindHost()
+	locked.LockedBy = "ristretto"
+	node := func(name, state string) Host {
+		h := behindHost()
+		h.Name, h.Role, h.Local, h.Cluster, h.State = name, roleCluster, false, "espresso", state
+		return h
+	}
 	current := behindHost()
 	current.State, current.Current = stateCurrent, newSys
 	offline := behindHost()
@@ -48,7 +53,11 @@ func TestCanPlan(t *testing.T) {
 		{name: "behind", status: statusWith(revA, "", behindHost()), host: "forte"},
 		{name: "unknown host", status: statusWith(revA, "", behindHost()), host: "lungo", want: "not a managed host"},
 		{name: "another run", status: statusWith(revA, "lungo", behindHost()), host: "forte", want: "busy with lungo"},
-		{name: "unsupported role", status: statusWith(revA, "", router), host: "ristretto", want: "cannot update router"},
+		{name: "locked by another controller", status: statusWith(revA, "", locked), host: "forte", want: "forte from ristretto"},
+		{name: "cluster with one node behind", status: statusWith(revA, "", node("espresso-0", stateCurrent), node("espresso-1", stateBehind)), host: "espresso"},
+		{name: "cluster all current", status: statusWith(revA, "", node("espresso-0", stateCurrent), node("espresso-1", stateCurrent)), host: "espresso", want: "already runs main"},
+		{name: "cluster with a node offline", status: statusWith(revA, "", node("espresso-0", stateOffline), node("espresso-1", stateBehind)), host: "espresso", want: "espresso-0 is offline"},
+		{name: "cluster node by name", status: statusWith(revA, "", node("espresso-0", stateBehind)), host: "espresso-0", want: "not a managed host"},
 		{name: "current", status: statusWith(revA, "", current), host: "forte", want: "already runs main"},
 		{name: "offline", status: statusWith(revA, "", offline), host: "forte", want: "offline"},
 		{name: "unknown state", status: statusWith(revA, "", unknown), host: "forte", want: "unknown"},
@@ -125,7 +134,7 @@ func TestStateOf(t *testing.T) {
 
 func TestMergeRefresh(t *testing.T) {
 	inventory := map[string]Target{
-		"lungo":     {Role: roleMac, SSH: "lungo"},
+		"lungo":     {Role: roleWorkstation, Platform: platformDarwin, SSH: "lungo"},
 		"forte":     {Role: roleWorkstation},
 		"ristretto": {Role: "router"},
 		"cortado":   {Role: "server"},
@@ -247,16 +256,16 @@ func TestStatusJSON(t *testing.T) {
 	h.Plan.Changes = []Change{{Name: "netbird", From: "0.62.1", To: "0.63.0"}}
 	h.Plan.Added, h.Plan.AddedNames, h.Plan.RemovedNames = 1, []string{"foo"}, []string{}
 	h.Run = &Run{Action: actionPlan, Step: stepDone, StartedAt: at(now), FinishedAt: at(now), OK: &ok}
-	s := Status{CheckedAt: at(now), Rev: revA, Hosts: []Host{h, {Name: "lungo", Role: roleMac, State: stateUnknown}}}
+	s := Status{CheckedAt: at(now), Rev: revA, Hosts: []Host{h, {Name: "lungo", Role: roleWorkstation, Platform: platformDarwin, State: stateUnknown}}}
 	data, err := json.Marshal(s)
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := `{"checkedAt":"2026-11-29T21:00:00Z","rev":"` + revA + `","error":null,"running":null,"hosts":[` +
-		`{"name":"forte","role":"workstation","local":true,"state":"behind","current":"` + oldSys + `","target":"` + newSys + `","error":null,` +
+	want := `{"checkedAt":"2026-11-29T21:00:00Z","rev":"` + revA + `","error":null,"running":null,"controller":"","hosts":[` +
+		`{"name":"forte","role":"workstation","platform":"","local":true,"cluster":null,"lockedBy":null,"attention":null,"state":"behind","current":"` + oldSys + `","target":"` + newSys + `","error":null,` +
 		`"plan":{"rev":"` + revA + `","target":"` + newSys + `","packages":0,"added":1,"removed":0,"addedNames":["foo"],"removedNames":[],"kernel":false,"changes":[{"name":"netbird","from":"0.62.1","to":"0.63.0"}]},` +
 		`"run":{"action":"plan","step":"done","message":"","startedAt":"2026-11-29T21:00:00Z","finishedAt":"2026-11-29T21:00:00Z","ok":true},"rebootNeeded":false},` +
-		`{"name":"lungo","role":"mac","local":false,"state":"unknown","current":null,"target":null,"error":null,"plan":null,"run":null,"rebootNeeded":false}]}`
+		`{"name":"lungo","role":"workstation","platform":"darwin","local":false,"cluster":null,"lockedBy":null,"attention":null,"state":"unknown","current":null,"target":null,"error":null,"plan":null,"run":null,"rebootNeeded":false}]}`
 	if string(data) != want {
 		t.Fatalf("got\n%s\nwant\n%s", data, want)
 	}

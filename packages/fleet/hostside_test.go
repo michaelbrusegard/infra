@@ -14,15 +14,16 @@ import (
 
 const darwinAttribute = "darwinConfigurations.lungo.system"
 
-func newTestDarwin(t *testing.T, system string) (*Darwin, *fakeRunner, *bytes.Buffer) {
+func newTestHost(t *testing.T, system string) (*HostSide, *fakeRunner, *bytes.Buffer) {
 	t.Helper()
 	f := &fakeRunner{replies: map[string]reply{}, stdin: map[string]string{}}
 	var out bytes.Buffer
-	d := &Darwin{
+	d := &HostSide{
 		Repo:      repo,
 		Attribute: darwinAttribute,
+		Platform:  platformDarwin,
 		NixEnv:    "/nix/store/nix/bin/nix-env",
-		StateDir:  filepath.Join(t.TempDir(), "fleet-darwin"),
+		StateDir:  filepath.Join(t.TempDir(), "fleet-host"),
 		SudoUser:  "michaelbrusegard",
 		Runner:    f,
 		Log:       &bytes.Buffer{},
@@ -53,7 +54,7 @@ func fakeSystem(t *testing.T, activateUser string) string {
 }
 
 func TestDarwinPlan(t *testing.T) {
-	d, _, out := newTestDarwin(t, darwinNew)
+	d, _, out := newTestHost(t, darwinNew)
 	if err := d.Plan(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +72,7 @@ func TestDarwinPlan(t *testing.T) {
 }
 
 func TestDarwinPlanRejectsOddBuildOutput(t *testing.T) {
-	d, _, _ := newTestDarwin(t, "warning: something")
+	d, _, _ := newTestHost(t, "warning: something")
 	checkErr(t, d.Plan(context.Background()), "not a store path")
 }
 
@@ -118,7 +119,7 @@ func TestDarwinApply(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			system := fakeSystem(t, tt.activateUser)
-			d, f, _ := newTestDarwin(t, system)
+			d, f, _ := newTestHost(t, system)
 			if tt.noSudoUser {
 				d.SudoUser = ""
 			}
@@ -140,7 +141,7 @@ func TestDarwinApply(t *testing.T) {
 			if tt.reviewed != "" {
 				reviewed = tt.reviewed
 			}
-			checkErr(t, d.Apply(context.Background(), revA, reviewed), tt.want)
+			checkErr(t, d.Apply(context.Background(), revA, reviewed, ""), tt.want)
 			for key, want := range map[string]bool{profile: tt.wantProfile, sudo: tt.wantSudo, activate: tt.wantActivate} {
 				if got := f.ran(key); got != want {
 					t.Errorf("ran %q = %v, want %v", key, got, want)
@@ -159,7 +160,7 @@ func TestDarwinApply(t *testing.T) {
 }
 
 func TestDarwinIsSerialized(t *testing.T) {
-	d, f, _ := newTestDarwin(t, darwinNew)
+	d, f, _ := newTestHost(t, darwinNew)
 	if err := d.Plan(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -169,25 +170,28 @@ func TestDarwinIsSerialized(t *testing.T) {
 	}
 	defer release()
 	checkErr(t, d.Plan(context.Background()), "busy")
-	checkErr(t, d.Apply(context.Background(), revA, darwinNew), "busy")
+	checkErr(t, d.Apply(context.Background(), revA, darwinNew, ""), "busy")
 	if f.called("/nix/store/nix/bin/nix-env") {
 		t.Fatal("applied while another run held the lock")
 	}
 }
 
-func TestReviewed(t *testing.T) {
-	rev, target, err := reviewed(strings.NewReader(revA + " " + darwinNew + "\n"))
-	if err != nil || rev != revA || target != darwinNew {
-		t.Fatalf("got %q %q %v", rev, target, err)
+func TestStdinFields(t *testing.T) {
+	got, err := stdinFields(strings.NewReader(revA+" "+darwinNew+"\n"), 2, 3)
+	if err != nil || !slices.Equal(got, []string{revA, darwinNew}) {
+		t.Fatalf("got %q %v", got, err)
 	}
-	if _, _, err := reviewed(strings.NewReader("")); err == nil {
+	if _, err := stdinFields(strings.NewReader(""), 2, 3); err == nil {
 		t.Fatal("accepted an empty stdin")
+	}
+	if _, err := stdinFields(strings.NewReader("a b c d\n"), 2, 3); err == nil {
+		t.Fatal("accepted four fields")
 	}
 }
 
 func TestDarwinApplyWithoutPlanIsStale(t *testing.T) {
-	d, _, _ := newTestDarwin(t, fakeSystem(t, ""))
-	if err := d.Apply(context.Background(), revA, "/nix/store/other-darwin-system"); !errors.Is(err, errNotReviewed) {
+	d, _, _ := newTestHost(t, fakeSystem(t, ""))
+	if err := d.Apply(context.Background(), revA, "/nix/store/other-darwin-system", ""); !errors.Is(err, errNotReviewed) {
 		t.Fatalf("got %v, want it to mark the plan as not reviewed", err)
 	}
 }

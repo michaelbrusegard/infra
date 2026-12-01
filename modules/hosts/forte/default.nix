@@ -2,7 +2,10 @@
   hosts.forte = {
     system = "x86_64-linux";
     users = [ "michaelbrusegard" ];
-    update.role = "workstation";
+    update = {
+      role = "workstation";
+      ssh = "forte";
+    };
   };
 
   flake.modules.nixos.forte = {
@@ -10,6 +13,7 @@
       automatic-timezone
       desktop
       dialpad
+      fleet
     ];
 
     local.battery.chargeLimit = 80;

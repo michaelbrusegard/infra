@@ -85,8 +85,18 @@ let
   };
 
   fleetHost = name: host: {
-    inherit (host.update) role ssh;
+    inherit (host.update) role;
     inherit (host) system;
+    platform = if isDarwin host then "darwin" else "nixos";
+    ssh =
+      if host.update.ssh != null then
+        host.update.ssh
+      else if host.deploy != null then
+        "deploy-${name}"
+      else
+        null;
+    buildOnTarget = host.deploy != null && host.deploy.buildOnTarget;
+    cluster = if host.update.role == "cluster" then host.configuration else null;
     attribute = attribute name host;
   };
 in
@@ -139,7 +149,6 @@ in
                     role = mkOption {
                       type = types.enum [
                         "workstation"
-                        "mac"
                         "server"
                         "router"
                         "cluster"

@@ -9,6 +9,7 @@ import (
 	"io"
 	"os/exec"
 	"strings"
+	"time"
 )
 
 type Command struct {
@@ -72,6 +73,7 @@ func lastLine(b []byte) string {
 
 func (execRunner) Run(ctx context.Context, c Command) (string, error) {
 	cmd := exec.CommandContext(ctx, c.Name, c.Args...)
+	cmd.WaitDelay = 5 * time.Second
 	log := c.Log
 	if log == nil {
 		log = io.Discard

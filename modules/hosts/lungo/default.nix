@@ -3,7 +3,7 @@
     system = "aarch64-darwin";
     users = [ "michaelbrusegard" ];
     update = {
-      role = "mac";
+      role = "workstation";
       ssh = "lungo";
     };
   };

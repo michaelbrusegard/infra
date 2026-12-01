@@ -10,7 +10,11 @@ import (
 
 const (
 	roleWorkstation = "workstation"
-	roleMac         = "mac"
+	roleServer      = "server"
+	roleRouter      = "router"
+	roleCluster     = "cluster"
+
+	platformDarwin = "darwin"
 
 	stateCurrent = "current"
 	stateBehind  = "behind"
@@ -20,6 +24,7 @@ const (
 	actionPlan    = "plan"
 	actionApply   = "apply"
 	actionRefresh = "refresh"
+	actionRestart = "restart"
 
 	stepEvaluating = "evaluating"
 	stepBuilding   = "building"
@@ -27,6 +32,14 @@ const (
 	stepWaiting    = "waiting"
 	stepActivating = "activating"
 	stepChecking   = "checking"
+	stepCopying    = "copying"
+	stepLocking    = "locking"
+	stepSwitching  = "switching"
+	stepConfirming = "confirming"
+	stepRolling    = "rolling-back"
+	stepRestarting = "restarting"
+	stepSettling   = "settling"
+	stepQueued     = "queued"
 	stepDone       = "done"
 	stepFailed     = "failed"
 )
@@ -73,17 +86,22 @@ func (t *NullTime) UnmarshalJSON(data []byte) error {
 func at(t time.Time) NullTime { return NullTime{t.UTC().Truncate(time.Second)} }
 
 type Status struct {
-	CheckedAt NullTime   `json:"checkedAt"`
-	Rev       NullString `json:"rev"`
-	Error     NullString `json:"error"`
-	Running   NullString `json:"running"`
-	Hosts     []Host     `json:"hosts"`
+	CheckedAt  NullTime   `json:"checkedAt"`
+	Rev        NullString `json:"rev"`
+	Error      NullString `json:"error"`
+	Running    NullString `json:"running"`
+	Controller string     `json:"controller"`
+	Hosts      []Host     `json:"hosts"`
 }
 
 type Host struct {
 	Name         string     `json:"name"`
 	Role         string     `json:"role"`
+	Platform     string     `json:"platform"`
 	Local        bool       `json:"local"`
+	Cluster      NullString `json:"cluster"`
+	LockedBy     NullString `json:"lockedBy"`
+	Attention    NullString `json:"attention"`
 	State        string     `json:"state"`
 	Current      NullString `json:"current"`
 	Target       NullString `json:"target"`
@@ -123,10 +141,13 @@ type Run struct {
 func (r *Run) active() bool { return r != nil && r.FinishedAt.IsZero() }
 
 type Target struct {
-	Role      string     `json:"role"`
-	System    string     `json:"system"`
-	SSH       NullString `json:"ssh"`
-	Attribute string     `json:"attribute"`
+	Role          string     `json:"role"`
+	Platform      string     `json:"platform"`
+	System        string     `json:"system"`
+	SSH           NullString `json:"ssh"`
+	BuildOnTarget bool       `json:"buildOnTarget"`
+	Cluster       NullString `json:"cluster"`
+	Attribute     string     `json:"attribute"`
 }
 
 func (s *Status) host(name string) *Host {
@@ -142,10 +163,12 @@ func roleRank(role string) int {
 	switch role {
 	case roleWorkstation:
 		return 0
-	case roleMac:
+	case roleServer:
 		return 1
-	default:
+	case roleRouter:
 		return 2
+	default:
+		return 3
 	}
 }
 

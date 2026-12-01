@@ -2,12 +2,19 @@
   hosts.ristretto = {
     system = "x86_64-linux";
     users = [ "michaelbrusegard" ];
+    update = {
+      role = "workstation";
+      ssh = "ristretto";
+    };
   };
 
   flake.modules.nixos.ristretto = {
     imports = with inputs.self.modules.nixos; [
       desktop
+      fleet
     ];
+
+    home-manager.sharedModules = [ { local.fleet.enable = true; } ];
 
     time.timeZone = "Europe/Oslo";
 

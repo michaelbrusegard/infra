@@ -20,9 +20,9 @@ const (
 	darwinNew  = "/nix/store/new-darwin-system"
 	oldKernel  = "/nix/store/linux-6.18.57/bzImage"
 	newKernel  = "/nix/store/linux-6.18.64/bzImage"
-	sshPrefix  = "ssh -o BatchMode=yes -o ConnectTimeout=10 lungo "
+	sshPrefix  = "ssh -o BatchMode=yes -o ConnectTimeout=10 -o ControlMaster=no -o ControlPath=none lungo "
 	inventoryJ = `{"forte":{"role":"workstation","system":"x86_64-linux","ssh":null,"attribute":"nixosConfigurations.forte.config.system.build.toplevel"},` +
-		`"lungo":{"role":"mac","system":"aarch64-darwin","ssh":"lungo","attribute":"darwinConfigurations.lungo.system"}}`
+		`"lungo":{"role":"workstation","platform":"darwin","system":"aarch64-darwin","ssh":"lungo","attribute":"darwinConfigurations.lungo.system"}}`
 )
 
 type reply struct {
@@ -94,12 +94,14 @@ func setForte(f *fakeRunner, system, kernel string) {
 	f.set("readlink -f /run/booted-system/kernel", reply{out: oldKernel + "\n"})
 }
 
+var lungoProbe = sshPrefix + remoteCommand("sh", "-c", probeScript)
+
 func setLungo(f *fakeRunner, system string) {
 	if system == "" {
-		f.set(sshPrefix+"readlink /run/current-system", reply{err: &ExitError{Command: "ssh", Code: 255, Detail: "Connection timed out"}})
+		f.set(lungoProbe, reply{err: &ExitError{Command: "ssh", Code: 255, Detail: "Connection timed out"}})
 		return
 	}
-	f.set(sshPrefix+"readlink /run/current-system", reply{out: system + "\n"})
+	f.set(lungoProbe, reply{out: "current=" + system + "\nbooted=\nkernel=\nlock=\nholder=\nboot=\n"})
 }
 
 func newTestApp(t *testing.T) (*App, *fakeRunner) {
@@ -118,6 +120,7 @@ func newTestApp(t *testing.T) (*App, *fakeRunner) {
 		Store:    Store{Dir: t.TempDir()},
 		Runner:   f,
 		Now:      func() time.Time { return now },
+		GuardDir: t.TempDir(),
 	}
 	return a, f
 }
@@ -271,7 +274,7 @@ func darwinPlan(rev, target string) string {
 func TestPlanMac(t *testing.T) {
 	a, f := newTestApp(t)
 	refreshed(t, a)
-	f.set(sshPrefix+"sudo -n /run/current-system/sw/bin/fleet-darwin plan", reply{out: darwinPlan(revA, darwinNew)})
+	f.set(sshPrefix+"sudo -n /run/current-system/sw/bin/fleet-host plan", reply{out: darwinPlan(revA, darwinNew)})
 	if err := a.Plan(context.Background(), "lungo"); err != nil {
 		t.Fatal(err)
 	}
@@ -286,7 +289,7 @@ func TestPlanMacAfterMainMoved(t *testing.T) {
 	refreshed(t, a)
 	planForte(t, a, f)
 	setMain(f, revB, newerSy, "/nix/store/newer-darwin-system")
-	f.set(sshPrefix+"sudo -n /run/current-system/sw/bin/fleet-darwin plan", reply{out: darwinPlan(revB, "/nix/store/newer-darwin-system")})
+	f.set(sshPrefix+"sudo -n /run/current-system/sw/bin/fleet-host plan", reply{out: darwinPlan(revB, "/nix/store/newer-darwin-system")})
 	if err := a.Plan(context.Background(), "lungo"); err != nil {
 		t.Fatal(err)
 	}
@@ -306,7 +309,7 @@ func TestPlanMacAfterMainMoved(t *testing.T) {
 func TestPlanMacMismatch(t *testing.T) {
 	a, f := newTestApp(t)
 	refreshed(t, a)
-	f.set(sshPrefix+"sudo -n /run/current-system/sw/bin/fleet-darwin plan", reply{out: darwinPlan(revA, "/nix/store/impure-darwin-system")})
+	f.set(sshPrefix+"sudo -n /run/current-system/sw/bin/fleet-host plan", reply{out: darwinPlan(revA, "/nix/store/impure-darwin-system")})
 	checkErr(t, a.Plan(context.Background(), "lungo"), "not what main evaluates to")
 	if load(t, a).host("lungo").Plan != nil {
 		t.Fatal("kept a plan for a different target")
@@ -314,8 +317,7 @@ func TestPlanMacMismatch(t *testing.T) {
 }
 
 func pkexecKey(a *App) string {
-	script := fmt.Sprintf(`echo %s && %s -p %s --set "$1" && "$1"/bin/switch-to-configuration switch`, authorized, a.NixEnv, systemProfile)
-	return Command{Name: pkexec, Args: []string{a.Shell, "-c", script, "sh", newSys}}.String()
+	return Command{Name: pkexec, Args: []string{a.Shell, "-c", localSwitchScript(a.NixEnv), "sh", newSys}}.String()
 }
 
 func TestApplyWorkstation(t *testing.T) {
@@ -377,17 +379,17 @@ func TestApplyWorkstationSwitchFailed(t *testing.T) {
 func TestApplyMac(t *testing.T) {
 	a, f := newTestApp(t)
 	refreshed(t, a)
-	f.set(sshPrefix+"sudo -n /run/current-system/sw/bin/fleet-darwin plan", reply{out: darwinPlan(revA, darwinNew)})
+	f.set(sshPrefix+"sudo -n /run/current-system/sw/bin/fleet-host plan", reply{out: darwinPlan(revA, darwinNew)})
 	if err := a.Plan(context.Background(), "lungo"); err != nil {
 		t.Fatal(err)
 	}
-	macApply := sshPrefix + "sudo -n /run/current-system/sw/bin/fleet-darwin apply"
+	macApply := sshPrefix + "sudo -n /run/current-system/sw/bin/fleet-host apply"
 	f.set(macApply, reply{do: func() { setLungo(f, darwinNew) }})
 	if err := a.Apply(context.Background(), "lungo", revA, darwinNew); err != nil {
 		t.Fatal(err)
 	}
 	if got := f.stdin[macApply]; got != revA+" "+darwinNew+"\n" {
-		t.Fatalf("fleet-darwin apply got %q on stdin", got)
+		t.Fatalf("fleet-host apply got %q on stdin", got)
 	}
 	lungo := load(t, a).host("lungo")
 	if lungo.State != stateCurrent || lungo.Plan != nil || lungo.RebootNeeded || !*lungo.Run.OK {
@@ -538,7 +540,7 @@ func TestApplyRefusesAnotherPlanThanReviewed(t *testing.T) {
 	a, f := newTestApp(t)
 	refreshed(t, a)
 	planForte(t, a, f)
-	f.set(sshPrefix+"sudo -n /run/current-system/sw/bin/fleet-darwin plan", reply{out: darwinPlan(revA, darwinNew)})
+	f.set(sshPrefix+"sudo -n /run/current-system/sw/bin/fleet-host plan", reply{out: darwinPlan(revA, darwinNew)})
 	if err := a.Plan(context.Background(), "lungo"); err != nil {
 		t.Fatal(err)
 	}
@@ -546,7 +548,7 @@ func TestApplyRefusesAnotherPlanThanReviewed(t *testing.T) {
 	checkErr(t, a.Apply(context.Background(), "forte", revB, newSys), "not the one reviewed")
 	checkErr(t, a.Apply(context.Background(), "lungo", revA, "/nix/store/other-darwin-system"), "not the one reviewed")
 	checkErr(t, a.Start(context.Background(), actionApply, []string{"forte", revA, newerSy}), "not the one reviewed")
-	if f.called(pkexec) || f.called(sshPrefix+"sudo -n /run/current-system/sw/bin/fleet-darwin apply") {
+	if f.called(pkexec) || f.called(sshPrefix+"sudo -n /run/current-system/sw/bin/fleet-host apply") {
 		t.Fatal("applied a plan that was not reviewed")
 	}
 	st := load(t, a)
@@ -558,11 +560,11 @@ func TestApplyRefusesAnotherPlanThanReviewed(t *testing.T) {
 func TestApplyMacMarksPlanStaleWhenTheMacRefuses(t *testing.T) {
 	a, f := newTestApp(t)
 	refreshed(t, a)
-	f.set(sshPrefix+"sudo -n /run/current-system/sw/bin/fleet-darwin plan", reply{out: darwinPlan(revA, darwinNew)})
+	f.set(sshPrefix+"sudo -n /run/current-system/sw/bin/fleet-host plan", reply{out: darwinPlan(revA, darwinNew)})
 	if err := a.Plan(context.Background(), "lungo"); err != nil {
 		t.Fatal(err)
 	}
-	f.set(sshPrefix+"sudo -n /run/current-system/sw/bin/fleet-darwin apply", reply{err: &ExitError{Command: "ssh", Code: 1, Detail: "fleet: main is at " + revB + ", not the reviewed " + revA + ": " + errMainMoved.Error()}})
+	f.set(sshPrefix+"sudo -n /run/current-system/sw/bin/fleet-host apply", reply{err: &ExitError{Command: "ssh", Code: 1, Detail: "fleet: main is at " + revB + ", not the reviewed " + revA + ": " + errMainMoved.Error()}})
 	checkErr(t, a.Apply(context.Background(), "lungo", revA, darwinNew), "main moved")
 	if load(t, a).host("lungo").Plan != nil {
 		t.Fatal("kept a plan the Mac refused as stale")

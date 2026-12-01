@@ -7,6 +7,7 @@
     ];
     platform = "raspberrypi";
     deploy = { };
+    update.role = "server";
   };
 
   flake.modules.nixos.freddo = {

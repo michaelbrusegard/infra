@@ -10,10 +10,18 @@ BarItem {
     readonly property var steps: ({
             evaluating: "Evaluating",
             building: "Building",
+            copying: "Copying",
             diffing: "Diffing",
             waiting: "Waiting for your password",
+            locking: "Locking",
+            switching: "Switching",
+            confirming: "Confirming",
+            "rolling-back": "Rolling back",
             activating: "Activating",
-            checking: "Checking"
+            checking: "Checking",
+            restarting: "Restarting",
+            settling: "Settling",
+            queued: "Queued"
         })
     readonly property string mode: {
         if (!Fleet.enabled || Fleet.status === null)
@@ -24,17 +32,17 @@ BarItem {
             return "done";
         if (Fleet.failed || Fleet.error !== "")
             return "failed";
-        if (Fleet.restart)
+        if (Fleet.toRestart)
             return "restart";
         return Fleet.behind > 0 ? "behind" : "current";
     }
     // The strip keeps its last face while it folds away.
     property string face: ""
 
-    function stepText(host) {
-        if (Fleet.pending === host.name)
+    function stepText(unit) {
+        if (Fleet.pending === unit.name)
             return Fleet.pendingAction === "cancel" ? "Cancelling" : "Starting";
-        return root.steps[host.run?.step] ?? "Working";
+        return root.steps[unit.run?.step] ?? "Working";
     }
 
     function ago(iso) {
@@ -352,15 +360,198 @@ BarItem {
         }
     }
 
-    // One machine: its name and state, the button that walks it through the
-    // update, and below them the run's progress or the plan to review.
+    // One plan to review: the version changes, with the full list of names a
+    // click away, and the kernel note. `title` names the node it is for when
+    // a cluster's nodes differ.
+    component PlanBody: Column {
+        id: body
+
+        property string title
+        property var plan: null
+        property bool expanded: false
+        property bool focusable: false
+        readonly property var changes: plan?.changes ?? []
+        readonly property var added: plan?.addedNames ?? []
+        readonly property var removed: plan?.removedNames ?? []
+        readonly property int hidden: Math.max(0, changes.length - 8) + added.length + removed.length
+
+        signal toggled
+
+        width: parent?.width ?? 0
+        spacing: 3
+
+        Label {
+            visible: body.title !== ""
+            bottomPadding: 2
+            font.pixelSize: 11
+            font.weight: Font.DemiBold
+            text: body.title
+        }
+
+        // Expanded, the whole plan scrolls inside the card, so a long one
+        // never pushes the other machines off screen.
+        Flickable {
+            id: list
+
+            width: parent.width
+            height: Math.min(contentHeight, 260)
+            contentHeight: listColumn.implicitHeight
+            clip: true
+            interactive: contentHeight > height
+            boundsBehavior: Flickable.StopAtBounds
+
+            Column {
+                id: listColumn
+
+                width: list.width
+                spacing: 3
+
+                Repeater {
+                    model: body.expanded ? body.changes : body.changes.slice(0, 8)
+
+                    Row {
+                        required property var modelData
+
+                        width: listColumn.width
+                        spacing: 6
+
+                        Label {
+                            width: Math.min(implicitWidth, listColumn.width * 0.45)
+                            elide: Text.ElideNone
+                            wrapMode: Text.WrapAnywhere
+                            font.family: Theme.mono
+                            font.pixelSize: 11
+                            text: parent.modelData.name
+                        }
+
+                        Label {
+                            width: Math.min(implicitWidth, listColumn.width * 0.55 - 6)
+                            elide: Text.ElideNone
+                            wrapMode: Text.WrapAnywhere
+                            color: Theme.muted
+                            font.family: Theme.mono
+                            font.pixelSize: 11
+                            text: (parent.modelData.from ?? "new") + " → " + (parent.modelData.to ?? "removed")
+                        }
+                    }
+                }
+
+                Names {
+                    title: "added"
+                    list: body.added
+                    shown: body.expanded
+                }
+
+                Names {
+                    title: "removed"
+                    list: body.removed
+                    shown: body.expanded
+                }
+            }
+        }
+
+        Label {
+            visible: body.hidden > 0
+            color: moreHover.hovered || activeFocus ? Theme.text : Theme.muted
+            font.pixelSize: 11
+            font.underline: activeFocus
+            text: body.expanded ? "show less" : "+" + body.hidden + " more"
+            activeFocusOnTab: visible && body.focusable
+            Keys.onSpacePressed: body.toggled()
+            Keys.onReturnPressed: body.toggled()
+
+            HoverHandler {
+                id: moreHover
+
+                cursorShape: Qt.PointingHandCursor
+            }
+
+            TapHandler {
+                onTapped: body.toggled()
+            }
+        }
+
+        Label {
+            topPadding: 3
+            color: Theme.subtext
+            font.pixelSize: 11
+            text: (body.plan?.added ?? 0) + " added  ·  " + (body.plan?.removed ?? 0) + " removed"
+        }
+
+        Label {
+            width: parent.width
+            visible: body.plan?.kernel ?? false
+            wrapMode: Text.Wrap
+            color: Config.peach
+            font.pixelSize: 11
+            text: "kernel changes: restart afterwards to finish"
+        }
+    }
+
+    // A cluster node: its name, and a dot for where it stands.
+    component Node: Row {
+        id: node
+
+        required property var modelData
+        // Within the cluster's run, a node that has finished reads as done.
+        property bool during: false
+        readonly property string where: {
+            const n = modelData;
+            if (Fleet.live(n) && n.run.action !== "refresh")
+                return n.run.step === "queued" ? "queued" : "working";
+            if (Fleet.isFailed(n))
+                return "failed";
+            if (during && n.run?.step === "done")
+                return "done";
+            if (n.state === "offline")
+                return "offline";
+            if (n.state === "behind" || n.plan)
+                return "behind";
+            return "current";
+        }
+
+        spacing: 5
+
+        Dot {
+            anchors.verticalCenter: parent.verticalCenter
+            pulsing: node.where === "working"
+            color: ({
+                    working: Theme.accent,
+                    behind: Theme.accent,
+                    failed: Theme.red,
+                    done: Theme.green,
+                    current: Theme.muted
+                })[node.where] ?? "transparent"
+            border.width: color.a === 0 ? 1 : 0
+            border.color: Theme.muted
+
+            Behavior on color {
+                ColorAnimation {
+                    duration: Theme.fast
+                }
+            }
+        }
+
+        Label {
+            anchors.verticalCenter: parent.verticalCenter
+            color: node.where === "working" ? Theme.text : node.where === "offline" ? Theme.muted : Theme.subtext
+            font.pixelSize: 11
+            text: node.modelData.name
+        }
+    }
+
+    // One machine, or a cluster as one: its name and state, the button that
+    // walks it through the update, and below them the run's progress or the
+    // plan to review.
     component Host: Item {
         id: row
 
         required property string modelData
-        readonly property var host: Fleet.host(modelData) ?? {
+        readonly property var host: Fleet.unit(modelData) ?? {
             name: modelData
         }
+        readonly property bool cluster: host.role === "cluster"
+        readonly property var nodes: host.nodes ?? []
         readonly property var plan: host.plan ?? null
         readonly property bool checking: Fleet.live(host) && host.run?.action === "refresh"
         readonly property string phase: {
@@ -369,54 +560,136 @@ BarItem {
             if (Fleet.pending === host.name)
                 return "starting";
             if (Fleet.live(host) && host.run?.action !== "refresh")
-                return host.run.action;
+                return host.run.action === "restart" ? "restarting" : host.run.action;
             if (Fleet.isFailed(host))
                 return "failed";
             if (Fleet.finished === host.name)
                 return "done";
             if (plan)
                 return "ready";
-            if (host.local && host.rebootNeeded)
+            // Another machine restarts once there is nothing left to apply.
+            if (host.rebootNeeded && (host.local || host.state !== "behind"))
                 return "restart";
             if (host.state === "behind")
                 return "behind";
             return "current";
         }
-        readonly property bool working: phase === "starting" || phase === "plan" || phase === "apply"
+        readonly property bool working: ["starting", "plan", "apply", "restarting"].includes(phase)
         readonly property bool blocked: Fleet.busy && Fleet.running !== host.name && Fleet.pending !== host.name
+        readonly property string lockedBy: host.lockedBy ?? ""
+        // A switch that failed and could not switch back either leaves the
+        // machine for a person to look at before anything else runs on it.
+        readonly property string attention: {
+            const n = cluster ? nodes.find(n => n.attention) : host.attention ? host : null;
+            return n ? (cluster ? n.name + " needs a hand: " : "needs a hand: ") + n.attention : "";
+        }
+        // Why the machine cannot be planned, applied or restarted from here
+        // right now. A cluster moves only with all of its nodes.
+        readonly property string stop: {
+            if (attention !== "")
+                return attention;
+            if (lockedBy !== "")
+                return "updating from " + lockedBy;
+            const away = nodes.filter(n => n.state === "offline").map(n => n.name);
+            return away.length > 0 && phase !== "offline" ? away.join(" and ") + " offline" : "";
+        }
         readonly property bool hasButton: ["behind", "ready", "failed", "restart"].includes(phase)
+        // What Retry does after a failure: the same action again, except an
+        // apply whose plan is gone, which plans again.
+        readonly property string retry: host.run?.action === "restart" ? "restart" : host.run?.action === "apply" && plan ? "apply" : "plan"
         property bool armed: false
-        // The plan stays laid out while its card fades and folds away.
-        property var shownPlan: null
+        readonly property var planned: nodes.filter(n => n.plan)
+        // A failed row keeps its plans in view, since Retry applies them.
+        readonly property bool showsPlans: plans.length > 0 && (phase === "ready" || phase === "failed")
+        // The plans to review. A cluster's nodes show one diff when their
+        // plans are the same, and each node's in turn when they are not, so
+        // Apply never approves a change the card did not show. A cluster
+        // that failed to plan some nodes still shows the plans it has.
+        readonly property var plans: {
+            if (!cluster)
+                return plan ? [
+                    {
+                        title: "",
+                        plan: plan
+                    }
+                ] : [];
+            if (planned.length === 0)
+                return [];
+            const key = p => JSON.stringify([p.packages, p.added, p.removed, p.kernel, p.changes, p.addedNames, p.removedNames]);
+            if (planned.every(n => key(n.plan) === key(planned[0].plan)))
+                return [
+                    {
+                        title: "",
+                        plan: planned[0].plan
+                    }
+                ];
+            return planned.map(n => ({
+                        title: n.name,
+                        plan: n.plan
+                    }));
+        }
+        // The plans stay laid out while their card fades and folds away.
+        property var shownPlans: []
+        // The titles of the plans whose full list is open.
+        property var open: []
 
-        onPlanChanged: if (plan)
-            shownPlan = plan
-        Component.onCompleted: shownPlan = plan
+        onPlansChanged: if (plans.length > 0)
+            shownPlans = plans
+        Component.onCompleted: shownPlans = plans
 
-        readonly property var stepList: host.run?.action === "apply" ? ["evaluating", "waiting", "activating", "checking"] : ["evaluating", "building", "diffing"]
+        // Which node of a cluster the run is on, counted from one.
+        readonly property int nodeIndex: Math.max(0, nodes.findIndex(n => n.name === host.run?.node))
+        readonly property string where: cluster && host.run?.node ? host.run.node + "  ·  " + (nodeIndex + 1) + " of " + nodes.length : ""
+        readonly property var stepList: {
+            switch (host.run?.action) {
+            case "apply":
+                return host.local ? ["evaluating", "waiting", "activating", "checking"] : ["locking", "switching", "confirming", "checking"];
+            case "restart":
+                return ["locking", "restarting", "settling"];
+            }
+            return ["evaluating", "building", "copying", "diffing"];
+        }
+        // A step the list does not know holds the bar where it was.
+        property real held: 0.1
         readonly property real stepValue: {
             if (phase === "starting")
                 return 0.05;
             const i = stepList.indexOf(host.run?.step);
-            return i < 0 ? 0.1 : (i + 0.6) / stepList.length;
+            if (i < 0)
+                return held;
+            const within = (i + 0.6) / stepList.length;
+            return cluster ? (nodeIndex + within) / Math.max(1, nodes.length) : within;
         }
+        onStepValueChanged: held = stepValue
 
         readonly property string line: {
+            const message = host.run?.message ?? "";
+            const during = (fallback => where !== "" ? where + (message ? "  ·  " + message : "") : message || fallback);
             switch (phase) {
             case "offline":
                 return "offline";
             case "starting":
-                return Fleet.pendingAction === "cancel" ? "dropping the plan" : Fleet.pendingAction === "apply" ? "starting the update" : "planning the update";
+                return ({
+                        cancel: "dropping the plan",
+                        apply: "starting the update",
+                        restart: "starting the restart"
+                    })[Fleet.pendingAction] ?? "planning the update";
             case "plan":
-                return host.run?.message || "planning the update";
+                return during("planning the update");
             case "apply":
-                return host.run?.message || "updating";
+                return during("updating");
+            case "restarting":
+                return during("restarting");
             case "failed":
-                return host.run?.message || "the update failed";
+                return (cluster && host.run?.node ? host.run.node + ": " : "") + (message || (host.run?.action === "restart" ? "the restart failed" : "the update failed"));
             case "done":
-                return "updated";
+                return Fleet.finishedAction === "restart" ? "restarted" : "updated";
             case "ready":
-                return plan.packages + " packages behind";
+                {
+                    const counts = planned.length > 0 ? planned.map(n => n.plan.packages) : [plan.packages];
+                    const low = Math.min(...counts), high = Math.max(...counts);
+                    return (low === high ? low : low + "–" + high) + " packages behind";
+                }
             case "restart":
                 return "restart to finish";
             case "behind":
@@ -426,25 +699,42 @@ BarItem {
                 return host.error;
             if (host.state === "unknown" || !host.state)
                 return checking ? "checking…" : "not checked yet";
-            return host.rebootNeeded ? "restart to finish" : "current";
+            return "current";
         }
         readonly property color lineColor: {
+            if (attention !== "")
+                return Theme.red;
+            if (stop !== "" && !working)
+                return Theme.subtext;
             if (phase === "failed" || phase === "current" && host.error)
                 return Theme.red;
             if (phase === "done")
                 return Theme.green;
-            if (phase === "restart" || phase === "current" && host.rebootNeeded)
+            if (phase === "restart")
                 return Config.peach;
             return Theme.subtext;
+        }
+        // Which nodes one shared diff stands for.
+        readonly property string scope: {
+            if (!cluster || shownPlans.length !== 1 || planned.length === 0)
+                return "";
+            if (planned.length === nodes.length)
+                return "same on all " + nodes.length + " nodes";
+            return "on " + planned.map(n => n.name).join(" and ");
         }
 
         onPhaseChanged: {
             armed = false;
-            diff.expanded = false;
+            open = [];
+            if (!working)
+                held = 0.1;
         }
 
         width: parent?.width ?? 0
-        height: 46 + detail.height
+        // The name and line, which grow when a long line wraps.
+        readonly property real head: Math.max(46, info.y + info.implicitHeight + 6)
+
+        height: head + nodeLine.height + detail.height
         opacity: phase === "offline" ? 0.5 : 1
 
         Behavior on opacity {
@@ -460,23 +750,44 @@ BarItem {
         }
 
         Column {
+            id: info
+
             x: 10
             y: 7
             width: row.width - x - actions.target - 18
             spacing: 2
 
-            Label {
+            Row {
                 width: parent.width
-                font.pixelSize: 13
-                font.weight: Font.DemiBold
-                text: row.host.name
+                spacing: 6
+
+                Label {
+                    id: title
+
+                    width: Math.min(implicitWidth, parent.width - (here.visible ? here.implicitWidth + 6 : 0))
+                    font.pixelSize: 13
+                    font.weight: Font.DemiBold
+                    text: row.host.name
+                }
+
+                Label {
+                    id: here
+
+                    anchors.baseline: title.baseline
+                    visible: row.host.local ?? false
+                    color: Theme.muted
+                    font.pixelSize: 11
+                    text: "this machine"
+                }
             }
 
             Swap {
                 width: parent.width
+                wrapMode: row.attention !== "" ? Text.Wrap : Text.NoWrap
+                maximumLineCount: 3
                 color: row.lineColor
                 font.pixelSize: 11
-                value: row.line + (row.blocked && row.hasButton ? "  ·  after " + (Fleet.running || Fleet.pending) : "")
+                value: row.stop !== "" && (row.attention !== "" || !row.working) ? row.stop : row.line + (row.blocked && row.hasButton ? "  ·  after " + (Fleet.running || Fleet.pending) : "")
 
                 Behavior on color {
                     ColorAnimation {
@@ -500,7 +811,7 @@ BarItem {
             Pill {
                 id: main
 
-                enabled: !row.blocked
+                enabled: !row.blocked && row.stop === ""
                 interactive: row.hasButton
                 text: {
                     switch (row.phase) {
@@ -509,12 +820,13 @@ BarItem {
                     case "ready":
                         return "Apply";
                     case "failed":
-                        return "Retry";
+                        return row.retry === "plan" ? "Plan again" : "Retry";
                     case "restart":
-                        return row.armed ? "Click again to restart" : "Restart";
+                        return row.armed ? "Click again to restart" : row.cluster ? "Restart one at a time" : "Restart";
                     case "starting":
                     case "plan":
                     case "apply":
+                    case "restarting":
                         return root.stepText(row.host);
                     }
                     return "";
@@ -560,16 +872,20 @@ BarItem {
                         Fleet.apply(row.host.name);
                         break;
                     case "failed":
-                        if (row.host.run?.action === "apply" && row.plan)
+                        if (row.retry === "restart")
+                            Fleet.restart(row.host.name);
+                        else if (row.retry === "apply")
                             Fleet.apply(row.host.name);
                         else
                             Fleet.plan(row.host.name);
                         break;
                     case "restart":
-                        if (row.armed)
+                        if (!row.armed)
+                            row.armed = true;
+                        else if (row.host.local)
                             Fleet.reboot();
                         else
-                            row.armed = true;
+                            Fleet.restart(row.host.name);
                         break;
                     }
                 }
@@ -578,11 +894,30 @@ BarItem {
             Pill {
                 id: cancel
 
-                enabled: !row.blocked
+                enabled: !row.blocked && row.lockedBy === ""
                 text: row.phase === "ready" ? "Cancel" : ""
                 tint: Theme.subtext
                 fill: "transparent"
                 onClicked: Fleet.cancel(row.host.name)
+            }
+        }
+
+        Row {
+            id: nodeLine
+
+            x: 10
+            y: row.head - 2
+            height: row.cluster ? 22 : 0
+            spacing: 12
+            visible: row.cluster
+
+            Repeater {
+                model: row.nodes
+
+                Node {
+                    anchors.verticalCenter: parent?.verticalCenter
+                    during: row.working
+                }
             }
         }
 
@@ -591,9 +926,9 @@ BarItem {
         Item {
             id: detail
 
-            readonly property real target: row.working ? progress.height + 10 : row.phase === "ready" ? diff.implicitHeight + 6 : 0
+            readonly property real target: row.working ? progress.height + 10 : row.showsPlans ? diff.implicitHeight + 6 : 0
 
-            y: 46
+            y: row.head + nodeLine.height
             width: row.width
             height: target
             clip: true
@@ -623,12 +958,6 @@ BarItem {
             Rectangle {
                 id: diff
 
-                readonly property var changes: row.shownPlan?.changes ?? []
-                readonly property var added: row.shownPlan?.addedNames ?? []
-                readonly property var removed: row.shownPlan?.removedNames ?? []
-                readonly property int hidden: Math.max(0, changes.length - 8) + added.length + removed.length
-                property bool expanded: false
-
                 implicitHeight: diffColumn.implicitHeight + 20
                 width: parent.width
                 height: implicitHeight
@@ -639,7 +968,7 @@ BarItem {
 
                 Appear {
                     target: diff
-                    shown: row.phase === "ready"
+                    shown: row.showsPlans
                 }
 
                 Column {
@@ -650,105 +979,41 @@ BarItem {
                     width: parent.width - 24
                     spacing: 3
 
-                    // Expanded, the whole plan scrolls inside the card, so a
-                    // long one never pushes the other machines off screen.
-                    Flickable {
-                        id: list
-
+                    Column {
                         width: parent.width
-                        height: Math.min(contentHeight, 260)
-                        contentHeight: listColumn.implicitHeight
-                        clip: true
-                        interactive: contentHeight > height
-                        boundsBehavior: Flickable.StopAtBounds
+                        spacing: 12
 
-                        Column {
-                            id: listColumn
+                        Repeater {
+                            model: row.shownPlans
 
-                            width: list.width
-                            spacing: 3
+                            PlanBody {
+                                required property var modelData
 
-                            Repeater {
-                                model: diff.expanded ? diff.changes : diff.changes.slice(0, 8)
-
-                                Row {
-                                    required property var modelData
-
-                                    width: listColumn.width
-                                    spacing: 6
-
-                                    Label {
-                                        width: Math.min(implicitWidth, listColumn.width * 0.45)
-                                        elide: Text.ElideNone
-                                        wrapMode: Text.WrapAnywhere
-                                        font.family: Theme.mono
-                                        font.pixelSize: 11
-                                        text: parent.modelData.name
-                                    }
-
-                                    Label {
-                                        width: Math.min(implicitWidth, listColumn.width * 0.55 - 6)
-                                        elide: Text.ElideNone
-                                        wrapMode: Text.WrapAnywhere
-                                        color: Theme.muted
-                                        font.family: Theme.mono
-                                        font.pixelSize: 11
-                                        text: (parent.modelData.from ?? "new") + " → " + (parent.modelData.to ?? "removed")
-                                    }
-                                }
-                            }
-
-                            Names {
-                                title: "added"
-                                list: diff.added
-                                shown: diff.expanded
-                            }
-
-                            Names {
-                                title: "removed"
-                                list: diff.removed
-                                shown: diff.expanded
+                                title: modelData.title
+                                plan: modelData.plan
+                                expanded: row.open.includes(modelData.title)
+                                focusable: row.showsPlans
+                                onToggled: row.open = expanded ? row.open.filter(t => t !== modelData.title) : row.open.concat([modelData.title])
                             }
                         }
                     }
 
                     Label {
-                        id: more
-
-                        visible: diff.hidden > 0
-                        color: moreHover.hovered || activeFocus ? Theme.text : Theme.muted
-                        font.pixelSize: 11
-                        font.underline: activeFocus
-                        text: diff.expanded ? "show less" : "+" + diff.hidden + " more"
-                        activeFocusOnTab: visible && row.phase === "ready"
-                        Keys.onSpacePressed: diff.expanded = !diff.expanded
-                        Keys.onReturnPressed: diff.expanded = !diff.expanded
-
-                        HoverHandler {
-                            id: moreHover
-
-                            cursorShape: Qt.PointingHandCursor
-                        }
-
-                        TapHandler {
-                            onTapped: diff.expanded = !diff.expanded
-                        }
-                    }
-
-                    Label {
-                        topPadding: 3
+                        width: parent.width
+                        visible: row.scope !== ""
+                        wrapMode: Text.Wrap
                         color: Theme.subtext
                         font.pixelSize: 11
-                        text: (row.shownPlan?.added ?? 0) + " added  ·  " + (row.shownPlan?.removed ?? 0) + " removed"
+                        text: row.scope
                     }
 
                     Label {
                         width: parent.width
-                        visible: row.shownPlan?.kernel ?? false
+                        visible: row.host.role === "router" && row.attention === ""
                         wrapMode: Text.Wrap
-                        color: Config.peach
+                        color: Theme.muted
                         font.pixelSize: 11
-                        text: "kernel changes: restart afterwards to finish"
+                        text: "rolls back by itself if this machine cannot reach it again within 90 s"
                     }
                 }
             }
@@ -854,7 +1119,7 @@ BarItem {
                 anchors.verticalCenter: parent.verticalCenter
                 color: Config.peach
                 font.pixelSize: 12
-                text: Fleet.restart?.local ? "restart" : (Fleet.restart?.name ?? "") + "  ·  restart"
+                text: Fleet.toRestart?.local ? "restart" : (Fleet.toRestart?.name ?? "") + "  ·  restart"
             }
         }
 
