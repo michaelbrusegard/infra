@@ -26,7 +26,7 @@ BarItem {
             return "failed";
         if (Fleet.restart)
             return "restart";
-        return Fleet.behind > 0 ? "behind" : "";
+        return Fleet.behind > 0 ? "behind" : "current";
     }
     // The strip keeps its last face while it folds away.
     property string face: ""
@@ -764,9 +764,23 @@ BarItem {
                 running: runningFace,
                 failed: failedFace,
                 restart: restartFace,
-                done: doneFace
+                done: doneFace,
+                current: currentFace
             })[root.face]?.implicitWidth ?? 0
         implicitHeight: Theme.pill
+
+        Face {
+            id: currentFace
+
+            kind: "current"
+
+            Glyph {
+                anchors.verticalCenter: parent.verticalCenter
+                color: Theme.muted
+                font.pixelSize: 13
+                code: 0xF005D
+            }
+        }
 
         Face {
             id: behindFace
