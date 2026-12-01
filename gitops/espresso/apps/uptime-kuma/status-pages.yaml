@@ -49,6 +49,7 @@ data:
             {"name": "Seerr"},
             {"name": "Feishin"},
             {"name": "Navidrome"},
+            {"name": "Audiobookshelf"},
             {"name": "Prowlarr"},
             {"name": "Sonarr"},
             {"name": "Radarr"},

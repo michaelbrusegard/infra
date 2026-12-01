@@ -79,6 +79,24 @@ resource "pocketid_client" "mealie" {
   ])
 }
 
+resource "pocketid_client" "audiobookshelf" {
+  name = "Audiobookshelf"
+
+  callback_urls = [
+    "https://audiobookshelf.${local.domain}/auth/openid/callback",
+    "https://audiobookshelf.${local.domain}/auth/openid/mobile-redirect",
+  ]
+
+  is_public    = false
+  pkce_enabled = true
+  launch_url   = "https://audiobookshelf.${local.domain}"
+
+  allowed_user_groups = sort([
+    pocketid_group.users.id,
+    pocketid_group.admin.id,
+  ])
+}
+
 resource "pocketid_client" "healthlog" {
   name = "HealthLog"
 

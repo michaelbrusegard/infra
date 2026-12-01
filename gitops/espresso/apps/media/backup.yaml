@@ -439,3 +439,25 @@ spec:
     volumeSnapshotClassName: mayastor-snapshot
     cacheStorageClassName: openebs-single-replica
     cacheCapacity: 1Gi
+---
+apiVersion: volsync.backube/v1alpha1
+kind: ReplicationSource
+metadata:
+  name: audiobookshelf-data-backup
+  namespace: media
+spec:
+  sourcePVC: data-audiobookshelf-0
+  trigger:
+    schedule: "15 3 * * *"
+  restic:
+    repository: freddo-restic-audiobookshelf-data
+    pruneIntervalDays: 36500
+    retain:
+      within: 100y
+    moverSecurityContext:
+      runAsUser: 0
+      runAsGroup: 0
+    copyMethod: Snapshot
+    volumeSnapshotClassName: mayastor-snapshot
+    cacheStorageClassName: openebs-single-replica
+    cacheCapacity: 1Gi

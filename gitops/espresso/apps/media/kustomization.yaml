@@ -13,6 +13,7 @@ resources:
   - bazarr-statefulset.yaml
   - musicgrabber-statefulset.yaml
   - navidrome-statefulset.yaml
+  - audiobookshelf-statefulset.yaml
   - music-tagger.yaml
   - listenbrainz-bridge.yaml
   - listenbrainz-bridge-monitoring.yaml

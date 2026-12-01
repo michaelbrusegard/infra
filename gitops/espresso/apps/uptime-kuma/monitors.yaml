@@ -298,6 +298,16 @@ data:
         "max_retries": 3,
         "retry_interval": 30,
         "active": true
+      },
+      {
+        "name": "Audiobookshelf",
+        "type": "http",
+        "parent_name": "media[0]",
+        "url": "http://audiobookshelf.media.svc.cluster.local/healthcheck",
+        "interval": 60,
+        "max_retries": 3,
+        "retry_interval": 30,
+        "active": true
       }
     ]
   smart-home.json: |

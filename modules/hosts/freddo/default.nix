@@ -17,6 +17,7 @@
     time.timeZone = "Europe/Oslo";
 
     services.restic.server.initializeRepositories = {
+      audiobookshelf = [ "repo-data" ];
       bazarr = [ "repo-config" ];
       # The LLM archive: proxy capture and its derived conversation tables.
       clickhouse = [ "pvc" ];

@@ -2,6 +2,11 @@ locals {
   domain = "asgard.michaelbrusegard.com"
 
   resources = {
+    audiobookshelf = {
+      name    = "Audiobookshelf"
+      address = "audiobookshelf.${local.domain}"
+      group   = "media"
+    }
     bazarr = {
       name    = "Bazarr"
       address = "bazarr.${local.domain}"

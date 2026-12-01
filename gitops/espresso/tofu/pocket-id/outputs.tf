@@ -65,3 +65,12 @@ output "healthlog_pocketid_client_secret" {
   value     = pocketid_client.healthlog.client_secret
   sensitive = true
 }
+
+output "audiobookshelf_pocketid_client_id" {
+  value = pocketid_client.audiobookshelf.id
+}
+
+output "audiobookshelf_pocketid_client_secret" {
+  value     = pocketid_client.audiobookshelf.client_secret
+  sensitive = true
+}
