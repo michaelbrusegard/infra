@@ -22,6 +22,7 @@ resources:
   - jellyfin-statefulset.yaml
   - seerr-statefulset.yaml
   - flaresolverr-deployment.yaml
+  - audiobookshelf-network-policy.yaml
   - hermes-agent-network-policy.yaml
   - services.yaml
   - httproute.yaml
