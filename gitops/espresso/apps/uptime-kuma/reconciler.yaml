@@ -32,6 +32,10 @@ spec:
                   pip install --quiet --no-cache-dir --root-user-action=ignore \
                     'uptime-kuma-api==1.2.1'
                   exec python /scripts/reconcile.py
+              env:
+                # pip installs into HOME/.local as the non-root user; / is not writable.
+                - name: HOME
+                  value: /tmp
               envFrom:
                 - secretRef:
                     name: uptime-kuma-env
