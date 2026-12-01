@@ -136,6 +136,14 @@ func stateOf(p Probe) string {
 	}
 }
 
+func knownTarget(old Status, rev, name string) string {
+	h := old.host(name)
+	if h == nil || string(old.Rev) != rev || h.Error != "" {
+		return ""
+	}
+	return string(h.Target)
+}
+
 func mergeRefresh(old Status, rev string, inventory map[string]Target, probes map[string]Probe, now time.Time) Status {
 	merged := Status{
 		CheckedAt: at(now),

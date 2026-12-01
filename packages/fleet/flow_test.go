@@ -197,6 +197,27 @@ func TestRefresh(t *testing.T) {
 	}
 }
 
+func TestRefreshReusesTargetsWhileMainStays(t *testing.T) {
+	a, f := newTestApp(t)
+	setLungo(f, darwinNew)
+	refreshed(t, a)
+	f.calls = nil
+	st := refreshed(t, a)
+	if f.called("nix eval --raw") {
+		t.Fatalf("evaluated again at the same rev: %v", f.calls)
+	}
+	if st.host("forte").Target != newSys || st.host("lungo").State != stateCurrent {
+		t.Fatalf("status = %+v", st)
+	}
+
+	setMain(f, revB, newerSy, darwinNew)
+	f.calls = nil
+	st = refreshed(t, a)
+	if !f.called("nix eval --raw") || st.host("forte").Target != newerSy {
+		t.Fatalf("did not evaluate the new rev: %+v", st.host("forte"))
+	}
+}
+
 func TestRefreshFailure(t *testing.T) {
 	a, f := newTestApp(t)
 	refreshed(t, a)

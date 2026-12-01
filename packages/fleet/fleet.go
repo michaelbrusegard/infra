@@ -196,13 +196,15 @@ func (a *App) evaluate(ctx context.Context, log io.Writer, rev string, t Target)
 	return strings.TrimSpace(out), nil
 }
 
-func (a *App) probe(ctx context.Context, log io.Writer, rev, name string, t Target) Probe {
-	p := Probe{Local: name == a.Hostname}
-	target, err := a.evaluate(ctx, log, rev, t)
-	if err != nil {
-		p.Error = err.Error()
-	} else {
-		p.Target = target
+func (a *App) probe(ctx context.Context, log io.Writer, rev, name string, t Target, known string) Probe {
+	p := Probe{Local: name == a.Hostname, Target: known}
+	if known == "" {
+		target, err := a.evaluate(ctx, log, rev, t)
+		if err != nil {
+			p.Error = err.Error()
+		} else {
+			p.Target = target
+		}
 	}
 	current, err := a.current(ctx, log, name, t)
 	switch {
@@ -239,12 +241,16 @@ func (a *App) Refresh(ctx context.Context) error {
 	if err := a.Store.SaveInventory(inv); err != nil {
 		return err
 	}
+	old, err := a.Store.Load()
+	if err != nil {
+		return err
+	}
 	probes := map[string]Probe{}
 	var mu sync.Mutex
 	var wg sync.WaitGroup
 	for name, t := range inv {
 		wg.Go(func() {
-			p := a.probe(ctx, log, rev, name, t)
+			p := a.probe(ctx, log, rev, name, t, knownTarget(old, rev, name))
 			mu.Lock()
 			probes[name] = p
 			mu.Unlock()

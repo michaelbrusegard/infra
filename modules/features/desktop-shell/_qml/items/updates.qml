@@ -420,18 +420,16 @@ BarItem {
             case "restart":
                 return "restart to finish";
             case "behind":
-                return checking ? "checking…" : "behind main";
+                return "behind main";
             }
-            if (checking)
-                return "checking…";
             if (host.error)
                 return host.error;
             if (host.state === "unknown" || !host.state)
-                return "not checked yet";
+                return checking ? "checking…" : "not checked yet";
             return host.rebootNeeded ? "restart to finish" : "current";
         }
         readonly property color lineColor: {
-            if (phase === "failed" || phase === "current" && host.error && !checking)
+            if (phase === "failed" || phase === "current" && host.error)
                 return Theme.red;
             if (phase === "done")
                 return Theme.green;
