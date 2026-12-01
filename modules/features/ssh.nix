@@ -25,6 +25,10 @@
             HashKnownHosts = true;
             AddKeysToAgent = "yes";
             ServerAliveInterval = 5;
+            # ssh tries a host's addresses one at a time, so on a network that
+            # hands out IPv6 but does not route it, it would wait out the TCP
+            # timeout on IPv6 before trying IPv4.
+            ConnectTimeout = 5;
           };
 
           git = {
