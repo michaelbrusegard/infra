@@ -32,6 +32,7 @@
     home-manager.sharedModules = [
       inputs.self.modules.homeManager.mac
       inputs.self.modules.homeManager.local-llm
+      inputs.self.modules.homeManager.music-lighting
       {
         # The 37 GB 8-bit file fits in GPU memory with room for the context.
         local.llm.models = {

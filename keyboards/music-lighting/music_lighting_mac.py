@@ -3,7 +3,7 @@
 Now Playing comes from the private MediaRemote framework through
 mediaremote-adapter, which only Apple's /usr/bin/perl may load. The audio
 comes from a Core Audio process tap on that app's processes, made by
-wooting-music-tap inside Wooting Music.app, the bundle macOS asks for System
+music-lighting-tap inside Music Lighting.app, the bundle macOS asks for System
 Audio Recording. Process taps only hear playback, and the tap's aggregate
 device leaves out an output device that also records. The keyboards are written through IOKit, to the same vendor interfaces Linux uses.
 """
@@ -22,12 +22,12 @@ import threading
 import time
 from typing import NamedTuple
 
-import wooting_music as music
+import music_lighting as music
 from wooting_hid import BOARDS
 
 PERL = "/usr/bin/perl"
-ADAPTER = os.environ.get("WOOTING_MUSIC_ADAPTER", "")
-TAP = os.environ.get("WOOTING_MUSIC_TAP", "")
+ADAPTER = os.environ.get("MUSIC_LIGHTING_ADAPTER", "")
+TAP = os.environ.get("MUSIC_LIGHTING_TAP", "")
 LINE_BYTES = 16 << 20
 RESTART_S = 5.0
 PIN_S = 1.0
@@ -41,7 +41,7 @@ SETTINGS = "System Settings > Privacy & Security > Screen & System Audio Recordi
 WAITING = "waiting for an app in macOS Now Playing"
 SHARED = ("com.apple.WebKit.",)
 DENIED = (
-    "macOS refused it. Allow the program that started wooting-music in "
+    "macOS refused it. Allow the program that started music-lighting in "
     "System Settings > Privacy & Security > Input Monitoring, then restart it"
 )
 USB = 3
@@ -321,7 +321,7 @@ def processes(tap=TAP):
 
 
 class Capture(music.Capture):
-    """wooting-music-tap on `target`'s processes, or all system output when it is ()."""
+    """music-lighting-tap on `target`'s processes, or all system output when it is ()."""
 
     def __init__(self, target, tap=TAP):
         self.target = target
@@ -554,7 +554,7 @@ def run(keyboard, status, now_playing=None, list_processes=processes, capture=Ca
     def ended(code):
         if code == EX_NOPERM:
             status(
-                f"macOS does not allow Wooting Music to record system audio; allow it in {SETTINGS}, under System Audio Recording Only"
+                f"macOS does not allow Music Lighting to record system audio; allow it in {SETTINGS}, under System Audio Recording Only"
             )
             return DENIED_S
         if code == EX_TEMPFAIL:
@@ -602,7 +602,7 @@ def run(keyboard, status, now_playing=None, list_processes=processes, capture=Ca
                     try:
                         tap = capture(target)
                     except OSError as error:
-                        status(f"cannot start wooting-music-tap: {error.strerror}")
+                        status(f"cannot start music-lighting-tap: {error.strerror}")
                     else:
                         status(
                             f"{player.name} is playing; listening to "

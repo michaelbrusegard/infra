@@ -12,9 +12,9 @@ import unittest
 import urllib.parse
 from unittest import mock
 
+import music_lighting as music
 import numpy as np
 import wooting_hid
-import wooting_music as music
 from PIL import Image
 
 HOP = music.RATE // music.FPS
@@ -583,7 +583,7 @@ GRAPH = [
     node(92, "Stream/Output/Audio", 3378, pid=9293, name="Ardia"),
     node(103, "Stream/Output/Audio", 3371, pid=927807, name="feishin"),
     node(104, "Stream/Output/Audio", 3380, pid=927807, name="feishin", state="idle"),
-    node(110, "Stream/Input/Audio", 3390, pid=4242, name="wooting-music"),
+    node(110, "Stream/Input/Audio", 3390, pid=4242, name="music-lighting"),
 ]
 PARENTS = {927807: 926989, 926989: 3834, 3834: 1, 9293: 1}
 
@@ -622,7 +622,7 @@ class Streams(unittest.TestCase):
         self.assertEqual(music.capture_sources(GRAPH, 4242), set())
 
     def test_capture_found_through_its_client(self):
-        native = node(111, "Stream/Input/Audio", 3391, name="wooting-music")
+        native = node(111, "Stream/Input/Audio", 3391, name="music-lighting")
         native["info"]["props"]["client.id"] = 77
         client = {
             "id": 77,

@@ -1,4 +1,4 @@
-// The macOS audio side of wooting_music_mac.py. `capture` writes what the
+// The macOS audio side of music_lighting_mac.py. `capture` writes what the
 // given processes play, or all system output, as mono 32-bit float at 32 kHz
 // to stdout; `processes` lists Core Audio's processes as JSON; `convert`
 // feeds stdin through the same mixdown, resampler, output and shutdown, for
@@ -274,7 +274,7 @@ static int stream(AudioObjectID device, AudioObjectID output, AudioObjectID tap,
 // held up behind it.
 static NSDictionary *composition(NSString *output, bool tapOnly, NSString *tap) {
     NSMutableDictionary *description = [@{
-        @kAudioAggregateDeviceNameKey : @"Wooting Music",
+        @kAudioAggregateDeviceNameKey : @"Music Lighting",
         @kAudioAggregateDeviceUIDKey : NSUUID.UUID.UUIDString,
         @kAudioAggregateDeviceIsPrivateKey : @YES,
         @kAudioAggregateDeviceIsStackedKey : @NO,
@@ -328,7 +328,7 @@ static int capture(int count, char **pids) {
     if (count && !processes.count) return EX_NOINPUT;
     CATapDescription *description = count ? [[CATapDescription alloc] initMonoMixdownOfProcesses:processes]
                                           : [[CATapDescription alloc] initMonoGlobalTapButExcludeProcesses:@[]];
-    description.name = @"Wooting Music";
+    description.name = @"Music Lighting";
     description.privateTap = YES;
     description.muteBehavior = CATapUnmuted;
     AudioObjectID tap = kAudioObjectUnknown;
@@ -343,21 +343,21 @@ static int capture(int count, char **pids) {
 // answer under it. Disclaiming responsibility, as Chromium and LLDB do, makes
 // this bundle the one asked. It is private API; without it, the terminal is.
 static void disclaim(char **argv) {
-    if (getenv("WOOTING_MUSIC_TAP_DISCLAIMED")) return;
+    if (getenv("MUSIC_LIGHTING_TAP_DISCLAIMED")) return;
     int (*set)(posix_spawnattr_t *, int) = dlsym(RTLD_DEFAULT, "responsibility_spawnattrs_setdisclaim");
     char path[PROC_PIDPATHINFO_MAXSIZE];
     if (!set || proc_pidpath(getpid(), path, sizeof path) <= 0) return;
     posix_spawnattr_t attributes;
     posix_spawnattr_init(&attributes);
     set(&attributes, 1);
-    setenv("WOOTING_MUSIC_TAP_DISCLAIMED", "1", 1);
+    setenv("MUSIC_LIGHTING_TAP_DISCLAIMED", "1", 1);
     handle(SIGTERM, relay);
     handle(SIGINT, relay);
     handle(SIGHUP, relay);
     int error = posix_spawn(&child, path, NULL, &attributes, argv, *_NSGetEnviron());
     posix_spawnattr_destroy(&attributes);
     if (error) {
-        unsetenv("WOOTING_MUSIC_TAP_DISCLAIMED");
+        unsetenv("MUSIC_LIGHTING_TAP_DISCLAIMED");
         return;
     }
     int status = 0;
@@ -436,7 +436,7 @@ int main(int argc, char **argv) {
         if (argc == 2 && !strcmp(argv[1], "processes")) return list();
         bool capturing = argc >= 2 && !strcmp(argv[1], "capture");
         if (!capturing && !(argc == 4 && !strcmp(argv[1], "convert"))) {
-            fputs("usage: wooting-music-tap processes | capture [PID...] | convert RATE CHANNELS\n", stderr);
+            fputs("usage: music-lighting-tap processes | capture [PID...] | convert RATE CHANNELS\n", stderr);
             return EX_USAGE;
         }
         disclaim(argv);

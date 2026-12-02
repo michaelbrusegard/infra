@@ -267,7 +267,7 @@ def read_art(url, limit=ART_BYTES, timeout=ART_TIMEOUT_S):
         elif parts.scheme in ("http", "https"):
             deadline = time.monotonic() + timeout
             request = urllib.request.Request(
-                url, headers={"User-Agent": "wooting-music"}
+                url, headers={"User-Agent": "music-lighting"}
             )
             chunks = []
             size = 0
@@ -454,8 +454,8 @@ class Capture:
         props = [
             "stream.capture.sink = true",
             "node.passive = true",
-            "node.name = wooting-music",
-            'media.name = "Wooting music lighting"',
+            "node.name = music-lighting",
+            'media.name = "Music lighting"',
         ]
         if target is not None:
             props.append("node.dont-reconnect = true")
@@ -906,7 +906,7 @@ def run(keyboard, status):
 
 def main(argv=None, run=run, keyboards=Keyboards, player="the playing MPRIS player"):
     parser = argparse.ArgumentParser(
-        prog="wooting-music",
+        prog="music-lighting",
         description=f"Show the spectrum of what {player} plays on the Wooting 60HE v2, Corne v4.1 and Lulu RP2040, in its album's colours.",
     )
     parser.add_argument(
@@ -923,7 +923,7 @@ def main(argv=None, run=run, keyboards=Keyboards, player="the playing MPRIS play
     except KeyboardInterrupt:
         pass
     except OSError as error:
-        sys.exit(f"wooting-music stopped: {error}")
+        sys.exit(f"music-lighting stopped: {error}")
     finally:
         keyboard.close()
 

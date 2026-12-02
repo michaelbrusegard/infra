@@ -14,18 +14,18 @@ import types
 import unittest
 from unittest import mock
 
+import music_lighting as music
+import music_lighting_mac as mac
 import numpy as np
 import wooting_hid
-import wooting_music as music
-import wooting_music_mac as mac
-from test_wooting_music import cover, settle, tone
+from test_music_lighting import cover, settle, tone
 
 RED_BLUE = base64.b64encode(cover((0.7, (200, 20, 20)), (0.3, (20, 20, 200)))).decode()
 GREEN = base64.b64encode(cover((1.0, (20, 200, 20)))).decode()
 RED = (255, 26, 26)
 WOOTING = wooting_hid.DESCRIPTOR + bytes.fromhex("a1010901150026ff00953c7508b102c0")
 TYPING = bytes.fromhex("05010906a101050719e029e71500250175019508810205")
-TAP = os.environ.get("WOOTING_MUSIC_TAP", "")
+TAP = os.environ.get("MUSIC_LIGHTING_TAP", "")
 
 
 def payload(pid=4242, bundle="com.example.player", playing=True, **extra):
@@ -407,7 +407,7 @@ TAPS = []
 
 
 class Tap(music.Capture):
-    """A stand-in for wooting-music-tap: `audio` written as it plays, then `code` once it ends."""
+    """A stand-in for music-lighting-tap: `audio` written as it plays, then `code` once it ends."""
 
     def __init__(self, target, audio=None, delay=0.0, code=0, ends=False):
         self.target = target
@@ -636,7 +636,7 @@ class Loop(unittest.TestCase):
         self.assertIn("the Now Playing adapter exited with 1", self.out.getvalue())
 
 
-@unittest.skipUnless(TAP, "needs the built wooting-music-tap")
+@unittest.skipUnless(TAP, "needs the built music-lighting-tap")
 class Resampling(unittest.TestCase):
     def convert(self, samples, rate, channels=1):
         played = np.repeat(samples[:, None], channels, axis=1).astype("<f4")
@@ -685,7 +685,7 @@ def alive(pid):
     return True
 
 
-@unittest.skipUnless(TAP, "needs the built wooting-music-tap")
+@unittest.skipUnless(TAP, "needs the built music-lighting-tap")
 class Shutdown(unittest.TestCase):
     """The tap's output pipe filled by a reader that stopped reading, through `convert`, which shares capture's output, wrapper and signals."""
 

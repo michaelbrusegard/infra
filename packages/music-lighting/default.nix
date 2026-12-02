@@ -18,32 +18,36 @@ let
     ++ lib.optional (!isDarwin) ps.jeepney
   );
   adapter = callPackage ./mediaremote-adapter.nix { };
-  host = ../../keyboards/wooting-60he-v2/host;
+  keyboards = ../../keyboards;
+  host = keyboards + "/music-lighting";
+  # The Wooting's HID module also lists the raw HID boards music lighting finds.
+  hid = keyboards + "/wooting-60he-v2/host/wooting_hid.py";
   # macOS files a System Audio Recording answer under the app bundle that
   # captures; the identifier, not the store path, names it in the prompt.
-  app = "$out/Applications/Wooting Music.app";
+  app = "$out/Applications/Music Lighting.app";
   compile = "$CC -fobjc-arc -O2 -Wall -Wextra -Wno-unused-parameter -mmacos-version-min=14.2 -framework Foundation -framework CoreAudio -framework AudioToolbox";
 in
 stdenv.mkDerivation {
-  name = "wooting-music";
+  name = "music-lighting";
 
   src = lib.fileset.toSource {
-    root = host;
+    root = keyboards;
     fileset = lib.fileset.unions (
       [
-        (host + "/wooting_hid.py")
-        (host + "/wooting_music.py")
-        (host + "/wooting_music_mac.py")
-        (host + "/test_wooting_music.py")
-        (host + "/test_wooting_music_mac.py")
+        hid
+        (host + "/music_lighting.py")
+        (host + "/music_lighting_mac.py")
+        (host + "/test_music_lighting.py")
+        (host + "/test_music_lighting_mac.py")
       ]
       ++ lib.optionals isDarwin [
-        (host + "/wooting_music_tap.m")
-        (host + "/test_wooting_music_tap.m")
+        (host + "/music_lighting_tap.m")
+        (host + "/test_music_lighting_tap.m")
         (host + "/Info.plist")
       ]
     );
   };
+  sourceRoot = "source/music-lighting";
 
   nativeBuildInputs = [ makeWrapper ] ++ lib.optional isDarwin rcodesign;
   nativeCheckInputs = [ python ];
@@ -53,7 +57,7 @@ stdenv.mkDerivation {
 
   buildPhase = ''
     runHook preBuild
-    ${compile} wooting_music_tap.m -o wooting-music-tap
+    ${compile} music_lighting_tap.m -o music-lighting-tap
     runHook postBuild
   '';
 
@@ -61,33 +65,33 @@ stdenv.mkDerivation {
   checkPhase = ''
     runHook preCheck
     ${lib.optionalString isDarwin ''
-      ${compile} test_wooting_music_tap.m -o test-wooting-music-tap
-      ./test-wooting-music-tap
-      export WOOTING_MUSIC_TAP=$PWD/wooting-music-tap
+      ${compile} test_music_lighting_tap.m -o test-music-lighting-tap
+      ./test-music-lighting-tap
+      export MUSIC_LIGHTING_TAP=$PWD/music-lighting-tap
     ''}
-    PYTHONDONTWRITEBYTECODE=1 python3 -m unittest -v test_wooting_music test_wooting_music_mac
+    PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=../wooting-60he-v2/host python3 -m unittest -v test_music_lighting test_music_lighting_mac
     runHook postCheck
   '';
 
   installPhase = ''
     runHook preInstall
-    install -Dm644 -t $out/share/wooting-music wooting_hid.py wooting_music.py wooting_music_mac.py
+    install -Dm644 -t $out/share/music-lighting ../wooting-60he-v2/host/wooting_hid.py music_lighting.py music_lighting_mac.py
   ''
   + (
     if isDarwin then
       ''
         install -Dm644 Info.plist "${app}/Contents/Info.plist"
-        install -Dm755 wooting-music-tap "${app}/Contents/MacOS/wooting-music-tap"
-        makeWrapper ${lib.getExe python} $out/bin/wooting-music \
-          --add-flags $out/share/wooting-music/wooting_music_mac.py \
+        install -Dm755 music-lighting-tap "${app}/Contents/MacOS/music-lighting-tap"
+        makeWrapper ${lib.getExe python} $out/bin/music-lighting \
+          --add-flags $out/share/music-lighting/music_lighting_mac.py \
           --set PYTHONDONTWRITEBYTECODE 1 \
-          --set WOOTING_MUSIC_TAP "${app}/Contents/MacOS/wooting-music-tap" \
-          --set WOOTING_MUSIC_ADAPTER ${adapter}/share/mediaremote-adapter
+          --set MUSIC_LIGHTING_TAP "${app}/Contents/MacOS/music-lighting-tap" \
+          --set MUSIC_LIGHTING_ADAPTER ${adapter}/share/mediaremote-adapter
       ''
     else
       ''
-        makeWrapper ${lib.getExe python} $out/bin/wooting-music \
-          --add-flags $out/share/wooting-music/wooting_music.py \
+        makeWrapper ${lib.getExe python} $out/bin/music-lighting \
+          --add-flags $out/share/music-lighting/music_lighting.py \
           --set PYTHONDONTWRITEBYTECODE 1 \
           --prefix PATH : ${lib.makeBinPath [ pipewire ]}
       ''
@@ -104,7 +108,7 @@ stdenv.mkDerivation {
 
   meta = {
     description = "Shows the spectrum of what the playing MPRIS or macOS Now Playing app plays on the Wooting 60HE v2, Corne v4.1 and Lulu RP2040, in its album art's colours";
-    mainProgram = "wooting-music";
+    mainProgram = "music-lighting";
     platforms = lib.platforms.linux ++ [ "aarch64-darwin" ];
   };
 }

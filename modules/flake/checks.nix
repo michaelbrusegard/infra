@@ -11,7 +11,7 @@
     }:
     {
       checks = {
-        inherit (config.packages) wooting-music;
+        inherit (config.packages) music-lighting;
       }
       // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
         inherit (config.packages) images keyboard-tests;

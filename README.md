@@ -95,7 +95,7 @@ for Ctrl, hold the outer left thumb for Super in gaming mode, then press G
 to leave it. All three use the same [lighting effect](keyboards/common/lighting.c).
 LED output is capped at 220/255 on the Wooting and 110/255 on the splits.
 
-**Music lighting.** Run `nix run .#wooting-music` while using a player that
+**Music lighting.** Run `nix run .#music-lighting` while using a player that
 supports MPRIS on Linux, or shows in Now Playing on macOS. Each connected
 keyboard with music firmware displays the same spectrum in the album's colors.
 Flash both halves of a split so the spectrum spans the whole board. Plug the
@@ -104,11 +104,13 @@ Corne in by its left half: both halves then show every frame at full precision
 3 of 238. Bass lifts the left side, treble lifts the right, and silence lets the
 lights fade to black.
 Pause playback or stop the helper with Ctrl+C to return to the normal effect.
-Run `nix run .#wooting-music -- --dry-run` to see the spectrum in the terminal.
+Run `nix run .#music-lighting -- --dry-run` to see the spectrum in the terminal.
+On Lungo it runs at login as a launchd agent and logs to
+`~/Library/Logs/music-lighting.log`; there `nix run` isn't needed.
 
-On macOS, audio comes from a capture helper inside the package's **Wooting
-Music.app**, which needs System Audio Recording permission. macOS should ask
-the first time it listens. The prompt names Wooting Music where macOS lets the
+On macOS, audio comes from a capture helper inside the package's **Music
+Lighting.app**, which needs System Audio Recording permission. macOS should ask
+the first time it listens. The prompt names Music Lighting where macOS lets the
 helper ask for itself, and otherwise the terminal or app that started it.
 Allow it under System Settings > Privacy & Security > Screen & System Audio
 Recording > System Audio Recording Only. If no prompt appears and the keys
@@ -123,8 +125,9 @@ from the private MediaRemote framework through
 [mediaremote-adapter](https://github.com/ungive/mediaremote-adapter), which a
 macOS update can break. The helper then reports that the adapter exited,
 switches the lights back to their normal effect and keeps retrying. An app
-that doesn't publish its playback state to Now Playing lights nothing;
-Feishin's MPV backend publishes only part of it. If macOS refuses to open a
+that doesn't publish its playback state to Now Playing lights nothing. Feishin
+publishes it only with Settings > Hotkeys > Enable media session turned on, and
+its MPV backend publishes only part of it. If macOS refuses to open a
 keyboard, the helper points at Input Monitoring.
 
 ## Installing a NixOS machine

@@ -1,8 +1,8 @@
-// What wooting_music_tap.m decides without Core Audio running: which streams
+// What music_lighting_tap.m decides without Core Audio running: which streams
 // make up the aggregate device, and how the IO block mixes what it is handed.
 
 #define main tap_main
-#include "wooting_music_tap.m"
+#include "music_lighting_tap.m"
 #undef main
 
 static int failures;
