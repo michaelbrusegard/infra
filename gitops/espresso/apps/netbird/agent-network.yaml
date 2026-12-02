@@ -99,8 +99,11 @@ spec:
               export NB_PROXY_TOKEN
               exec /go/bin/netbird-proxy
           env:
+            # Bypass the gateway: Envoy resets idle gRPC streams after five
+            # minutes, and management drops ai.asgard's DNS record each time
+            # the proxy disconnects, which clients then cache as NODATA.
             - name: NB_PROXY_MANAGEMENT_ADDRESS
-              value: https://netbird.asgard.michaelbrusegard.com:443
+              value: http://netbird-server.netbird.svc.cluster.local:80
             - name: NB_PROXY_DOMAIN
               value: ai.asgard.michaelbrusegard.com
             - name: NB_PROXY_PRIVATE
@@ -221,8 +224,9 @@ spec:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: netbird
             k8s:app: netbird-server
-      # Cilium also checks the backend leg after Envoy terminates management
-      # HTTPS. Without this rule the HTTPS request receives an Envoy 403.
+      # Management gRPC goes straight to the server. The bootstrap's API calls
+      # go through the gateway, and Cilium checks that backend leg here too;
+      # without it they receive an Envoy 403.
       toPorts:
         - ports:
             - port: "80"
