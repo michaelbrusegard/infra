@@ -202,3 +202,16 @@ func TestDarwinApplyWithoutPlanIsStale(t *testing.T) {
 		t.Fatalf("got %v, want it to mark the plan as not reviewed", err)
 	}
 }
+
+func TestPlanFetchesMainByBranchFirst(t *testing.T) {
+	d, f, _ := newTestHost(t, darwinNew)
+	fetch := "nix flake metadata --refresh git+ssh://git@github.com/michaelbrusegard/infra.git?ref=main"
+	f.set(fetch, reply{})
+	if err := d.Plan(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	build := slices.IndexFunc(f.calls, func(c string) bool { return strings.HasPrefix(c, "nix build ") })
+	if i := slices.Index(f.calls, fetch); i < 0 || i > build {
+		t.Fatalf("calls = %v", f.calls)
+	}
+}

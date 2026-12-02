@@ -657,3 +657,14 @@ func TestPlanChecksAgainWhenMainMoved(t *testing.T) {
 		t.Fatalf("planned against rev %s target %s", st.Rev, st.host("forte").Target)
 	}
 }
+
+func TestRefreshFetchesMainByBranchFirst(t *testing.T) {
+	a, f := newTestApp(t)
+	fetch := "nix flake metadata --refresh git+ssh://git@github.com/michaelbrusegard/infra.git?ref=main"
+	f.set(fetch, reply{})
+	refreshed(t, a)
+	eval := slices.IndexFunc(f.calls, func(c string) bool { return strings.HasPrefix(c, "nix eval ") })
+	if i := slices.Index(f.calls, fetch); i < 0 || i > eval {
+		t.Fatalf("calls = %v", f.calls)
+	}
+}

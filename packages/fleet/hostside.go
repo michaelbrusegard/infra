@@ -78,6 +78,7 @@ func (d *HostSide) Plan(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	fetchMain(ctx, d.Runner, d.Log, d.Repo)
 	out, err := d.run(ctx, "nix", "build", flakeRef(d.Repo, rev)+"#"+d.Attribute, "--out-link", d.root(), "--print-out-paths")
 	if err != nil {
 		return fmt.Errorf("build: %w", err)

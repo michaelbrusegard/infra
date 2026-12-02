@@ -157,11 +157,16 @@ func resolveRev(ctx context.Context, r Runner, log io.Writer, repo string) (stri
 	return parseLsRemote(out)
 }
 
+func fetchMain(ctx context.Context, r Runner, log io.Writer, repo string) {
+	_, _ = r.Run(ctx, Command{Name: "nix", Args: []string{"flake", "metadata", "--refresh", strings.TrimSuffix(flakeRef(repo, ""), "&rev=")}, Log: log})
+}
+
 func (a *App) inventory(ctx context.Context, log io.Writer) (string, map[string]Target, error) {
 	rev, err := resolveRev(ctx, a.Runner, log, a.Repo)
 	if err != nil {
 		return "", nil, err
 	}
+	fetchMain(ctx, a.Runner, log, a.Repo)
 	out, err := a.run(ctx, log, "nix", "eval", "--json", flakeRef(a.Repo, rev)+"#fleet.hosts")
 	if err != nil {
 		return "", nil, fmt.Errorf("evaluate fleet.hosts: %w", err)
