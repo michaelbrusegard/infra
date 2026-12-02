@@ -396,7 +396,7 @@ func reviewedTargets(hosts []*Host) (string, string) {
 }
 
 func (a *App) planWorkstation(ctx context.Context, log io.Writer, rev string, h Host, t Target) (Plan, error) {
-	out, err := a.run(ctx, log, "nix", "build", flakeRef(a.Repo, rev)+"#"+t.Attribute, "--out-link", a.Store.Root(h.Name), "--print-out-paths")
+	out, err := a.runIn(ctx, log, buildTimeout, "nix", "build", flakeRef(a.Repo, rev)+"#"+t.Attribute, "--out-link", a.Store.Root(h.Name), "--print-out-paths")
 	if err != nil {
 		return Plan{}, fmt.Errorf("build: %w", err)
 	}
@@ -405,7 +405,7 @@ func (a *App) planWorkstation(ctx context.Context, log io.Writer, rev string, h 
 		return Plan{}, fmt.Errorf("the build produced %s, not the evaluated target %s", path, h.Target)
 	}
 	a.step(h.Name, stepDiffing)
-	out, err = a.run(ctx, log, "nvd", "--color", "never", "diff", currentSystem, path)
+	out, err = a.runIn(ctx, log, diffTimeout, "nvd", "--color", "never", "diff", currentSystem, path)
 	if err != nil {
 		return Plan{}, fmt.Errorf("diff: %w", err)
 	}
@@ -485,7 +485,13 @@ func (a *App) Wake(ctx context.Context, name string) error {
 	_, err = a.runFor(ctx, wakeTimeout, Command{Name: "ssh", Args: wakeArgs(string(t.SSH)), Log: j.log})
 	if err == nil {
 		var p remoteProbe
-		if p, err = a.probeRemote(ctx, j.log, string(t.Check)); err == nil {
+		settled := a.Now().Add(wakeSettle)
+		for {
+			if p, err = a.probeRemote(ctx, j.log, string(t.Check)); err == nil || a.Now().After(settled) || a.pause(ctx) != nil {
+				break
+			}
+		}
+		if err == nil {
 			err = a.onHost(node, func(_ *Status, h *Host) {
 				h.Current = NullString(p.Current)
 				h.State = stateOf(Probe{Current: p.Current, Target: string(h.Target)})

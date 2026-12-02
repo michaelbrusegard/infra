@@ -508,3 +508,42 @@ func TestServerRestartRefusedOnTheHostFailsAtOnce(t *testing.T) {
 		t.Fatalf("waited %s for a restart the host refused", waited)
 	}
 }
+
+func TestSwitchThatNeverStartsFailsSoon(t *testing.T) {
+	s := newFleetSim(t)
+	s.planned("freddo")
+	s.switchStarts("freddo", nil)
+	start := s.a.Now()
+	err := s.a.Apply(context.Background(), "freddo", revA, s.targets["freddo"])
+	checkErr(t, err, "never started")
+	if waited := s.a.Now().Sub(start); waited > startDeadline+time.Minute {
+		t.Fatalf("waited %s for a switch that never started", waited)
+	}
+}
+
+func TestSlowFirstStateWhileSwitchingKeepsWaiting(t *testing.T) {
+	s := newFleetSim(t)
+	s.planned("freddo")
+	busy := strings.Replace(probeOut("/nix/store/old-nixos-system-freddo", ""), "busy=inactive", "busy=active", 1)
+	reads := 0
+	var slow func()
+	slow = func() {
+		reads++
+		if reads < 80 {
+			s.f.set(shCmd("deploy-freddo", guardRead), reply{out: "state=\nreason=\n", do: slow})
+			return
+		}
+		s.guard("freddo", "confirming")
+	}
+	s.switchStarts("freddo", func() {
+		s.f.set(shCmd("deploy-freddo", probeScript), reply{out: busy})
+		s.f.set(shCmd("deploy-freddo", guardRead), reply{out: "state=\nreason=\n", do: slow})
+	})
+	s.confirms("freddo", func() {
+		s.guard("freddo", "done")
+		s.probe("freddo", s.targets["freddo"], "")
+	})
+	if err := s.a.Apply(context.Background(), "freddo", revA, s.targets["freddo"]); err != nil {
+		t.Fatalf("gave up on a switch that was running: %v", err)
+	}
+}

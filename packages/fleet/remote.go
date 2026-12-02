@@ -16,6 +16,7 @@ const (
 	sshFailed      = 255
 	pollEvery      = 3 * time.Second
 	switchDeadline = 130 * time.Minute
+	startDeadline  = 2 * time.Minute
 	evalTimeout    = 15 * time.Minute
 	callTimeout    = 30 * time.Second
 	buildTimeout   = 3 * time.Hour
@@ -24,6 +25,7 @@ const (
 	settleDeadline = 10 * time.Minute
 	rebootDeadline = 15 * time.Minute
 	wakeTimeout    = 3 * time.Minute
+	wakeSettle     = 30 * time.Second
 	wakeConnect    = "150"
 	lockLifetime   = "6h"
 	sudo           = "sudo"
@@ -134,7 +136,7 @@ func (a *App) lockAll(ctx context.Context, log io.Writer, names []string, inv ma
 }
 
 func (a *App) drvPath(ctx context.Context, log io.Writer, rev string, t Target) (string, error) {
-	out, err := a.run(ctx, log, "nix", "eval", "--raw", flakeRef(a.Repo, rev)+"#"+t.Attribute+".drvPath")
+	out, err := a.runIn(ctx, log, evalTimeout, "nix", "eval", "--raw", flakeRef(a.Repo, rev)+"#"+t.Attribute+".drvPath")
 	if err != nil {
 		return "", fmt.Errorf("evaluate the derivation: %w", err)
 	}
@@ -151,13 +153,13 @@ func (a *App) planRemote(ctx context.Context, log io.Writer, rev string, h Host,
 			return Plan{}, err
 		}
 		a.step(h.Name, stepCopying)
-		if _, err := a.run(ctx, log, "nix", "copy", "--derivation", "--to", store, drv); err != nil {
+		if _, err := a.runIn(ctx, log, buildTimeout, "nix", "copy", "--derivation", "--to", store, drv); err != nil {
 			return Plan{}, fmt.Errorf("copy the derivation: %w", err)
 		}
 		a.step(h.Name, stepBuilding)
 		realise = drv
 	} else {
-		out, err := a.run(ctx, log, "nix", "build", flakeRef(a.Repo, rev)+"#"+t.Attribute, "--out-link", a.Store.Root(h.Name), "--print-out-paths")
+		out, err := a.runIn(ctx, log, buildTimeout, "nix", "build", flakeRef(a.Repo, rev)+"#"+t.Attribute, "--out-link", a.Store.Root(h.Name), "--print-out-paths")
 		if err != nil {
 			return Plan{}, fmt.Errorf("build: %w", err)
 		}
@@ -165,7 +167,7 @@ func (a *App) planRemote(ctx context.Context, log io.Writer, rev string, h Host,
 			return Plan{}, fmt.Errorf("the build produced %s, not the evaluated target %s", path, h.Target)
 		}
 		a.step(h.Name, stepCopying)
-		if _, err := a.run(ctx, log, "nix", "copy", "--no-check-sigs", "--to", store, string(h.Target)); err != nil {
+		if _, err := a.runIn(ctx, log, buildTimeout, "nix", "copy", "--no-check-sigs", "--to", store, string(h.Target)); err != nil {
 			return Plan{}, fmt.Errorf("copy the system: %w", err)
 		}
 		realise = string(h.Target)
@@ -285,7 +287,9 @@ func (a *App) guarded(ctx context.Context, log io.Writer, name, alias string, ho
 		}
 		logf(log, "the switch started although its reply was lost: %v\n", err)
 	}
+	startBy := a.Now().Add(startDeadline)
 	deadline := a.Now().Add(switchDeadline)
+	seen := false
 	confirmed := false
 	var confirmErr error
 	for {
@@ -299,6 +303,12 @@ func (a *App) guarded(ctx context.Context, log io.Writer, name, alias string, ho
 			return err
 		})
 		g := parseGuardState(out, token)
+		seen = seen || g.State != ""
+		if !seen && err == nil && a.Now().After(startBy) {
+			if p, probeErr := a.probeRemote(ctx, log, alias); probeErr == nil && !p.switching() {
+				return fmt.Errorf("%s's switch never started, so nothing changed there", name)
+			}
+		}
 		switch {
 		case err != nil:
 		case g.State == "done":

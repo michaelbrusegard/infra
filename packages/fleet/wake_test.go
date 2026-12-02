@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 )
 
 const checkPrefix = "ssh -o BatchMode=yes -o ConnectTimeout=10 -o ControlMaster=no -o ControlPath=none lungo-check "
@@ -93,5 +94,21 @@ func TestCanWakeOnlyAnAsleepMachine(t *testing.T) {
 	st = refreshed(t, a)
 	if err := canWake(*st, "lungo"); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestWakeChecksAgainWhileSshdStarts(t *testing.T) {
+	a, f := newTestApp(t)
+	a.Sleep = func(context.Context, time.Duration) error { return nil }
+	withCheckAlias(t, f, false)
+	refreshed(t, a)
+	f.set("ssh "+strings.Join(wakeArgs("lungo"), " "), reply{do: func() {
+		f.set(lungoCheck, reply{err: &ExitError{Command: "ssh", Code: 255}, do: func() { withCheckAlias(t, f, true) }})
+	}})
+	if err := a.Wake(context.Background(), "lungo"); err != nil {
+		t.Fatal(err)
+	}
+	if lungo := load(t, a).host("lungo"); lungo.State != stateBehind {
+		t.Fatalf("lungo after waking: %+v", lungo)
 	}
 }

@@ -172,6 +172,7 @@ func TestMergeRefresh(t *testing.T) {
 				}
 			},
 		},
+
 		{
 			name: "failure cleared once the host is current",
 			old: func() Status {

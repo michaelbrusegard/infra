@@ -90,6 +90,10 @@ func (a *App) run(ctx context.Context, log io.Writer, name string, args ...strin
 	return a.Runner.Run(ctx, Command{Name: name, Args: args, Log: log})
 }
 
+func (a *App) runIn(ctx context.Context, log io.Writer, limit time.Duration, name string, args ...string) (string, error) {
+	return a.runFor(ctx, limit, Command{Name: name, Args: args, Log: log})
+}
+
 func (a *App) update(fn func(*Status)) error {
 	return a.Store.Update(func(s *Status) error {
 		fn(s)
@@ -150,6 +154,8 @@ func (a *App) Settle() error {
 }
 
 func resolveRev(ctx context.Context, r Runner, log io.Writer, repo string) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, callTimeout)
+	defer cancel()
 	out, err := r.Run(ctx, Command{Name: "git", Args: []string{"ls-remote", repo, mainRef}, Log: log})
 	if err != nil {
 		return "", fmt.Errorf("resolve main: %w", err)
@@ -158,6 +164,8 @@ func resolveRev(ctx context.Context, r Runner, log io.Writer, repo string) (stri
 }
 
 func fetchMain(ctx context.Context, r Runner, log io.Writer, repo string) {
+	ctx, cancel := context.WithTimeout(ctx, evalTimeout)
+	defer cancel()
 	_, _ = r.Run(ctx, Command{Name: "nix", Args: []string{"flake", "metadata", "--refresh", strings.TrimSuffix(flakeRef(repo, ""), "&rev=")}, Log: log})
 }
 
@@ -167,7 +175,7 @@ func (a *App) inventory(ctx context.Context, log io.Writer) (string, map[string]
 		return "", nil, err
 	}
 	fetchMain(ctx, a.Runner, log, a.Repo)
-	out, err := a.run(ctx, log, "nix", "eval", "--json", flakeRef(a.Repo, rev)+"#fleet.hosts")
+	out, err := a.runIn(ctx, log, evalTimeout, "nix", "eval", "--json", flakeRef(a.Repo, rev)+"#fleet.hosts")
 	if err != nil {
 		return "", nil, fmt.Errorf("evaluate fleet.hosts: %w", err)
 	}
@@ -207,7 +215,7 @@ func (a *App) rebootNeeded(ctx context.Context, log io.Writer, name string, t Ta
 }
 
 func (a *App) evaluate(ctx context.Context, log io.Writer, rev string, t Target) (string, error) {
-	out, err := a.run(ctx, log, "nix", "eval", "--raw", flakeRef(a.Repo, rev)+"#"+t.Attribute+".outPath")
+	out, err := a.runIn(ctx, log, evalTimeout, "nix", "eval", "--raw", flakeRef(a.Repo, rev)+"#"+t.Attribute+".outPath")
 	if err != nil {
 		return "", fmt.Errorf("evaluate target: %w", err)
 	}
@@ -234,7 +242,7 @@ func (a *App) probe(ctx context.Context, log io.Writer, rev, name string, t Targ
 		p.Current = strings.TrimSpace(out)
 		p.RebootNeeded = a.rebootNeeded(ctx, log, name, t)
 		p.Attention = a.localAttention()
-		if out, err := a.run(ctx, log, a.Shell, "-c", factsScript); err == nil {
+		if out, err := a.runIn(ctx, log, callTimeout, a.Shell, "-c", factsScript); err == nil {
 			p.Facts = parseFacts(out, a.Now())
 		}
 		return p
