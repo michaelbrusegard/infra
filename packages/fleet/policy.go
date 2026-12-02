@@ -153,7 +153,7 @@ func canRestart(s Status, name string) error {
 	if err := idle(s); err != nil {
 		return err
 	}
-	if hosts[0].Role == roleWorkstation {
+	if hosts[0].Local {
 		return fmt.Errorf("restart %s from its own menu", name)
 	}
 	if err := reachable(hosts); err != nil {

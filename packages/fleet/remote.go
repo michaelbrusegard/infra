@@ -422,6 +422,9 @@ func (a *App) blocked(ctx context.Context, log io.Writer, names []string, inv ma
 
 func (a *App) reboot(ctx context.Context, log io.Writer, name string, t Target) error {
 	alias := string(t.SSH)
+	if t.Check != "" {
+		alias = string(t.Check)
+	}
 	before, err := a.probeRemote(ctx, log, alias)
 	if err != nil {
 		return err
@@ -430,8 +433,14 @@ func (a *App) reboot(ctx context.Context, log io.Writer, name string, t Target) 
 		return fmt.Errorf("%s did not report its boot id", name)
 	}
 	a.step(name, stepRestarting)
-	if _, err := a.ssh(ctx, log, alias, sudo, "-n", systemBin+"/systemd-run", "--unit="+rebootUnit, "--collect", "--quiet",
-		"--on-active=3", systemBin+"/systemctl", "reboot"); err != nil {
+	command := []string{sudo, "-n", systemBin + "/systemd-run", "--unit=" + rebootUnit, "--collect", "--quiet", "--on-active=3", systemBin + "/systemctl", "reboot"}
+	if t.Role == roleWorkstation {
+		command = []string{sudo, "-n", hostHelper, actionRestart}
+	}
+	if _, err := a.ssh(ctx, log, string(t.SSH), command...); err != nil {
+		if t.Role == roleWorkstation {
+			return fmt.Errorf("restart %s: %w", name, err)
+		}
 		logf(log, "the restart's reply was lost, so waiting for %s to come back anyway: %v\n", name, err)
 	}
 	deadline := a.Now().Add(rebootDeadline)

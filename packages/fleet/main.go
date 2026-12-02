@@ -138,8 +138,8 @@ func stdinFields(r io.Reader, want ...int) ([]string, error) {
 }
 
 func runHost(ctx context.Context, args []string) error {
-	if len(args) != 1 || (args[0] != actionPlan && args[0] != actionApply && args[0] != "confirm") {
-		return usageError("usage: fleet host <plan|apply|confirm>")
+	if len(args) != 1 || !slices.Contains([]string{actionPlan, actionApply, "confirm", actionRestart}, args[0]) {
+		return usageError("usage: fleet host <plan|apply|confirm|restart>")
 	}
 	dir := os.Getenv("FLEET_HOST_STATE")
 	if dir == "" {
@@ -162,6 +162,8 @@ func runHost(ctx context.Context, args []string) error {
 	switch args[0] {
 	case actionPlan:
 		return d.Plan(ctx)
+	case actionRestart:
+		return d.Restart(ctx)
 	case "confirm":
 		fields, err := stdinFields(os.Stdin, 1)
 		if err != nil {

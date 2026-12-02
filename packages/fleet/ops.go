@@ -287,7 +287,13 @@ func (a *App) Restart(ctx context.Context, name string) error {
 			h.RebootNeeded = reboot
 		})
 	}
-	if !cluster {
+	switch {
+	case cluster:
+		err = a.walk(ctx, j, actionRestart, restart)
+	case j.inv[j.nodes[0]].Role == roleWorkstation:
+		err = restart(j.nodes[0])
+		a.finishNode(j.nodes[0], err)
+	default:
 		node := j.nodes[0]
 		var release func()
 		var owners map[string]string
@@ -298,8 +304,6 @@ func (a *App) Restart(ctx context.Context, name string) error {
 			}
 		}
 		a.finishNode(node, err)
-	} else {
-		err = a.walk(ctx, j, actionRestart, restart)
 	}
 	if err != nil {
 		logf(j.log, "restart failed: %v\n", err)

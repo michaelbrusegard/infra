@@ -184,3 +184,26 @@ func (d *HostSide) Apply(ctx context.Context, rev, target, token string) error {
 	}
 	return errors.Join(os.Remove(d.planFile()), removeIfPresent(d.root()))
 }
+
+func (d *HostSide) Restart(ctx context.Context) error {
+	if d.Platform == platformDarwin {
+		return errors.New("restart a Mac from its own menu")
+	}
+	release, err := d.lock()
+	if err != nil {
+		return err
+	}
+	defer release()
+	state, _ := os.ReadFile(guardDir + "/state")
+	why, _ := os.ReadFile(guardDir + "/reason")
+	if attention := (remoteProbe{Guard: strings.TrimSpace(string(state)), Why: strings.TrimSpace(string(why))}).attention(); attention != "" {
+		return fmt.Errorf("this machine needs a hand first: %s", attention)
+	}
+	if busy, _ := d.run(ctx, "systemctl", append([]string{"is-active"}, strings.Fields(busyUnits)...)...); !idleStates(busy) {
+		return errors.New("a switch or restart may still be running here; try again once it has finished")
+	}
+	if _, err := d.run(ctx, "systemd-run", "--unit="+rebootUnit, "--collect", "--quiet", "--on-active=3", "systemctl", "reboot"); err != nil {
+		return fmt.Errorf("schedule the restart: %w", err)
+	}
+	return nil
+}

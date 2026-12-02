@@ -3,7 +3,7 @@ let
   # this machine and `fleet-host apply` switches to the plan reviewed from the
   # bar, so a controller can update the workstation over ssh. On NixOS the
   # switch is guarded: it rolls back unless the controller confirms over a new
-  # connection.
+  # connection, and `fleet-host restart` restarts it once nothing is switching.
   helper =
     class:
     {
@@ -74,7 +74,10 @@ let
         "plan"
         "apply"
       ]
-      ++ lib.optional (!darwin) "confirm";
+      ++ lib.optionals (!darwin) [
+        "confirm"
+        "restart"
+      ];
 
       fleetHost = pkgs.writeShellApplication {
         name = "fleet-host";
