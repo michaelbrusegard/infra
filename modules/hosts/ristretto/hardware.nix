@@ -6,6 +6,49 @@
       lib,
       ...
     }:
+    let
+      # A chip's sensor slot (hwmonN) follows the order drivers load in, and
+      # the GPU's often registers after fancontrol starts, which then refuses
+      # its config. So the config names each chip, and the service waits for
+      # the chips and writes in the slots they have on this boot.
+      chips = {
+        board = "devices/platform/nct6775.656";
+        ec = "devices/platform/asus-ec-sensors";
+        gpu = "devices/pci0000:00/0000:00:03.1/0000:0a:00.0/0000:0b:00.0/0000:0c:00.0";
+      };
+      template = pkgs.writeText "fancontrol.conf" config.hardware.fancontrol.config;
+      fancontrol = pkgs.writeShellScript "fancontrol" ''
+        set -eu
+        resolve() {
+          for hwmon in /sys/class/hwmon/hwmon*; do
+            if [ "$(readlink -f "$hwmon/device")" = "/sys/$2" ]; then
+              slot=''${hwmon##*/}
+              edits+=(-e "s#(^|[ =])$1/#\1$slot/#g")
+              devpath+=" $slot=$2"
+              devname+=" $slot=$(cat "$hwmon/name")"
+              return 0
+            fi
+          done
+          echo "waiting for the $1 sensors at /sys/$2" >&2
+          return 1
+        }
+        for _ in $(seq 60); do
+          edits=() devpath="" devname=""
+          if ${
+            lib.concatStringsSep " && " (lib.mapAttrsToList (name: path: "resolve ${name} ${path}") chips)
+          }; then
+            {
+              echo "DEVPATH=''${devpath# }"
+              echo "DEVNAME=''${devname# }"
+              sed -E "''${edits[@]}" ${template}
+            } > "$RUNTIME_DIRECTORY/fancontrol.conf"
+            exec ${lib.getExe' pkgs.lm_sensors "fancontrol"} "$RUNTIME_DIRECTORY/fancontrol.conf"
+          fi
+          sleep 1
+        done
+        exit 1
+      '';
+    in
     {
       # protectKernelImage (set globally in modules/nixos/security.nix) disables
       # hibernation; relax it here so resume-from-disk works.
@@ -61,19 +104,22 @@
           # Fan 3 is the two GPU fans at the bottom of the case.
           config = ''
             INTERVAL=10
-            DEVPATH=hwmon2=devices/platform/nct6775.656 hwmon4=devices/platform/asus-ec-sensors hwmon9=devices/pci0000:00/0000:00:03.1/0000:0a:00.0/0000:0b:00.0/0000:0c:00.0
-            DEVNAME=hwmon2=nct6798 hwmon4=asusec hwmon9=amdgpu
-            FCTEMPS=hwmon2/pwm1=hwmon4/temp3_input hwmon2/pwm2=hwmon4/temp2_input hwmon2/pwm3=hwmon9/temp2_input
-            FCFANS=hwmon2/pwm1=hwmon2/fan1_input hwmon2/pwm2=hwmon2/fan2_input hwmon2/pwm3=hwmon2/fan3_input
-            MINTEMP=hwmon2/pwm1=30 hwmon2/pwm2=40 hwmon2/pwm3=40
-            MAXTEMP=hwmon2/pwm1=75 hwmon2/pwm2=85 hwmon2/pwm3=85
-            MINSTART=hwmon2/pwm1=100 hwmon2/pwm2=100 hwmon2/pwm3=100
-            MINSTOP=hwmon2/pwm1=77 hwmon2/pwm2=30 hwmon2/pwm3=30
-            MINPWM=hwmon2/pwm1=77 hwmon2/pwm2=30 hwmon2/pwm3=30
-            MAXPWM=hwmon2/pwm1=255 hwmon2/pwm2=255 hwmon2/pwm3=255
-            AVERAGE=hwmon2/pwm1=1 hwmon2/pwm2=1 hwmon2/pwm3=1
+            FCTEMPS=board/pwm1=ec/temp3_input board/pwm2=ec/temp2_input board/pwm3=gpu/temp2_input
+            FCFANS=board/pwm1=board/fan1_input board/pwm2=board/fan2_input board/pwm3=board/fan3_input
+            MINTEMP=board/pwm1=30 board/pwm2=40 board/pwm3=40
+            MAXTEMP=board/pwm1=75 board/pwm2=85 board/pwm3=85
+            MINSTART=board/pwm1=100 board/pwm2=100 board/pwm3=100
+            MINSTOP=board/pwm1=77 board/pwm2=30 board/pwm3=30
+            MINPWM=board/pwm1=77 board/pwm2=30 board/pwm3=30
+            MAXPWM=board/pwm1=255 board/pwm2=255 board/pwm3=255
+            AVERAGE=board/pwm1=1 board/pwm2=1 board/pwm3=1
           '';
         };
+      };
+
+      systemd.services.fancontrol.serviceConfig = {
+        ExecStart = lib.mkForce fancontrol;
+        RuntimeDirectory = "fancontrol";
       };
       local.hyprland.monitors = [
         {
