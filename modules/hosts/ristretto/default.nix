@@ -5,6 +5,7 @@
     update = {
       role = "workstation";
       ssh = "ristretto";
+      check = "ristretto-check";
     };
   };
 

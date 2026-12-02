@@ -234,9 +234,14 @@ func (a *App) probe(ctx context.Context, log io.Writer, rev, name string, t Targ
 		p.Error = name + " has no ssh alias"
 		return p
 	}
-	remote, err := a.probeRemote(ctx, log, string(t.SSH))
+	alias := t.SSH
+	if t.Check != "" {
+		alias = t.Check
+	}
+	remote, err := a.probeRemote(ctx, log, string(alias))
 	if err != nil {
-		p.Offline = true
+		p.Asleep = t.Check != ""
+		p.Offline = !p.Asleep
 		return p
 	}
 	p.Current = remote.Current
@@ -364,8 +369,16 @@ func (a *App) Start(ctx context.Context, action string, args []string) error {
 			return err
 		}
 		unit, command, why = "fleet-"+args[0], []string{action, args[0]}, "Restarting "+args[0]
+	case actionWake:
+		if len(args) != 1 {
+			return errors.New("wake needs a host")
+		}
+		if err := canWake(st, args[0]); err != nil {
+			return err
+		}
+		unit, command = "fleet-"+args[0], []string{action, args[0]}
 	default:
-		return fmt.Errorf("unknown action %q; use plan, apply, restart or refresh", action)
+		return fmt.Errorf("unknown action %q; use plan, apply, restart, wake or refresh", action)
 	}
 	release, err := a.Store.TryRunLock()
 	if errors.Is(err, errBusy) {

@@ -206,6 +206,10 @@ Singleton {
         root.run("restart", name, ["start", "restart", name]);
     }
 
+    function wake(name) {
+        root.run("wake", name, ["start", "wake", name]);
+    }
+
     function cancel(name) {
         root.run("cancel", name, ["cancel", name]);
     }

@@ -19,12 +19,14 @@ const (
 	stateCurrent = "current"
 	stateBehind  = "behind"
 	stateOffline = "offline"
+	stateAsleep  = "asleep"
 	stateUnknown = "unknown"
 
 	actionPlan    = "plan"
 	actionApply   = "apply"
 	actionRefresh = "refresh"
 	actionRestart = "restart"
+	actionWake    = "wake"
 
 	stepEvaluating = "evaluating"
 	stepBuilding   = "building"
@@ -39,6 +41,7 @@ const (
 	stepRolling    = "rolling-back"
 	stepRestarting = "restarting"
 	stepSettling   = "settling"
+	stepWaking     = "waking"
 	stepQueued     = "queued"
 	stepDone       = "done"
 	stepFailed     = "failed"
@@ -145,6 +148,7 @@ type Target struct {
 	Platform      string     `json:"platform"`
 	System        string     `json:"system"`
 	SSH           NullString `json:"ssh"`
+	Check         NullString `json:"check"`
 	BuildOnTarget bool       `json:"buildOnTarget"`
 	Cluster       NullString `json:"cluster"`
 	Attribute     string     `json:"attribute"`

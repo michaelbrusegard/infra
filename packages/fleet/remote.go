@@ -22,6 +22,8 @@ const (
 	helperTimeout  = 30 * time.Minute
 	settleDeadline = 10 * time.Minute
 	rebootDeadline = 15 * time.Minute
+	wakeTimeout    = 3 * time.Minute
+	wakeConnect    = "150"
 	lockLifetime   = "6h"
 	sudo           = "sudo"
 	nixStoreRoot   = ".fleet-plan"
@@ -29,6 +31,10 @@ const (
 
 func freshArgs(alias string, remote ...string) []string {
 	return append([]string{"-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-o", "ControlMaster=no", "-o", "ControlPath=none", alias}, remote...)
+}
+
+func wakeArgs(alias string) []string {
+	return []string{"-o", "BatchMode=yes", "-o", "ConnectTimeout=" + wakeConnect, "-o", "ControlMaster=no", "-o", "ControlPath=none", alias, "true"}
 }
 
 func (a *App) ssh(ctx context.Context, log io.Writer, alias string, args ...string) (string, error) {

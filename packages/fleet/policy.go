@@ -15,6 +15,7 @@ type Probe struct {
 	Current      string
 	Target       string
 	Offline      bool
+	Asleep       bool
 	Error        string
 	RebootNeeded bool
 	LockedBy     string
@@ -63,6 +64,9 @@ func reachable(hosts []*Host) error {
 		}
 		if h.State == stateOffline {
 			return fmt.Errorf("%s is offline", h.Name)
+		}
+		if h.State == stateAsleep {
+			return fmt.Errorf("%s is asleep; wake it first", h.Name)
 		}
 	}
 	return nil
@@ -161,6 +165,20 @@ func canRestart(s Status, name string) error {
 	return nil
 }
 
+func canWake(s Status, name string) error {
+	hosts, err := managed(&s, name)
+	if err != nil {
+		return err
+	}
+	if err := idle(s); err != nil {
+		return err
+	}
+	if len(hosts) != 1 || hosts[0].State != stateAsleep {
+		return fmt.Errorf("%s is not asleep", name)
+	}
+	return nil
+}
+
 func canCancel(s Status, name string) error {
 	if _, err := managed(&s, name); err != nil {
 		return err
@@ -188,6 +206,8 @@ func activeRun(units string) string {
 
 func stateOf(p Probe) string {
 	switch {
+	case p.Asleep:
+		return stateAsleep
 	case p.Offline:
 		return stateOffline
 	case p.Target == "" || p.Current == "":

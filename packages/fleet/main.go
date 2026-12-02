@@ -31,7 +31,8 @@ const usage = `usage: fleet <command>
                                 (a cluster's planned targets, comma-joined in node order)
   restart <name>                restart a server, router, or a cluster one node at a time
   start refresh                 run a refresh detached, as a systemd user unit
-  start plan|apply|restart ...  likewise for plan, apply and restart
+  wake <name>                   wake a machine that sleeps until something connects
+  start plan|apply|restart ...  likewise for plan, apply, restart and wake
   cancel <name>                 drop the plans of a host or cluster
   reboot                        restart this machine unless a switch is running here
 `
@@ -227,9 +228,15 @@ func dispatch(ctx context.Context, args []string) error {
 			return err
 		}
 		return a.Locked(func() error { return a.Restart(ctx, name) })
+	case actionWake:
+		name, err := host(args)
+		if err != nil {
+			return err
+		}
+		return a.Locked(func() error { return a.Wake(ctx, name) })
 	case "start":
 		if len(args) == 0 {
-			return usageError("usage: fleet start <plan|apply|refresh> [host [rev target]]")
+			return usageError("usage: fleet start <plan|apply|restart|wake|refresh> [host [rev target]]")
 		}
 		return a.Start(ctx, args[0], args[1:])
 	case "reboot":

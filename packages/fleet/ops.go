@@ -455,3 +455,33 @@ func (a *App) unchanged(ctx context.Context, log io.Writer, rev, target string, 
 	}
 	return nil
 }
+
+func (a *App) Wake(ctx context.Context, name string) error {
+	j, err := a.begin(name, actionWake, stepWaking, func(s Status) error { return canWake(s, name) }, func(*Host) bool { return true })
+	if err != nil {
+		return err
+	}
+	defer func() { _ = j.log.Close() }()
+	node := j.nodes[0]
+	t := j.inv[node]
+	_, err = a.runFor(ctx, wakeTimeout, Command{Name: "ssh", Args: wakeArgs(string(t.SSH)), Log: j.log})
+	if err == nil {
+		var p remoteProbe
+		if p, err = a.probeRemote(ctx, j.log, string(t.Check)); err == nil {
+			err = a.onHost(node, func(_ *Status, h *Host) {
+				h.Current = NullString(p.Current)
+				h.State = stateOf(Probe{Current: p.Current, Target: string(h.Target)})
+				h.RebootNeeded = p.rebootNeeded()
+				h.Attention = NullString(p.attention())
+				if holder := p.lockedBy(); holder != a.Hostname {
+					h.LockedBy = NullString(holder)
+				}
+			})
+		}
+	}
+	if err != nil {
+		logf(j.log, "wake failed: %v\n", err)
+	}
+	a.finishNode(node, err)
+	return errors.Join(err, a.end(j, err))
+}

@@ -95,6 +95,7 @@ let
         "deploy-${name}"
       else
         null;
+    inherit (host.update) check;
     buildOnTarget = host.deploy != null && host.deploy.buildOnTarget;
     cluster = if host.update.role == "cluster" then host.configuration else null;
     attribute = attribute name host;
@@ -155,6 +156,13 @@ in
                       ];
                     };
                     ssh = mkOption {
+                      type = types.nullOr types.str;
+                      default = null;
+                    };
+                    # For a machine whose ssh alias wakes it: the bar's
+                    # regular checks connect through this one instead, so
+                    # they never wake it, and waking it stays a click.
+                    check = mkOption {
                       type = types.nullOr types.str;
                       default = null;
                     };

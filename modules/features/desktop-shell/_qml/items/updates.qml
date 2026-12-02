@@ -20,6 +20,7 @@ BarItem {
             activating: "Activating",
             checking: "Checking",
             restarting: "Restarting",
+            waking: "Waking",
             settling: "Settling",
             queued: "Queued"
         })
@@ -565,6 +566,8 @@ BarItem {
                 return "failed";
             if (Fleet.finished === host.name)
                 return "done";
+            if (host.state === "asleep")
+                return "asleep";
             if (plan)
                 return "ready";
             // Another machine restarts once there is nothing left to apply.
@@ -574,7 +577,7 @@ BarItem {
                 return "behind";
             return "current";
         }
-        readonly property bool working: ["starting", "plan", "apply", "restarting"].includes(phase)
+        readonly property bool working: ["starting", "plan", "apply", "restarting", "wake"].includes(phase)
         readonly property bool blocked: Fleet.busy && Fleet.running !== host.name && Fleet.pending !== host.name
         readonly property string lockedBy: host.lockedBy ?? ""
         // A switch that failed and could not switch back either leaves the
@@ -593,10 +596,10 @@ BarItem {
             const away = nodes.filter(n => n.state === "offline").map(n => n.name);
             return away.length > 0 && phase !== "offline" ? away.join(" and ") + " offline" : "";
         }
-        readonly property bool hasButton: ["behind", "ready", "failed", "restart"].includes(phase)
+        readonly property bool hasButton: ["behind", "ready", "failed", "restart", "asleep"].includes(phase)
         // What Retry does after a failure: the same action again, except an
         // apply whose plan is gone, which plans again.
-        readonly property string retry: host.run?.action === "restart" ? "restart" : host.run?.action === "apply" && plan ? "apply" : "plan"
+        readonly property string retry: ["restart", "wake"].includes(host.run?.action) ? host.run.action : host.run?.action === "apply" && plan ? "apply" : "plan"
         property bool armed: false
         readonly property var planned: nodes.filter(n => n.plan)
         // A failed row keeps its plans in view, since Retry applies them.
@@ -646,6 +649,8 @@ BarItem {
                 return host.local ? ["evaluating", "waiting", "activating", "checking"] : ["locking", "switching", "confirming", "checking"];
             case "restart":
                 return ["locking", "restarting", "settling"];
+            case "wake":
+                return ["waking"];
             }
             return ["evaluating", "building", "copying", "diffing"];
         }
@@ -672,7 +677,8 @@ BarItem {
                 return ({
                         cancel: "dropping the plan",
                         apply: "starting the update",
-                        restart: "starting the restart"
+                        restart: "starting the restart",
+                        wake: "waking it up"
                     })[Fleet.pendingAction] ?? "planning the update";
             case "plan":
                 return during("planning the update");
@@ -680,8 +686,15 @@ BarItem {
                 return during("updating");
             case "restarting":
                 return during("restarting");
+            case "wake":
+                return during("waking it up, which can take a couple of minutes");
+            case "asleep":
+                return "asleep";
             case "failed":
-                return (cluster && host.run?.node ? host.run.node + ": " : "") + (message || (host.run?.action === "restart" ? "the restart failed" : "the update failed"));
+                return (cluster && host.run?.node ? host.run.node + ": " : "") + (message || ({
+                            restart: "the restart failed",
+                            wake: "it did not wake up"
+                        })[host.run?.action] || "the update failed");
             case "done":
                 return Fleet.finishedAction === "restart" ? "restarted" : "updated";
             case "ready":
@@ -823,10 +836,13 @@ BarItem {
                         return row.retry === "plan" ? "Plan again" : "Retry";
                     case "restart":
                         return row.armed ? "Click again to restart" : row.cluster ? "Restart one at a time" : "Restart";
+                    case "asleep":
+                        return "Wake";
                     case "starting":
                     case "plan":
                     case "apply":
                     case "restarting":
+                    case "wake":
                         return root.stepText(row.host);
                     }
                     return "";
@@ -836,6 +852,7 @@ BarItem {
                 tint: {
                     switch (row.phase) {
                     case "behind":
+                    case "asleep":
                         return Theme.accent;
                     case "ready":
                         return Theme.black;
@@ -851,6 +868,7 @@ BarItem {
                 fill: {
                     switch (row.phase) {
                     case "behind":
+                    case "asleep":
                         return Qt.alpha(Theme.accent, 0.16);
                     case "ready":
                         return Theme.accent;
@@ -871,8 +889,13 @@ BarItem {
                     case "ready":
                         Fleet.apply(row.host.name);
                         break;
+                    case "asleep":
+                        Fleet.wake(row.host.name);
+                        break;
                     case "failed":
-                        if (row.retry === "restart")
+                        if (row.retry === "wake")
+                            Fleet.wake(row.host.name);
+                        else if (row.retry === "restart")
                             Fleet.restart(row.host.name);
                         else if (row.retry === "apply")
                             Fleet.apply(row.host.name);
