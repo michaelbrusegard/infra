@@ -29,6 +29,11 @@ Singleton {
     property string pendingAction: ""
     property string pendingSnapshot: ""
     property bool refreshAsked: false
+    // fleet runs one thing at a time and turns away a command started while
+    // a check runs, so a click during a check waits here for it to finish.
+    property var queued: null
+    // Why fleet turned down the last command, shown in that machine's row.
+    property var refused: null
 
     // A host or cluster whose update or restart just finished, while its
     // check mark shows.
@@ -37,7 +42,7 @@ Singleton {
     property var wasApplying: ({})
 
     readonly property bool busy: running !== "" || pending !== ""
-    readonly property bool refreshing: refreshAsked || hosts.some(h => live(h) && h.run.action === "refresh")
+    readonly property bool refreshing: refreshAsked || (status?.refreshing ?? false)
     readonly property int behind: units.filter(u => u.state === "behind" || u.plan).length
     readonly property var active: units.find(u => u.name === pending || live(u) && u.run.action !== "refresh") ?? null
     readonly property var failed: units.find(u => isFailed(u) || u.attention) ?? null
@@ -174,18 +179,44 @@ Singleton {
         if (root.refreshAsked && next.checkedAt !== root.checkedAt)
             root.refreshAsked = false;
         root.status = next;
-        if (root.pending !== "" && root.snapshot(root.pending) !== root.pendingSnapshot)
+        if (root.pending !== "" && root.queued === null && root.snapshot(root.pending) !== root.pendingSnapshot)
             root.pending = "";
     }
 
     function run(action, name, command) {
-        if (!root.enabled)
+        if (!root.enabled || starter.running)
             return;
+        root.refused = null;
         root.pending = name;
         root.pendingAction = action;
+        if (root.refreshing && action !== "cancel") {
+            root.queued = {
+                action: action,
+                name: name
+            };
+            return;
+        }
         root.pendingSnapshot = root.snapshot(name);
         giveUp.restart();
-        Quickshell.execDetached([Config.fleet].concat(command));
+        starter.target = name;
+        starter.command = [Config.fleet].concat(command);
+        starter.running = true;
+    }
+
+    // The queued click runs against what the check found: an apply whose
+    // plan the check dropped does nothing, and the row says why.
+    onRefreshingChanged: if (!refreshing && queued !== null) {
+        const q = queued;
+        queued = null;
+        pending = "";
+        if (q.action === "plan")
+            plan(q.name);
+        else if (q.action === "apply")
+            apply(q.name);
+        else if (q.action === "restart")
+            restart(q.name);
+        else if (q.action === "wake")
+            wake(q.name);
     }
 
     function plan(name) {
@@ -232,6 +263,27 @@ Singleton {
 
     function reboot() {
         Quickshell.execDetached([Config.fleet, "reboot"]);
+    }
+
+    Process {
+        id: starter
+
+        property string target: ""
+
+        stderr: StdioCollector {
+            id: why
+        }
+        onExited: code => {
+            if (code === 0)
+                return;
+            const line = why.text.split("\n").find(l => l.startsWith("fleet: ")) ?? "";
+            root.refused = {
+                name: starter.target,
+                text: line.replace(/^fleet: /, "") || "fleet exited with " + code
+            };
+            if (root.pending === starter.target)
+                root.pending = "";
+        }
     }
 
     FileView {

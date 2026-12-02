@@ -41,6 +41,8 @@ BarItem {
     property string face: ""
 
     function stepText(unit) {
+        if (Fleet.queued?.name === unit.name)
+            return "Queued";
         if (Fleet.pending === unit.name)
             return Fleet.pendingAction === "cancel" ? "Cancelling" : "Starting";
         return root.steps[unit.run?.step] ?? "Working";
@@ -579,6 +581,7 @@ BarItem {
         }
         readonly property bool working: ["starting", "plan", "apply", "restarting", "wake"].includes(phase)
         readonly property bool blocked: Fleet.busy && Fleet.running !== host.name && Fleet.pending !== host.name
+        readonly property string refused: Fleet.refused?.name === host.name ? Fleet.refused.text : ""
         readonly property string lockedBy: host.lockedBy ?? ""
         // A switch that failed and could not switch back either leaves the
         // machine for a person to look at before anything else runs on it.
@@ -668,12 +671,16 @@ BarItem {
         onStepValueChanged: held = stepValue
 
         readonly property string line: {
+            if (refused !== "" && !working)
+                return refused;
             const message = host.run?.message ?? "";
             const during = (fallback => where !== "" ? where + (message ? "  ·  " + message : "") : message || fallback);
             switch (phase) {
             case "offline":
                 return "offline";
             case "starting":
+                if (Fleet.queued?.name === host.name)
+                    return "waiting for the check to finish";
                 return ({
                         cancel: "dropping the plan",
                         apply: "starting the update",
@@ -715,7 +722,7 @@ BarItem {
             return "current";
         }
         readonly property color lineColor: {
-            if (attention !== "")
+            if (attention !== "" || refused !== "" && !working)
                 return Theme.red;
             if (stop !== "" && !working)
                 return Theme.subtext;

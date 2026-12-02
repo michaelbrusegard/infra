@@ -8,7 +8,10 @@ import (
 	"time"
 )
 
-var errInterrupted = errors.New("interrupted before it finished")
+var (
+	errInterrupted = errors.New("interrupted before it finished")
+	errPlanStale   = errors.New("main moved since this plan; plan again")
+)
 
 type Probe struct {
 	Local        bool
@@ -253,8 +256,14 @@ func mergeRefresh(old Status, rev string, inventory map[string]Target, probes ma
 		}
 		if prev := old.host(name); prev != nil {
 			h.Run = prev.Run
-			if planMatches(prev.Plan, rev, p.Target) {
+			switch {
+			case planMatches(prev.Plan, rev, p.Target):
 				h.Plan = prev.Plan
+			case prev.Plan != nil && h.State == stateBehind && !h.Run.active():
+				h.Run = startRun(actionPlan, stepFailed, now)
+				finish(h.Run, errPlanStale, now)
+			case h.Run.failed() && h.State == stateCurrent && !h.RebootNeeded:
+				h.Run = nil
 			}
 		}
 		merged.Hosts = append(merged.Hosts, h)
@@ -280,14 +289,16 @@ func finish(r *Run, err error, now time.Time) {
 }
 
 func markRefreshing(s *Status, now time.Time) {
+	s.Refreshing = true
 	for i := range s.Hosts {
-		if !s.Hosts[i].Run.active() {
+		if run := s.Hosts[i].Run; !run.active() && !run.failed() {
 			s.Hosts[i].Run = startRun(actionRefresh, stepEvaluating, now)
 		}
 	}
 }
 
 func finishRefreshing(s *Status, failure error, now time.Time) {
+	s.Refreshing = false
 	for i := range s.Hosts {
 		h := &s.Hosts[i]
 		if !h.Run.active() || h.Run.Action != actionRefresh {
@@ -302,8 +313,9 @@ func finishRefreshing(s *Status, failure error, now time.Time) {
 }
 
 func settle(s *Status, now time.Time) bool {
-	changed := s.Running != ""
+	changed := s.Running != "" || s.Refreshing
 	s.Running = ""
+	s.Refreshing = false
 	for i := range s.Hosts {
 		if s.Hosts[i].Run.active() {
 			finish(s.Hosts[i].Run, errInterrupted, now)

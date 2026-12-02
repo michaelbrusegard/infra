@@ -93,6 +93,7 @@ type Status struct {
 	Rev        NullString `json:"rev"`
 	Error      NullString `json:"error"`
 	Running    NullString `json:"running"`
+	Refreshing bool       `json:"refreshing"`
 	Controller string     `json:"controller"`
 	Hosts      []Host     `json:"hosts"`
 }
@@ -142,6 +143,10 @@ type Run struct {
 }
 
 func (r *Run) active() bool { return r != nil && r.FinishedAt.IsZero() }
+
+func (r *Run) failed() bool {
+	return r != nil && r.Action != actionRefresh && r.OK != nil && !*r.OK
+}
 
 type Target struct {
 	Role          string     `json:"role"`

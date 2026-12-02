@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -156,10 +157,32 @@ func TestMergeRefresh(t *testing.T) {
 			wantPlan: true,
 		},
 		{
-			name:   "plan dropped when rev moved",
+			name:   "plan dropped when rev moved, and the row says so",
 			old:    statusWith(revA, "", withPlan(behindHost(), newSys)),
 			rev:    revB,
 			probes: map[string]Probe{"forte": {Local: true, Current: oldSys, Target: newSys}},
+			check: func(t *testing.T, s Status) {
+				forte := s.host("forte")
+				if forte.Plan != nil || !forte.Run.failed() || forte.Run.Action != actionPlan || forte.Run.Message != errPlanStale.Error() {
+					t.Fatalf("forte = %+v run %+v", forte, forte.Run)
+				}
+			},
+		},
+		{
+			name: "failure cleared once the host is current",
+			old: func() Status {
+				h := behindHost()
+				h.Run = startRun(actionApply, stepSwitching, now)
+				finish(h.Run, errors.New("boom"), now)
+				return statusWith(revA, "", h)
+			}(),
+			rev:    revA,
+			probes: map[string]Probe{"forte": {Local: true, Current: newSys, Target: newSys}},
+			check: func(t *testing.T, s Status) {
+				if r := s.host("forte").Run; r != nil {
+					t.Fatalf("run = %+v", r)
+				}
+			},
 		},
 		{
 			name:   "plan dropped when target moved",
@@ -226,7 +249,13 @@ func TestRefreshRuns(t *testing.T) {
 	if s.host("forte").Run.Action != actionApply || s.host("lungo").Run.Action != actionRefresh {
 		t.Fatalf("mark = %+v", s.Hosts)
 	}
+	if !s.Refreshing {
+		t.Fatal("status does not say it is refreshing")
+	}
 	finishRefreshing(&s, nil, now)
+	if s.Refreshing {
+		t.Fatal("status still says it is refreshing")
+	}
 	if s.host("forte").Run.active() == false {
 		t.Fatal("refresh finished another host's apply")
 	}
@@ -261,7 +290,7 @@ func TestStatusJSON(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := `{"checkedAt":"2026-11-29T21:00:00Z","rev":"` + revA + `","error":null,"running":null,"controller":"","hosts":[` +
+	want := `{"checkedAt":"2026-11-29T21:00:00Z","rev":"` + revA + `","error":null,"running":null,"refreshing":false,"controller":"","hosts":[` +
 		`{"name":"forte","role":"workstation","platform":"","local":true,"cluster":null,"lockedBy":null,"attention":null,"state":"behind","current":"` + oldSys + `","target":"` + newSys + `","error":null,` +
 		`"plan":{"rev":"` + revA + `","target":"` + newSys + `","packages":0,"added":1,"removed":0,"addedNames":["foo"],"removedNames":[],"kernel":false,"changes":[{"name":"netbird","from":"0.62.1","to":"0.63.0"}]},` +
 		`"run":{"action":"plan","step":"done","message":"","startedAt":"2026-11-29T21:00:00Z","finishedAt":"2026-11-29T21:00:00Z","ok":true},"rebootNeeded":false},` +
@@ -289,5 +318,17 @@ func checkErr(t *testing.T, err error, want string) {
 	}
 	if err == nil || !strings.Contains(err.Error(), want) {
 		t.Fatalf("error = %v, want it to mention %q", err, want)
+	}
+}
+
+func TestRefreshKeepsAFailure(t *testing.T) {
+	h := behindHost()
+	h.Run = startRun(actionApply, stepSwitching, now)
+	finish(h.Run, errors.New("boom"), now)
+	s := statusWith(revA, "", h)
+	markRefreshing(&s, now)
+	finishRefreshing(&s, nil, now)
+	if r := s.host("forte").Run; r.Action != actionApply || r.Message != "boom" {
+		t.Fatalf("run = %+v", r)
 	}
 }
