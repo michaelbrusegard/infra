@@ -12,7 +12,9 @@ in
       style = "round";
       active_color = argb border.active;
       inactive_color = argb border.inactive;
-      width = 1.0 * border.width;
+      # JankyBorders centres its stroke on the window's edge and the window
+      # covers the inner half, while Hyprland draws the whole border outside.
+      width = 2.0 * border.width;
     };
   };
 }
