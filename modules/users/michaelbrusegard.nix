@@ -8,7 +8,10 @@
       ...
     }:
     {
-      imports = [ inputs.self.modules.nixos.codex ];
+      imports = with inputs.self.modules.nixos; [
+        codex
+        t3code
+      ];
 
       users.users.michaelbrusegard = {
         isNormalUser = true;
@@ -38,7 +41,10 @@
       ...
     }:
     {
-      imports = [ inputs.self.modules.darwin.codex ];
+      imports = with inputs.self.modules.darwin; [
+        codex
+        t3code
+      ];
 
       # nix-darwin applies the shell only to accounts it owns. Setup Assistant
       # created this one as uid 501; listing it here hands it over, and taking

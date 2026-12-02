@@ -1,6 +1,3 @@
-let
-  palette = import ../theme/_palette.nix;
-in
 {
   flake.modules.homeManager.ai =
     {
@@ -156,75 +153,6 @@ in
           label = "Kimi K3.1 Pro";
         }
       ];
-      # T3 only lists custom Claude models that declare capabilities, and passes
-      # effort through only when the model offers it.
-      t3ClaudeCustomModels = map (entry: {
-        slug = entry.model;
-        name = entry.label;
-        capabilities.optionDescriptors = [
-          {
-            id = "effort";
-            label = "Reasoning";
-            type = "select";
-            options = [
-              {
-                id = "low";
-                label = "Low";
-              }
-              {
-                id = "medium";
-                label = "Medium";
-              }
-              {
-                id = "high";
-                label = "High";
-                isDefault = true;
-              }
-              {
-                id = "xhigh";
-                label = "Extra High";
-              }
-              {
-                id = "max";
-                label = "Max";
-              }
-            ];
-          }
-        ];
-      }) claudeGatewayModels;
-      # T3 has no Catppuccin theme of its own. It derives the rest of the
-      # palette from canvas and accent.
-      t3Theme = {
-        id = "catppuccin-${palette.flavor}";
-        file = pkgs.writeText "t3-theme.json" (
-          builtins.toJSON (
-            with palette.colors;
-            {
-              version = 1;
-              name = "Catppuccin ${lib.toSentenceCase palette.flavor}";
-              appearance = "dark";
-              canvas = base;
-              accent = palette.colors.${palette.accent};
-              colors = {
-                chrome = mantle;
-                sidebar = mantle;
-                surfaceRaised = surface0;
-                inherit text;
-                textMuted = subtext0;
-                border = surface0;
-                accentForeground = base;
-                error = red;
-                warning = yellow;
-                codeBackground = mantle;
-                terminalBackground = base;
-                terminalForeground = text;
-                terminalCursor = rosewater;
-                terminalSelection = surface2;
-              };
-            }
-          )
-        );
-      };
       # In the environment as well as settings.json, so Claude Code reaches the
       # gateway when a caller skips the settings: Vicinae runs it with
       # `--setting-sources ""`.
@@ -274,78 +202,6 @@ in
           (_: {
             inherit (package) version;
           });
-      # Desktop apps own their localhost servers; expose only their default ports
-      # on NetBird without starting a second daemon or exposing LAN interfaces.
-      agentUiPorts = {
-        t3code = 3773;
-      };
-      netbirdCli =
-        if pkgs.stdenv.hostPlatform.isDarwin then
-          "/opt/homebrew/bin/netbird"
-        else
-          "/run/current-system/sw/bin/netbird";
-      netbirdForwarders = lib.mapAttrs (
-        name: port:
-        pkgs.writeShellApplication {
-          name = "${name}-netbird-forward";
-          runtimeInputs = [
-            pkgs.jq
-            pkgs.nmap
-          ];
-          text = ''
-            # Give the background listener its own process group so its connection
-            # workers cannot retain the listening socket after a restart.
-            set -m
-
-            # Tailscale also hands out 100.64.0.0/10 addresses, so ask the daemon
-            # rather than guessing from interface addresses. Use the system CLI:
-            # NixOS's wrapper knows the client's socket path.
-            get_netbird_ip() {
-              ${netbirdCli} status --json 2>/dev/null \
-                | jq -r '.netbirdIp // empty | split("/")[0] // empty' || true
-            }
-
-            forward_pid=""
-
-            stop_forwarder() {
-              if [ -n "$forward_pid" ]; then
-                kill -- "-$forward_pid" 2>/dev/null || true
-                wait "$forward_pid" 2>/dev/null || true
-              fi
-              forward_pid=""
-            }
-
-            trap stop_forwarder EXIT
-            trap 'exit 0' INT TERM
-
-            while true; do
-              netbird_ip=$(get_netbird_ip)
-
-              if [ -z "$netbird_ip" ]; then
-                sleep 5
-                continue
-              fi
-
-              echo "Forwarding $netbird_ip:${toString port} to 127.0.0.1:${toString port}"
-              ncat -4 --listen --keep-open "$netbird_ip" ${toString port} \
-                --sh-exec "ncat -4 127.0.0.1 ${toString port}" &
-              forward_pid=$!
-
-              while kill -0 "$forward_pid" 2>/dev/null; do
-                sleep 5
-                current_ip=$(get_netbird_ip)
-                if [ "$current_ip" != "$netbird_ip" ]; then
-                  echo "NetBird address changed from $netbird_ip to ''${current_ip:-unavailable}"
-                  break
-                fi
-              done
-
-              stop_forwarder
-              sleep 5
-            done
-          '';
-        }
-      ) agentUiPorts;
     in
     {
       imports = [
@@ -359,11 +215,10 @@ in
       ];
 
       programs = {
-        # T3 and Loc create fresh worktrees for threads; trust their project
+        # Loc creates fresh worktrees for threads; trust their project
         # environments so the direnv-wrapped agents can start inside them.
         direnv.config.whitelist.prefix = lib.optionals (!isWsl) (
           [
-            "${config.home.homeDirectory}/.t3/worktrees"
             "${config.home.homeDirectory}/.local/share/loc"
           ]
           # Loc keeps its thread worktrees in Application Support on macOS.
@@ -431,6 +286,16 @@ in
           context.AGENTS = agentInstructions;
         };
 
+        t3code.package = pkgs.t3code.override {
+          # Preserve project environments instead of using unwrapped providers.
+          claude-code = config.programs.claude-code.finalPackage;
+          codex = config.programs.codex.package;
+          opencode = config.programs.opencode.package;
+          pi-coding-agent = direnvWrapped pkgs.pi-coding-agent "pi";
+          gh = config.programs.gh.package;
+          backendPort = 3773;
+        };
+
         claude-code = {
           enable = true;
           package = direnvWrapped claudeWithGateway "claude";
@@ -462,27 +327,7 @@ in
         packages = [
           (direnvWrapped pkgs.pi-coding-agent "pi")
           pkgs.slack-cli
-        ]
-        ++ lib.optionals (!isWsl) (
-          with pkgs;
-          [
-            (t3code.override {
-              # Preserve project environments instead of using unwrapped providers.
-              claude-code = config.programs.claude-code.finalPackage;
-              codex = config.programs.codex.package;
-              opencode = config.programs.opencode.package;
-              pi-coding-agent = direnvWrapped pkgs.pi-coding-agent "pi";
-              gh = config.programs.gh.package;
-              backendPort = agentUiPorts.t3code;
-            })
-          ]
-        );
-
-        # Opening the macOS app bundle skips the t3code wrapper, but T3 also reads
-        # this telemetry opt-out from the login shell.
-        sessionVariables = lib.mkIf (!isWsl) {
-          T3CODE_TELEMETRY_ENABLED = "false";
-        };
+        ];
 
         file = {
           # Claude writes this file itself, so replace its mutable copy when
@@ -546,63 +391,6 @@ in
 
           rm -f "$temp_file"
         '';
-
-        # T3 owns its settings file, so replace only the gateway models and keep
-        # any custom models added in the app. T3 applies a default theme once
-        # each time it is set, so one picked in the app stays until it changes here.
-        activation.t3codeConfig = lib.mkIf (!isWsl) (
-          lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-            config_file="$HOME/.t3/userdata/settings.json"
-            config_dir=$(dirname "$config_file")
-            temp_file=$(mktemp)
-
-            # T3 skips symlinked theme files, so this is a copy.
-            theme_file="$config_dir/themes/${t3Theme.id}.json"
-            if ! cmp -s ${t3Theme.file} "$theme_file"; then
-              $DRY_RUN_CMD install -D -m 0644 ${t3Theme.file} "$theme_file"
-            fi
-
-            { [ -f "$config_file" ] && cat "$config_file" || echo '{}'; } | ${lib.getExe pkgs.jq} \
-              --argjson models '${builtins.toJSON t3ClaudeCustomModels}' \
-              --arg theme ${t3Theme.id} \
-              --arg now "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '
-              ($models | map(.slug)) as $slugs
-              | .providerInstances.claudeAgent = (
-                  (.providerInstances.claudeAgent // {driver: "claudeAgent"})
-                  | .config.customModels = (
-                      [(.config.customModels // [])[]
-                        | select((if type == "string" then . else .slug end) as $slug
-                            | $slugs | index($slug) | not)]
-                      + $models
-                    )
-                )
-              | if .defaultTheme == $theme then . else
-                  .defaultTheme = $theme | .defaultThemeSetAt = $now
-                end
-            ' > "$temp_file"
-
-            if [ ! -f "$config_file" ] || ! cmp -s "$temp_file" "$config_file"; then
-              $DRY_RUN_CMD mkdir -p "$config_dir"
-              $DRY_RUN_CMD install -m 0600 "$temp_file" "$config_file"
-            fi
-
-            # The snapshot shortcut is the same on every machine. macOS reads
-            # the keys itself from this setting; Hyprland holds the bind on
-            # Linux and has to agree with it. The fonts are the desktop's.
-            client_file="$config_dir/client-settings.json"
-            client='.snapShotShortcut = {kind: "both-shift-keys"}
-              | .fontFamilySans = "Geist" | .fontFamilyComposer = "Geist"
-              | .fontFamilyCode = "GeistMono Nerd Font" | .fontFamilyTerminal = "GeistMono Nerd Font"'
-            if ! { [ -f "$client_file" ] && ${lib.getExe pkgs.jq} -e "(. | $client) == ." "$client_file" >/dev/null 2>&1; }; then
-              { [ -f "$client_file" ] && cat "$client_file" || echo '{}'; } | ${lib.getExe pkgs.jq} -c \
-                "$client" > "$temp_file"
-              $DRY_RUN_CMD mkdir -p "$config_dir"
-              $DRY_RUN_CMD install -m 0600 "$temp_file" "$client_file"
-            fi
-
-            rm -f "$temp_file"
-          ''
-        );
       }
       // lib.optionalAttrs (homePersistenceRoot != null) {
         persistence.${homePersistenceRoot} = {
@@ -620,8 +408,6 @@ in
           ]
           ++ lib.optionals (!isWsl) [
             ".config/Codex"
-            ".config/t3code-v2"
-            ".t3"
             ".local/share/loc"
             ".local/state/loc"
           ];
@@ -630,39 +416,5 @@ in
           ];
         };
       };
-
-      launchd.agents = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin (
-        lib.mapAttrs' (
-          name: forwarder:
-          lib.nameValuePair "${name}-netbird-forward" {
-            enable = true;
-            config = {
-              ProgramArguments = [ (lib.getExe forwarder) ];
-              RunAtLoad = true;
-              KeepAlive = true;
-              StandardOutPath = "/tmp/${name}-netbird-forward.log";
-              StandardErrorPath = "/tmp/${name}-netbird-forward.log";
-            };
-          }
-        ) netbirdForwarders
-      );
-
-      systemd.user.services = lib.mkIf (pkgs.stdenv.hostPlatform.isLinux && !isWsl) (
-        lib.mapAttrs' (
-          name: forwarder:
-          lib.nameValuePair "${name}-netbird-forward" {
-            Unit = {
-              Description = "Expose ${name} localhost server on NetBird";
-              After = [ "network-online.target" ];
-            };
-            Service = {
-              ExecStart = "${lib.getExe forwarder}";
-              Restart = "always";
-              RestartSec = 5;
-            };
-            Install.WantedBy = [ "default.target" ];
-          }
-        ) netbirdForwarders
-      );
     };
 }
