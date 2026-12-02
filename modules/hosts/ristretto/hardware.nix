@@ -14,8 +14,25 @@
       chips = {
         board = "devices/platform/nct6775.656";
         ec = "devices/platform/asus-ec-sensors";
-        gpu = "devices/pci0000:00/0000:00:03.1/0000:0a:00.0/0000:0b:00.0/0000:0c:00.0";
       };
+      # With no display connected the GPU runtime-suspends, and its sensors
+      # then answer busy instead of waking it, which fancontrol treats as
+      # fatal. A suspended GPU does no work, so it counts as cool.
+      gpuTemp = pkgs.writeShellScript "gpu-temp" ''
+        for hwmon in /sys/class/hwmon/hwmon*; do
+          if [ "$(readlink -f "$hwmon/device")" = /sys/devices/pci0000:00/0000:00:03.1/0000:0a:00.0/0000:0b:00.0/0000:0c:00.0 ]; then
+            if temp=$(cat "$hwmon/temp2_input" 2>/dev/null); then
+              echo "$temp"
+              exit 0
+            fi
+            if [ "$(cat "$hwmon/device/power/runtime_status")" = suspended ]; then
+              echo 30000
+              exit 0
+            fi
+          fi
+        done
+        exit 1
+      '';
       template = pkgs.writeText "fancontrol.conf" config.hardware.fancontrol.config;
       fancontrol = pkgs.writeShellScript "fancontrol" ''
         set -eu
@@ -104,7 +121,7 @@
           # Fan 3 is the two GPU fans at the bottom of the case.
           config = ''
             INTERVAL=10
-            FCTEMPS=board/pwm1=ec/temp3_input board/pwm2=ec/temp2_input board/pwm3=gpu/temp2_input
+            FCTEMPS=board/pwm1=ec/temp3_input board/pwm2=ec/temp2_input board/pwm3=!${gpuTemp}
             FCFANS=board/pwm1=board/fan1_input board/pwm2=board/fan2_input board/pwm3=board/fan3_input
             MINTEMP=board/pwm1=30 board/pwm2=40 board/pwm3=40
             MAXTEMP=board/pwm1=75 board/pwm2=85 board/pwm3=85
