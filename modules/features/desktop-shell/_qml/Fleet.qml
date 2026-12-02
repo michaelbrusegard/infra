@@ -44,7 +44,7 @@ Singleton {
     readonly property bool busy: running !== "" || pending !== ""
     readonly property bool refreshing: refreshAsked || (status?.refreshing ?? false)
     readonly property int behind: units.filter(u => u.state === "behind" || u.plan).length
-    readonly property var active: units.find(u => u.name === pending || live(u) && u.run.action !== "refresh") ?? null
+    readonly property var active: units.find(u => u.name === pending || live(u)) ?? null
     readonly property var failed: units.find(u => isFailed(u) || u.attention) ?? null
     // Only this machine's pending restart takes over the bar. Another's
     // waits in its row: it finishes a kernel update, which is rarely urgent.
@@ -170,7 +170,7 @@ Singleton {
     }
 
     function isFailed(h) {
-        return !!h?.run && h.run.action !== "refresh" && (h.run.step === "failed" || h.run.ok === false);
+        return !!h?.run && (h.run.step === "failed" || h.run.ok === false);
     }
 
     function snapshot(name) {
@@ -203,7 +203,7 @@ Singleton {
     }
 
     function run(action, name, command) {
-        if (!root.enabled || starter.running)
+        if (!root.enabled || starter.running || retry.running)
             return;
         root.refused = null;
         root.pending = name;
@@ -224,6 +224,7 @@ Singleton {
         root.pendingSnapshot = root.snapshot(name);
         giveUp.restart();
         starter.target = name;
+        starter.tries = 0;
         starter.command = [Config.fleet].concat(command);
         starter.running = true;
     }
@@ -290,6 +291,7 @@ Singleton {
         id: starter
 
         property string target: ""
+        property int tries: 0
 
         stderr: StdioCollector {
             id: why
@@ -297,6 +299,13 @@ Singleton {
         onExited: code => {
             if (code === 0)
                 return;
+            // 75 is fleet's "busy". A check that has just finished still
+            // holds the lock for a moment, so the click tries again.
+            if (code === 75 && starter.tries < 10) {
+                starter.tries++;
+                retry.restart();
+                return;
+            }
             const line = why.text.split("\n").find(l => l.startsWith("fleet: ")) ?? "";
             root.refused = {
                 name: starter.target,
@@ -326,12 +335,18 @@ Singleton {
         onTriggered: root.finished = ""
     }
 
+    Timer {
+        id: retry
+
+        interval: 1000
+        onTriggered: starter.running = true
+    }
+
     // A command that never got as far as the file leaves the buttons usable.
     Timer {
         id: giveUp
 
-        // fleet start waits up to 30 s for a check to let go of the lock.
-        interval: 45000
+        interval: 20000
         onTriggered: root.pending = ""
     }
 

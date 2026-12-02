@@ -23,7 +23,6 @@ const (
 	mainRepo      = "git@github.com:michaelbrusegard/infra.git"
 
 	maxEvaluations = 2
-	refreshTail    = 30 * time.Second
 )
 
 var (
@@ -278,7 +277,7 @@ func (a *App) Refresh(ctx context.Context) error {
 	}
 	defer func() { _ = file.Close() }()
 	log := &syncWriter{w: file}
-	if err := a.update(func(s *Status) { markRefreshing(s, a.Now()) }); err != nil {
+	if err := a.update(func(s *Status) { s.Refreshing = true }); err != nil {
 		return err
 	}
 	rev, inv, err := a.inventory(ctx, log)
@@ -286,7 +285,7 @@ func (a *App) Refresh(ctx context.Context) error {
 		_ = a.update(func(s *Status) {
 			s.CheckedAt = at(a.Now())
 			s.Error = NullString(err.Error())
-			finishRefreshing(s, err, a.Now())
+			s.Refreshing = false
 		})
 		return err
 	}
@@ -314,7 +313,6 @@ func (a *App) Refresh(ctx context.Context) error {
 	return errors.Join(pruned, a.update(func(s *Status) {
 		*s = mergeRefresh(*s, rev, inv, probes, a.Now())
 		s.Controller = a.Hostname
-		finishRefreshing(s, nil, a.Now())
 	}))
 }
 
@@ -354,7 +352,7 @@ func (a *App) switchWorkstation(ctx context.Context, log io.Writer, name, target
 }
 
 func (a *App) Start(ctx context.Context, action string, args []string) error {
-	if err := a.awaitRefresh(ctx); err != nil {
+	if err := a.Settle(); err != nil {
 		return err
 	}
 	st, err := a.Store.Load()
@@ -430,25 +428,4 @@ func (a *App) Start(ctx context.Context, action string, args []string) error {
 	run = append(run, command...)
 	_, err = a.Runner.Run(ctx, Command{Name: "systemd-run", Args: run})
 	return err
-}
-
-func (a *App) awaitRefresh(ctx context.Context) error {
-	deadline := a.Now().Add(refreshTail)
-	for {
-		release, err := a.Store.TryRunLock()
-		if err == nil {
-			defer release()
-			return a.update(func(s *Status) { settle(s, a.Now()) })
-		}
-		if !errors.Is(err, errBusy) {
-			return err
-		}
-		st, _ := a.Store.Load()
-		if st.Running != "" || a.Now().After(deadline) {
-			return nil
-		}
-		if err := a.pause(ctx); err != nil {
-			return err
-		}
-	}
 }

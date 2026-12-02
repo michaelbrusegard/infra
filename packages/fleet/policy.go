@@ -257,11 +257,13 @@ func mergeRefresh(old Status, rev string, inventory map[string]Target, probes ma
 			Facts:        p.Facts,
 		}
 		if prev := old.host(name); prev != nil {
-			h.Run = prev.Run
+			if prev.Run == nil || prev.Run.Action != actionRefresh {
+				h.Run = prev.Run
+			}
 			switch {
 			case planMatches(prev.Plan, rev, p.Target):
 				h.Plan = prev.Plan
-			case prev.Plan != nil && h.State == stateBehind && (h.Run == nil || h.Run.Action == actionRefresh):
+			case prev.Plan != nil && h.State == stateBehind && !h.Run.active():
 				h.Run = startRun(actionPlan, stepFailed, now)
 				finish(h.Run, errPlanStale, now)
 			case h.Run.failed() && h.State == stateCurrent && !h.RebootNeeded:
@@ -288,30 +290,6 @@ func finish(r *Run, err error, now time.Time) {
 	}
 	r.Step = stepFailed
 	r.Message = err.Error()
-}
-
-func markRefreshing(s *Status, now time.Time) {
-	s.Refreshing = true
-	for i := range s.Hosts {
-		if run := s.Hosts[i].Run; !run.active() && !run.failed() {
-			s.Hosts[i].Run = startRun(actionRefresh, stepEvaluating, now)
-		}
-	}
-}
-
-func finishRefreshing(s *Status, failure error, now time.Time) {
-	s.Refreshing = false
-	for i := range s.Hosts {
-		h := &s.Hosts[i]
-		if !h.Run.active() || h.Run.Action != actionRefresh {
-			continue
-		}
-		err := failure
-		if err == nil && h.Error != "" {
-			err = fmt.Errorf("%s", h.Error)
-		}
-		finish(h.Run, err, now)
-	}
 }
 
 func settle(s *Status, now time.Time) bool {

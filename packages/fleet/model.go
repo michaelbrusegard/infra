@@ -146,7 +146,7 @@ type Run struct {
 func (r *Run) active() bool { return r != nil && r.FinishedAt.IsZero() }
 
 func (r *Run) failed() bool {
-	return r != nil && r.Action != actionRefresh && r.OK != nil && !*r.OK
+	return r != nil && r.OK != nil && !*r.OK
 }
 
 type Target struct {

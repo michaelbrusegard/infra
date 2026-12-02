@@ -439,16 +439,9 @@ func (a *App) planHelper(ctx context.Context, log io.Writer, name string, t Targ
 		return Plan{}, err
 	}
 	if plan.Rev != string(st.Rev) {
-		logf(log, "%s planned %s, status has %s; refreshing\n", name, plan.Rev, st.Rev)
-		if err := a.Refresh(ctx); err != nil {
-			return Plan{}, err
-		}
-		if st, err = a.Store.Load(); err != nil {
-			return Plan{}, err
-		}
+		return Plan{}, errors.New("main moved while planning; plan again")
 	}
-	h := st.host(name)
-	if h == nil || !planMatches(&plan, string(st.Rev), string(h.Target)) {
+	if h := st.host(name); h == nil || !planMatches(&plan, string(st.Rev), string(h.Target)) {
 		return Plan{}, fmt.Errorf("%s built %s at %s, which is not what main evaluates to", name, plan.Target, plan.Rev)
 	}
 	return plan, nil

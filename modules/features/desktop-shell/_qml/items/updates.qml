@@ -509,7 +509,7 @@ BarItem {
         property bool during: false
         readonly property string where: {
             const n = modelData;
-            if (Fleet.live(n) && n.run.action !== "refresh")
+            if (Fleet.live(n))
                 return n.run.step === "queued" ? "queued" : "working";
             if (Fleet.isFailed(n))
                 return "failed";
@@ -565,13 +565,13 @@ BarItem {
         readonly property bool cluster: host.role === "cluster"
         readonly property var nodes: host.nodes ?? []
         readonly property var plan: host.plan ?? null
-        readonly property bool checking: Fleet.live(host) && host.run?.action === "refresh"
+        readonly property bool checking: Fleet.refreshing
         readonly property string phase: {
             if (host.state === "offline")
                 return "offline";
             if (Fleet.pending === host.name)
                 return "starting";
-            if (Fleet.live(host) && host.run?.action !== "refresh")
+            if (Fleet.live(host))
                 return host.run.action === "restart" ? "restarting" : host.run.action;
             if (Fleet.isFailed(host))
                 return "failed";

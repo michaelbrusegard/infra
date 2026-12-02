@@ -157,12 +157,8 @@ func TestMergeRefresh(t *testing.T) {
 			wantPlan: true,
 		},
 		{
-			name: "plan dropped when rev moved, and the row says so",
-			old: func() Status {
-				h := withPlan(behindHost(), newSys)
-				h.Run = startRun(actionRefresh, stepEvaluating, now)
-				return statusWith(revA, "", h)
-			}(),
+			name:   "plan dropped when rev moved, and the row says so",
+			old:    statusWith(revA, "", withPlan(behindHost(), newSys)),
 			rev:    revB,
 			probes: map[string]Probe{"forte": {Local: true, Current: oldSys, Target: newSys}},
 			check: func(t *testing.T, s Status) {
@@ -172,7 +168,6 @@ func TestMergeRefresh(t *testing.T) {
 				}
 			},
 		},
-
 		{
 			name: "failure cleared once the host is current",
 			old: func() Status {
@@ -243,32 +238,6 @@ func TestMergeRefresh(t *testing.T) {
 	}
 }
 
-func TestRefreshRuns(t *testing.T) {
-	applying := behindHost()
-	applying.Run = startRun(actionApply, stepActivating, now)
-	idleHost := behindHost()
-	idleHost.Name = "lungo"
-	idleHost.Error = "evaluate target: boom"
-	s := statusWith(revA, "forte", applying, idleHost)
-	markRefreshing(&s, now)
-	if s.host("forte").Run.Action != actionApply || s.host("lungo").Run.Action != actionRefresh {
-		t.Fatalf("mark = %+v", s.Hosts)
-	}
-	if !s.Refreshing {
-		t.Fatal("status does not say it is refreshing")
-	}
-	finishRefreshing(&s, nil, now)
-	if s.Refreshing {
-		t.Fatal("status still says it is refreshing")
-	}
-	if s.host("forte").Run.active() == false {
-		t.Fatal("refresh finished another host's apply")
-	}
-	if r := s.host("lungo").Run; r.Step != stepFailed || *r.OK || r.Message != "evaluate target: boom" {
-		t.Fatalf("lungo run = %+v", r)
-	}
-}
-
 func TestSettle(t *testing.T) {
 	h := behindHost()
 	h.Run = startRun(actionApply, stepActivating, now)
@@ -323,17 +292,5 @@ func checkErr(t *testing.T, err error, want string) {
 	}
 	if err == nil || !strings.Contains(err.Error(), want) {
 		t.Fatalf("error = %v, want it to mention %q", err, want)
-	}
-}
-
-func TestRefreshKeepsAFailure(t *testing.T) {
-	h := behindHost()
-	h.Run = startRun(actionApply, stepSwitching, now)
-	finish(h.Run, errors.New("boom"), now)
-	s := statusWith(revA, "", h)
-	markRefreshing(&s, now)
-	finishRefreshing(&s, nil, now)
-	if r := s.host("forte").Run; r.Action != actionApply || r.Message != "boom" {
-		t.Fatalf("run = %+v", r)
 	}
 }

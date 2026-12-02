@@ -193,10 +193,8 @@ func TestRefresh(t *testing.T) {
 	if st.host("lungo").State != stateCurrent {
 		t.Fatalf("lungo = %+v", st.host("lungo"))
 	}
-	for _, h := range st.Hosts {
-		if h.Run == nil || h.Run.Action != actionRefresh || h.Run.Step != stepDone || !*h.Run.OK {
-			t.Fatalf("%s run = %+v", h.Name, h.Run)
-		}
+	if st.Refreshing {
+		t.Fatal("status still says it is checking")
 	}
 }
 
@@ -232,8 +230,8 @@ func TestRefreshFailure(t *testing.T) {
 	if !strings.Contains(string(st.Error), "resolve main") || st.Rev != revA || len(st.Hosts) != 2 {
 		t.Fatalf("status = %+v", st)
 	}
-	if r := st.host("forte").Run; r.Step != stepFailed {
-		t.Fatalf("run = %+v", r)
+	if st.Refreshing {
+		t.Fatal("status still says it is checking")
 	}
 }
 
@@ -455,21 +453,12 @@ func TestStart(t *testing.T) {
 	checkErr(t, a.Start(context.Background(), actionPlan, []string{"forte"}), "busy with a refresh")
 	f.set(listUnits, reply{})
 
-	clock := now
-	a.Now = func() time.Time { return clock }
-	a.Sleep = func(_ context.Context, d time.Duration) error {
-		clock = clock.Add(d)
-		return nil
-	}
 	release, err := a.Store.TryRunLock()
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer release()
 	err = a.Start(context.Background(), actionPlan, []string{"forte"})
-	if !clock.After(now.Add(refreshTail)) {
-		t.Fatalf("Start gave up on the refresh's tail after %s", clock.Sub(now))
-	}
 	if _, ok := errors.AsType[*BusyError](err); !ok || !errors.Is(err, errBusy) {
 		t.Fatalf("err = %v, want busy", err)
 	}
@@ -666,5 +655,30 @@ func TestRefreshFetchesMainByBranchFirst(t *testing.T) {
 	eval := slices.IndexFunc(f.calls, func(c string) bool { return strings.HasPrefix(c, "nix eval ") })
 	if i := slices.Index(f.calls, fetch); i < 0 || i > eval {
 		t.Fatalf("calls = %v", f.calls)
+	}
+}
+
+func TestRefreshKeepsFailuresAndDropsOldCheckEntries(t *testing.T) {
+	a, _ := newTestApp(t)
+	refreshed(t, a)
+	err := a.Store.Update(func(s *Status) error {
+		s.host("forte").Run = startRun(actionApply, stepSwitching, now)
+		finish(s.host("forte").Run, errors.New("boom"), now)
+		s.host("lungo").Run = startRun(actionRefresh, stepEvaluating, now)
+		finish(s.host("lungo").Run, nil, now)
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	st := refreshed(t, a)
+	if r := st.host("forte").Run; r == nil || r.Action != actionApply || r.Message != "boom" {
+		t.Fatalf("forte run = %+v", r)
+	}
+	if r := st.host("lungo").Run; r != nil {
+		t.Fatalf("lungo run = %+v", r)
+	}
+	if st.Refreshing {
+		t.Fatal("status still says it is checking")
 	}
 }
