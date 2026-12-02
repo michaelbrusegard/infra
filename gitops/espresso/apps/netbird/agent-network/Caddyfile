@@ -2,6 +2,14 @@
 	admin off
 	persist_config off
 	auto_https off
+	# Management's gRPC streams stay quiet for minutes. The 1m idle defaults
+	# reset them, and each reset withdraws ai.asgard's private DNS record.
+	servers {
+		timeouts {
+			read_body_idle -1s
+			write_idle -1s
+		}
+	}
 }
 
 https://ai.asgard.michaelbrusegard.com:9443 {
