@@ -37,6 +37,8 @@ appimageTools.wrapType2 {
     done
   '';
 
+  passthru = { inherit contents; };
+
   meta = {
     description = "Chromium browser with a sidebar";
     homepage = "https://github.com/ardia-browser/ardia";

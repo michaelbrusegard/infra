@@ -253,6 +253,26 @@ in
               "x-scheme-handler/about"
               "x-scheme-handler/unknown"
             ] (_: [ "ardia.desktop" ]);
+
+            # A link starts the newly installed Ardia, which does not hand it to
+            # an older one still running: it opens a second browser on the same
+            # profile, which crashes and breaks the handoff until Ardia restarts.
+            home.activation.ardiaRestartNotice = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+              browser=${ardia.contents}/lib/ardia/chrome
+              stale=
+              for exe in /proc/[0-9]*/exe; do
+                running=$(readlink "$exe" 2>/dev/null) || continue
+                case $running in
+                  */lib/ardia/chrome | */lib/ardia/chrome" (deleted)") [ "$running" = "$browser" ] || stale=1 ;;
+                esac
+              done
+              if [ -n "$stale" ]; then
+                run env DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$(id -u)/bus" \
+                  ${lib.getExe pkgs.libnotify} --app-name=Ardia --urgency=critical \
+                  --hint=string:x-shell-glyph:F0453 --hint=string:x-shell-tone:yellow \
+                  "Ardia was updated" "Restart it so links open as tabs again." || true
+              fi
+            '';
           })
 
           # macOS only forces policies from MDM profiles; preferences in Ardia's
