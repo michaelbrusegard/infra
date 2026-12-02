@@ -476,13 +476,9 @@
             (bindLocked "Next track" "XF86AudioNext" (exec "qs ipc call media next"))
             (bindLocked "Previous track" "XF86AudioPrev" (exec "qs ipc call media previous"))
 
-            # Forte's built-in keyboard has a Mac F row: Mission Control, Spotlight,
-            # Dictation and Do Not Disturb. Linux's keycodes for the last two are past
-            # what xkb can name, so its firmware sends F13 and F14 for them.
+            # Mission Control and Spotlight on Forte's built-in keyboard, whose F row is a Mac's.
             (bind "Switch windows" "XF86LaunchA" (vicinae "wm/switch-windows"))
             (bind "Launcher" "XF86Search" (exec "vicinae toggle"))
-            (bind "Start or stop dictating" "XF86Tools" (exec "vicinae dictation toggle"))
-            (bind "Do not disturb" "XF86Launch5" (exec "qs ipc call notifications toggleDnd"))
 
             (bindMouse "Move the window" "ALT + mouse:272" drag)
             (bindMouse "Resize the window" "ALT + mouse:273" resizeMouse)
