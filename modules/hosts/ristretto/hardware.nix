@@ -8,19 +8,20 @@
     }:
     let
       # A chip's sensor slot (hwmonN) follows the order drivers load in, and
-      # the GPU's often registers after fancontrol starts, which then refuses
-      # its config. So the config names each chip, and the service waits for
-      # the chips and writes in the slots they have on this boot.
+      # the GPU's registers after fancontrol starts at boot. So the config
+      # names each chip, and the service waits for all of them, the GPU too,
+      # and writes in the slots they have on this boot.
       chips = {
         board = "devices/platform/nct6775.656";
         ec = "devices/platform/asus-ec-sensors";
+        gpu = "devices/pci0000:00/0000:00:03.1/0000:0a:00.0/0000:0b:00.0/0000:0c:00.0";
       };
       # With no display connected the GPU runtime-suspends, and its sensors
       # then answer busy instead of waking it, which fancontrol treats as
       # fatal. A suspended GPU does no work, so it counts as cool.
       gpuTemp = pkgs.writeShellScript "gpu-temp" ''
         for hwmon in /sys/class/hwmon/hwmon*; do
-          if [ "$(readlink -f "$hwmon/device")" = /sys/devices/pci0000:00/0000:00:03.1/0000:0a:00.0/0000:0b:00.0/0000:0c:00.0 ]; then
+          if [ "$(readlink -f "$hwmon/device")" = /sys/${chips.gpu} ]; then
             if temp=$(cat "$hwmon/temp2_input" 2>/dev/null); then
               echo "$temp"
               exit 0
