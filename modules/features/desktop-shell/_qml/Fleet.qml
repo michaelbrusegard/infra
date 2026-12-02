@@ -41,7 +41,9 @@ Singleton {
     readonly property int behind: units.filter(u => u.state === "behind" || u.plan).length
     readonly property var active: units.find(u => u.name === pending || live(u) && u.run.action !== "refresh") ?? null
     readonly property var failed: units.find(u => isFailed(u) || u.attention) ?? null
-    readonly property var toRestart: units.find(u => u.rebootNeeded && u.local) ?? units.find(u => u.rebootNeeded) ?? null
+    // Only this machine's pending restart takes over the bar. Another's
+    // waits in its row: it finishes a kernel update, which is rarely urgent.
+    readonly property bool restartHere: units.some(u => u.rebootNeeded && u.local)
 
     readonly property var groups: {
         const known = [

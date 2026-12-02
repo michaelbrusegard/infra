@@ -32,7 +32,7 @@ BarItem {
             return "done";
         if (Fleet.failed || Fleet.error !== "")
             return "failed";
-        if (Fleet.toRestart)
+        if (Fleet.restartHere)
             return "restart";
         return Fleet.behind > 0 ? "behind" : "current";
     }
@@ -691,7 +691,7 @@ BarItem {
                     return (low === high ? low : low + "–" + high) + " packages behind";
                 }
             case "restart":
-                return "restart to finish";
+                return host.local ? "restart to finish" : "new kernel on the next restart";
             case "behind":
                 return "behind main";
             }
@@ -710,7 +710,7 @@ BarItem {
                 return Theme.red;
             if (phase === "done")
                 return Theme.green;
-            if (phase === "restart")
+            if (phase === "restart" && host.local)
                 return Config.peach;
             return Theme.subtext;
         }
@@ -1119,7 +1119,7 @@ BarItem {
                 anchors.verticalCenter: parent.verticalCenter
                 color: Config.peach
                 font.pixelSize: 12
-                text: Fleet.toRestart?.local ? "restart" : (Fleet.toRestart?.name ?? "") + "  ·  restart"
+                text: "restart"
             }
         }
 
