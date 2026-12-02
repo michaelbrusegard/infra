@@ -1,0 +1,12 @@
+{
+	admin off
+	persist_config off
+	auto_https off
+}
+
+https://ai.asgard.michaelbrusegard.com:9443 {
+	bind 127.0.0.1
+	tls /certs/tls.crt /certs/tls.key
+	respond /healthz 200
+	reverse_proxy h2c://netbird-server.netbird.svc.cluster.local:80
+}

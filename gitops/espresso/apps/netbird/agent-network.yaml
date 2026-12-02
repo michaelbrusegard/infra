@@ -44,6 +44,11 @@ spec:
         secret.reloader.stakater.com/reload: netbird-credentials,cliproxy,netbird-agent-network-tls
     spec:
       automountServiceAccountToken: false
+      # The loopback listener reuses the agent's existing certificate.
+      hostAliases:
+        - ip: 127.0.0.1
+          hostnames:
+            - ai.asgard.michaelbrusegard.com
       securityContext:
         runAsUser: 1000
         runAsGroup: 1000
@@ -87,6 +92,38 @@ spec:
               readOnly: true
             - name: data
               mountPath: /state
+        - name: management-tls
+          image: docker.io/library/caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+          restartPolicy: Always
+          command: [caddy, run, --config, /config/Caddyfile]
+          env:
+            - name: XDG_DATA_HOME
+              value: /tmp
+          startupProbe:
+            exec:
+              command: [wget, -q, -O, /dev/null, "https://ai.asgard.michaelbrusegard.com:9443/healthz"]
+            periodSeconds: 2
+            failureThreshold: 15
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          volumeMounts:
+            - name: config
+              mountPath: /config
+              readOnly: true
+            - name: tls
+              mountPath: /certs
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
       containers:
         - name: proxy
           # Promoted to the tested custom image by netbird-proxy-image.yaml.
@@ -99,8 +136,10 @@ spec:
               export NB_PROXY_TOKEN
               exec /go/bin/netbird-proxy
           env:
+            # Envoy's idle timeout disconnects the mapping stream and drops
+            # private DNS. Terminate TLS locally and forward directly instead.
             - name: NB_PROXY_MANAGEMENT_ADDRESS
-              value: https://netbird.asgard.michaelbrusegard.com:443
+              value: https://ai.asgard.michaelbrusegard.com:9443
             - name: NB_PROXY_DOMAIN
               value: ai.asgard.michaelbrusegard.com
             - name: NB_PROXY_PRIVATE
@@ -221,8 +260,7 @@ spec:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: netbird
             k8s:app: netbird-server
-      # Cilium also checks the backend leg after Envoy terminates management
-      # HTTPS. Without this rule the HTTPS request receives an Envoy 403.
+      # Both direct gRPC and the bootstrap API's gateway backend use port 80.
       toPorts:
         - ports:
             - port: "80"

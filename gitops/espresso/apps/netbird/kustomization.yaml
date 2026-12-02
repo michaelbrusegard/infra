@@ -15,5 +15,6 @@ configMapGenerator:
   - name: netbird-agent-network
     namespace: netbird
     files:
+      - agent-network/Caddyfile
       - agent-network/bootstrap.py
       - agent-network/config.json
