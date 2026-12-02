@@ -163,7 +163,7 @@ func (a *App) planRemote(ctx context.Context, log io.Writer, rev string, h Host,
 			return Plan{}, fmt.Errorf("the build produced %s, not the evaluated target %s", path, h.Target)
 		}
 		a.step(h.Name, stepCopying)
-		if _, err := a.run(ctx, log, "nix", "copy", "--to", store, string(h.Target)); err != nil {
+		if _, err := a.run(ctx, log, "nix", "copy", "--no-check-sigs", "--to", store, string(h.Target)); err != nil {
 			return Plan{}, fmt.Errorf("copy the system: %w", err)
 		}
 		realise = string(h.Target)

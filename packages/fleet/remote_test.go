@@ -474,3 +474,22 @@ func TestGuardScriptSurvivesQuoting(t *testing.T) {
 		t.Fatalf("got %s", got)
 	}
 }
+
+func TestServerPlanCopiesPathsBuiltHere(t *testing.T) {
+	s := newFleetSim(t)
+	refreshed(t, s.a)
+	target := s.targets["freddo"]
+	ref := flakeRef(repo, revA)
+	s.f.set("nix build "+ref+"#nixosConfigurations.freddo.config.system.build.toplevel --out-link "+s.a.Store.Root("freddo")+" --print-out-paths", reply{out: target + "\n"})
+	copyKey := "nix copy --no-check-sigs --to ssh-ng://deploy-freddo " + target
+	s.f.set(copyKey, reply{})
+	s.f.set(sshCmd("deploy-freddo", "sh", "-c", realiseScript, "fleet-plan", target), reply{out: target + "\n"})
+	s.f.set(sshCmd("deploy-freddo", "nix", "--extra-experimental-features", "nix-command", "store", "diff-closures", currentSystem, target), reply{})
+	s.f.set(sshCmd("deploy-freddo", "readlink", "-f", currentSystem+"/kernel", target+"/kernel"), reply{out: kernelOne + "\n" + kernelOne + "\n"})
+	if err := s.a.Plan(context.Background(), "freddo"); err != nil {
+		t.Fatal(err)
+	}
+	if !s.f.ran(copyKey) {
+		t.Fatalf("the system was not copied without signature checks: %v", s.f.calls)
+	}
+}
