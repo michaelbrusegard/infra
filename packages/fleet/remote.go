@@ -13,6 +13,7 @@ import (
 )
 
 const (
+	sshFailed      = 255
 	pollEvery      = 3 * time.Second
 	switchDeadline = 130 * time.Minute
 	evalTimeout    = 15 * time.Minute
@@ -438,7 +439,7 @@ func (a *App) reboot(ctx context.Context, log io.Writer, name string, t Target) 
 		command = []string{sudo, "-n", hostHelper, actionRestart}
 	}
 	if _, err := a.ssh(ctx, log, string(t.SSH), command...); err != nil {
-		if t.Role == roleWorkstation {
+		if exit, ok := errors.AsType[*ExitError](err); t.Role == roleWorkstation || ok && exit.Code != sshFailed {
 			return fmt.Errorf("restart %s: %w", name, err)
 		}
 		logf(log, "the restart's reply was lost, so waiting for %s to come back anyway: %v\n", name, err)

@@ -600,9 +600,17 @@ BarItem {
             return away.length > 0 && phase !== "offline" ? away.join(" and ") + " offline" : "";
         }
         readonly property bool hasButton: ["behind", "ready", "failed", "restart", "asleep"].includes(phase)
-        // What Retry does after a failure: the same action again, except an
-        // apply whose plan is gone, which plans again.
-        readonly property string retry: ["restart", "wake"].includes(host.run?.action) ? host.run.action : host.run?.action === "apply" && plan ? "apply" : "plan"
+        // What Retry does after a failure: whatever the machine needs now,
+        // which is not always the action that failed.
+        readonly property string retry: {
+            if (host.state === "asleep")
+                return "wake";
+            if (plan)
+                return "apply";
+            if (host.state !== "behind" && host.rebootNeeded)
+                return "restart";
+            return "plan";
+        }
         property bool armed: false
         readonly property var planned: nodes.filter(n => n.plan)
         // A failed row keeps its plans in view, since Retry applies them.
@@ -925,7 +933,7 @@ BarItem {
                 id: cancel
 
                 enabled: !row.blocked && row.lockedBy === ""
-                text: row.phase === "ready" ? "Cancel" : ""
+                text: row.phase === "ready" || row.phase === "failed" && row.plans.length > 0 ? "Cancel" : ""
                 tint: Theme.subtext
                 fill: "transparent"
                 onClicked: Fleet.cancel(row.host.name)

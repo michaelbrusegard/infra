@@ -157,8 +157,12 @@ func TestMergeRefresh(t *testing.T) {
 			wantPlan: true,
 		},
 		{
-			name:   "plan dropped when rev moved, and the row says so",
-			old:    statusWith(revA, "", withPlan(behindHost(), newSys)),
+			name: "plan dropped when rev moved, and the row says so",
+			old: func() Status {
+				h := withPlan(behindHost(), newSys)
+				h.Run = startRun(actionRefresh, stepEvaluating, now)
+				return statusWith(revA, "", h)
+			}(),
 			rev:    revB,
 			probes: map[string]Probe{"forte": {Local: true, Current: oldSys, Target: newSys}},
 			check: func(t *testing.T, s Status) {

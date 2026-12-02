@@ -192,10 +192,16 @@ Singleton {
         if (root.refreshing && action !== "cancel") {
             root.queued = {
                 action: action,
-                name: name
+                name: name,
+                command: command
             };
+            queueLimit.restart();
             return;
         }
+        root.start(name, command);
+    }
+
+    function start(name, command) {
         root.pendingSnapshot = root.snapshot(name);
         giveUp.restart();
         starter.target = name;
@@ -203,20 +209,16 @@ Singleton {
         starter.running = true;
     }
 
-    // The queued click runs against what the check found: an apply whose
-    // plan the check dropped does nothing, and the row says why.
-    onRefreshingChanged: if (!refreshing && queued !== null) {
-        const q = queued;
-        queued = null;
-        pending = "";
-        if (q.action === "plan")
-            plan(q.name);
-        else if (q.action === "apply")
-            apply(q.name);
-        else if (q.action === "restart")
-            restart(q.name);
-        else if (q.action === "wake")
-            wake(q.name);
+    // The queued click runs as clicked, so an apply still names the plan
+    // that was reviewed, and fleet refuses it if the check replaced it.
+    onRefreshingChanged: if (!refreshing && queued !== null)
+        startQueued()
+
+    function startQueued() {
+        const q = root.queued;
+        root.queued = null;
+        queueLimit.stop();
+        root.start(q.name, q.command);
     }
 
     function plan(name) {
@@ -288,6 +290,9 @@ Singleton {
 
     FileView {
         path: root.enabled ? root.path : ""
+        // An async read in flight drops a reload of the same file, which
+        // lost the last of two quick writes.
+        blockAllReads: true
         watchChanges: true
         printErrors: false
         onFileChanged: reload()
@@ -306,8 +311,19 @@ Singleton {
     Timer {
         id: giveUp
 
-        interval: 20000
+        // fleet start waits up to 30 s for a check to let go of the lock.
+        interval: 45000
         onTriggered: root.pending = ""
+    }
+
+    // A check whose worker died never says it finished; fleet clears that
+    // up itself once the queued command reaches it.
+    Timer {
+        id: queueLimit
+
+        interval: 180000
+        onTriggered: if (root.queued !== null)
+            root.startQueued()
     }
 
     Timer {

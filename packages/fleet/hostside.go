@@ -171,18 +171,28 @@ func (d *HostSide) Apply(ctx context.Context, rev, target, token string) error {
 	if _, err := d.run(ctx, d.NixEnv, "-p", systemProfile, "--set", saved.Path); err != nil {
 		return fmt.Errorf("set the system profile: %w", err)
 	}
-	if needsActivateUser(saved.Path) {
+	if err := d.activateDarwin(ctx, saved.Path); err != nil {
+		if _, undo := d.run(ctx, d.NixEnv, "-p", systemProfile, "--rollback"); undo != nil {
+			return errors.Join(err, fmt.Errorf("roll the system profile back: %w", undo))
+		}
+		return err
+	}
+	return errors.Join(os.Remove(d.planFile()), removeIfPresent(d.root()))
+}
+
+func (d *HostSide) activateDarwin(ctx context.Context, system string) error {
+	if needsActivateUser(system) {
 		if d.SudoUser == "" {
 			return errors.New("SUDO_USER is not set, so the legacy activate-user script cannot run")
 		}
-		if _, err := d.run(ctx, "/usr/bin/sudo", "--user="+d.SudoUser, "--set-home", "--", saved.Path+"/activate-user"); err != nil {
+		if _, err := d.run(ctx, "/usr/bin/sudo", "--user="+d.SudoUser, "--set-home", "--", system+"/activate-user"); err != nil {
 			return fmt.Errorf("activate-user: %w", err)
 		}
 	}
-	if _, err := d.run(ctx, saved.Path+"/activate"); err != nil {
+	if _, err := d.run(ctx, system+"/activate"); err != nil {
 		return fmt.Errorf("activate: %w", err)
 	}
-	return errors.Join(os.Remove(d.planFile()), removeIfPresent(d.root()))
+	return nil
 }
 
 func (d *HostSide) Restart(ctx context.Context) error {

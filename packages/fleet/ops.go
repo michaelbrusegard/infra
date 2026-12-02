@@ -70,6 +70,9 @@ func (a *App) finishNode(name string, err error) {
 }
 
 func (a *App) Plan(ctx context.Context, name string) error {
+	if err := a.catchUp(ctx); err != nil {
+		return err
+	}
 	j, err := a.begin(name, actionPlan, stepBuilding, func(s Status) error { return canPlan(s, name) }, func(h *Host) bool { return h.State == stateBehind })
 	if err != nil {
 		return err
@@ -105,6 +108,17 @@ func (a *App) Plan(ctx context.Context, name string) error {
 	wg.Wait()
 	err = errors.Join(errs...)
 	return errors.Join(err, a.end(j, err), a.Store.PruneRoots())
+}
+
+func (a *App) catchUp(ctx context.Context) error {
+	latest, err := resolveRev(ctx, a.Runner, io.Discard, a.Repo)
+	if err != nil {
+		return err
+	}
+	if st, err := a.Store.Load(); err == nil && string(st.Rev) == latest {
+		return nil
+	}
+	return a.Refresh(ctx)
 }
 
 func (a *App) planHost(ctx context.Context, log io.Writer, rev string, h Host, t Target) (Plan, error) {

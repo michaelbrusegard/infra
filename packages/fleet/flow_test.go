@@ -455,12 +455,21 @@ func TestStart(t *testing.T) {
 	checkErr(t, a.Start(context.Background(), actionPlan, []string{"forte"}), "busy with a refresh")
 	f.set(listUnits, reply{})
 
+	clock := now
+	a.Now = func() time.Time { return clock }
+	a.Sleep = func(_ context.Context, d time.Duration) error {
+		clock = clock.Add(d)
+		return nil
+	}
 	release, err := a.Store.TryRunLock()
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer release()
 	err = a.Start(context.Background(), actionPlan, []string{"forte"})
+	if !clock.After(now.Add(refreshTail)) {
+		t.Fatalf("Start gave up on the refresh's tail after %s", clock.Sub(now))
+	}
 	if _, ok := errors.AsType[*BusyError](err); !ok || !errors.Is(err, errBusy) {
 		t.Fatalf("err = %v, want busy", err)
 	}
@@ -611,5 +620,40 @@ func TestPruneKeepsTheRootOfARunningHost(t *testing.T) {
 	}
 	if _, err := os.Lstat(root); err != nil {
 		t.Fatalf("pruned the root of a host that is still planning: %v", err)
+	}
+}
+
+func TestStartSettlesARunWhoseWorkerDied(t *testing.T) {
+	a, f := newTestApp(t)
+	refreshed(t, a)
+	err := a.Store.Update(func(s *Status) error {
+		s.Running = "forte"
+		s.host("forte").Run = startRun(actionPlan, stepBuilding, now)
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.set(listUnits, reply{})
+	f.set("systemd-run --user --unit=fleet-forte --collect --quiet"+
+		" --setenv=PATH=/run/current-system/sw/bin"+
+		" systemd-inhibit --what=sleep --mode=block --who=fleet --why=Updating forte"+
+		" /nix/store/fleet/bin/fleet plan forte", reply{})
+	if err := a.Start(context.Background(), actionPlan, []string{"forte"}); err != nil {
+		t.Fatal(err)
+	}
+	if st := load(t, a); st.Running != "" || st.host("forte").Run.Message != errInterrupted.Error() {
+		t.Fatalf("status = %+v", st)
+	}
+}
+
+func TestPlanChecksAgainWhenMainMoved(t *testing.T) {
+	a, f := newTestApp(t)
+	refreshed(t, a)
+	setMain(f, revB, newerSy, darwinNew)
+	f.set("readlink -f "+currentSystem, reply{out: oldSys + "\n"})
+	_ = a.Plan(context.Background(), "forte")
+	if st := load(t, a); string(st.Rev) != revB || string(st.host("forte").Target) != newerSy {
+		t.Fatalf("planned against rev %s target %s", st.Rev, st.host("forte").Target)
 	}
 }

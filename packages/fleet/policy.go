@@ -259,7 +259,7 @@ func mergeRefresh(old Status, rev string, inventory map[string]Target, probes ma
 			switch {
 			case planMatches(prev.Plan, rev, p.Target):
 				h.Plan = prev.Plan
-			case prev.Plan != nil && h.State == stateBehind && !h.Run.active():
+			case prev.Plan != nil && h.State == stateBehind && (h.Run == nil || h.Run.Action == actionRefresh):
 				h.Run = startRun(actionPlan, stepFailed, now)
 				finish(h.Run, errPlanStale, now)
 			case h.Run.failed() && h.State == stateCurrent && !h.RebootNeeded:

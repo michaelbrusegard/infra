@@ -104,14 +104,17 @@ func TestDarwinApply(t *testing.T) {
 		mainRev      string
 		reviewed     string
 		noPlan       bool
+		activateFail bool
 		want         string
 		wantProfile  bool
 		wantSudo     bool
 		wantActivate bool
+		wantRollback bool
 	}{
 		{name: "switch", wantProfile: true, wantActivate: true},
 		{name: "legacy activate-user", activateUser: "#!/bin/sh\necho hi\n", wantProfile: true, wantSudo: true, wantActivate: true},
-		{name: "legacy activate-user without SUDO_USER", activateUser: "#!/bin/sh\necho hi\n", noSudoUser: true, want: "SUDO_USER", wantProfile: true},
+		{name: "legacy activate-user without SUDO_USER", activateUser: "#!/bin/sh\necho hi\n", noSudoUser: true, want: "SUDO_USER", wantProfile: true, wantRollback: true},
+		{name: "activation fails", activateFail: true, want: "App Management", wantProfile: true, wantActivate: true, wantRollback: true},
 		{name: "main moved", mainRev: revB, want: "main moved since the review"},
 		{name: "another plan than reviewed", reviewed: "/nix/store/other-darwin-system", want: "not the one reviewed"},
 		{name: "no plan", noPlan: true, want: "no plan"},
@@ -134,15 +137,19 @@ func TestDarwinApply(t *testing.T) {
 			profile := d.NixEnv + " -p /nix/var/nix/profiles/system --set " + system
 			sudo := "/usr/bin/sudo --user=michaelbrusegard --set-home -- " + system + "/activate-user"
 			activate := system + "/activate"
-			for _, key := range []string{profile, sudo, activate} {
+			rollback := d.NixEnv + " -p /nix/var/nix/profiles/system --rollback"
+			for _, key := range []string{profile, sudo, activate, rollback} {
 				f.set(key, reply{})
+			}
+			if tt.activateFail {
+				f.set(activate, reply{err: &ExitError{Command: activate, Code: 1, Detail: "navigate to System Settings > Privacy & Security > App Management."}})
 			}
 			reviewed := system
 			if tt.reviewed != "" {
 				reviewed = tt.reviewed
 			}
 			checkErr(t, d.Apply(context.Background(), revA, reviewed, ""), tt.want)
-			for key, want := range map[string]bool{profile: tt.wantProfile, sudo: tt.wantSudo, activate: tt.wantActivate} {
+			for key, want := range map[string]bool{profile: tt.wantProfile, sudo: tt.wantSudo, activate: tt.wantActivate, rollback: tt.wantRollback} {
 				if got := f.ran(key); got != want {
 					t.Errorf("ran %q = %v, want %v", key, got, want)
 				}

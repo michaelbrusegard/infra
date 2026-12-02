@@ -493,3 +493,18 @@ func TestServerPlanCopiesPathsBuiltHere(t *testing.T) {
 		t.Fatalf("the system was not copied without signature checks: %v", s.f.calls)
 	}
 }
+
+func TestServerRestartRefusedOnTheHostFailsAtOnce(t *testing.T) {
+	s := newFleetSim(t)
+	out := strings.Replace(probeOut("/nix/store/old-nixos-system-freddo", ""), "booted="+kernelOne, "booted=/nix/store/linux-old/bzImage", 1)
+	s.f.set(shCmd("deploy-freddo", probeScript), reply{out: out})
+	refreshed(t, s.a)
+	reboot := sshCmd("deploy-freddo", sudo, "-n", systemBin+"/systemd-run", "--unit="+rebootUnit, "--collect", "--quiet", "--on-active=3", systemBin+"/systemctl", "reboot")
+	s.f.set(reboot, reply{err: &ExitError{Command: "ssh", Code: 1, Detail: "sudo: a password is required"}})
+	start := s.a.Now()
+	err := s.a.Restart(context.Background(), "freddo")
+	checkErr(t, err, "a password is required")
+	if waited := s.a.Now().Sub(start); waited > time.Minute {
+		t.Fatalf("waited %s for a restart the host refused", waited)
+	}
+}
