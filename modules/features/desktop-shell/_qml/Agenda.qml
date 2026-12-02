@@ -32,7 +32,7 @@ Singleton {
         const process = notifier.createObject(root, {
             uid: uid
         });
-        process.exec([Config.notifySend, "-a", "Reminders", "-u", "critical", "-i", "alarm-clock", "--action=done=Done", "--action=snooze=Snooze 10 min", "--wait", title, Qt.formatTime(due, "HH:mm")]);
+        process.exec([Config.notifySend, "-a", "Reminders", "-u", "critical", "--hint=string:x-shell-glyph:F00F0", "--hint=string:x-shell-tone:accent", "--action=done=Done", "--action=snooze=Snooze 10 min", "--wait", title, Qt.formatTime(due, "HH:mm")]);
     }
 
     // Each task fires once per due time, also when it syncs in after that

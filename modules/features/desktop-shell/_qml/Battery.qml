@@ -22,9 +22,15 @@ Singleton {
     readonly property real timeToFull: device?.state === UPowerDeviceState.Charging && device.timeToFull > 0 ? device.timeToFull * Math.max(0, Config.chargeLimit - raw) / Math.max(1, 100 - raw) : 0
     property int warned: 101
 
+    function minutes(seconds) {
+        const m = Math.round(seconds / 60);
+        return m < 60 ? m + " min" : Math.floor(m / 60) + " h " + (m % 60) + " min";
+    }
+
     function warn(level, critical) {
         root.warned = level;
-        notify.exec([Config.notifySend, "--urgency=" + (critical ? "critical" : "normal"), "--app-name=Battery", "--icon=battery-caution", critical ? "Battery very low" : "Battery low", root.percent + "% left. Plug in soon."]);
+        const left = root.device?.timeToEmpty > 0 ? "About " + root.minutes(root.device.timeToEmpty) + " left. " : "";
+        notify.exec([Config.notifySend, "--urgency=" + (critical ? "critical" : "normal"), "--app-name=Battery", "--hint=string:x-shell-glyph:" + (critical ? "F10CD" : "F007B"), "--hint=string:x-shell-tone:" + (critical ? "red" : "yellow"), "--hint=int:value:" + root.percent, root.percent + "% battery", left + (critical ? "Plug in now, it hibernates at 5%." : "Plug in soon.")]);
     }
 
     // UPower hibernates at 5% of the charge limit, so the critical warning at

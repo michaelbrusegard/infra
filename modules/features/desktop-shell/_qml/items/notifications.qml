@@ -26,6 +26,18 @@ BarItem {
         return desktop ? Quickshell.iconPath(desktop.icon, true) : "";
     }
 
+    // The shell's own notifications name a glyph and a colour instead of an
+    // icon, so they draw like the rest of the bar.
+    function glyphOf(entry) {
+        const code = entry?.glyph ?? entry?.hints?.["x-shell-glyph"] ?? "";
+        return code === "" ? 0 : parseInt(code, 16);
+    }
+
+    function toneOf(entry) {
+        const tone = entry?.tone ?? entry?.hints?.["x-shell-tone"] ?? "";
+        return Theme[tone] ?? Theme.accent;
+    }
+
     function ago(time) {
         const minutes = Math.floor((clock.date - time) / 60000);
         if (minutes < 1)
@@ -95,6 +107,49 @@ BarItem {
 
         TapHandler {
             onTapped: close.tapped()
+        }
+    }
+
+    // An app's icon, or a shell notification's glyph on a disc of its colour.
+    // A notification with neither keeps the space, so the text lines up.
+    component Badge: Item {
+        id: badge
+
+        required property var entry
+        required property int size
+        readonly property int code: root.glyphOf(entry)
+        readonly property color tone: root.toneOf(entry)
+
+        implicitWidth: size
+        implicitHeight: size
+
+        Rectangle {
+            anchors.fill: parent
+            radius: width / 2
+            visible: badge.code !== 0 && badge.size > 20
+            color: Qt.rgba(badge.tone.r, badge.tone.g, badge.tone.b, 0.16)
+        }
+
+        Glyph {
+            anchors.centerIn: parent
+            visible: badge.code !== 0
+            color: badge.tone
+            font.pixelSize: badge.size > 20 ? Math.round(badge.size * 0.5) : badge.size
+            code: badge.code
+        }
+
+        IconImage {
+            anchors.fill: parent
+            visible: badge.code === 0
+            source: badge.code === 0 ? root.iconFor(badge.entry) : ""
+        }
+
+        Glyph {
+            anchors.centerIn: parent
+            visible: badge.code === 0 && root.iconFor(badge.entry) === "" && badge.size > 20
+            color: Theme.muted
+            font.pixelSize: Math.round(badge.size * 0.5)
+            code: 0xF009A
         }
     }
 
@@ -217,13 +272,13 @@ BarItem {
                 onTapped: root.toggleGroup(group.live.app)
             }
 
-            IconImage {
+            Badge {
                 id: appIcon
 
                 x: 4
                 anchors.verticalCenter: parent.verticalCenter
-                implicitSize: 16
-                source: root.iconFor(group.entries[0])
+                entry: group.entries[0]
+                size: 16
             }
 
             Label {
@@ -341,14 +396,15 @@ BarItem {
                 width: parent.width
                 spacing: 10
 
-                IconImage {
-                    implicitSize: source == "" ? 0 : 36
-                    source: root.iconFor(root.notification)
+                Badge {
+                    entry: root.notification
+                    size: 36
                 }
 
                 Column {
                     width: parent.width - 46
                     spacing: 1
+                    anchors.verticalCenter: parent.verticalCenter
 
                     Label {
                         width: parent.width
@@ -372,6 +428,31 @@ BarItem {
                         font.pixelSize: 12
                         text: root.notification?.body ?? ""
                     }
+
+                    Item {
+                        id: level
+
+                        readonly property var value: root.notification?.hints?.value
+
+                        width: parent.width
+                        height: 12
+                        visible: value !== undefined
+
+                        Rectangle {
+                            anchors.bottom: parent.bottom
+                            width: parent.width
+                            height: 4
+                            radius: 2
+                            color: Theme.track
+
+                            Rectangle {
+                                width: parent.width * Math.max(0, Math.min(100, level.value ?? 0)) / 100
+                                height: parent.height
+                                radius: 2
+                                color: root.toneOf(root.notification)
+                            }
+                        }
+                    }
                 }
             }
 
@@ -388,7 +469,7 @@ BarItem {
             readonly property var actions: (root.notification?.actions ?? []).filter(a => a.identifier !== "default")
 
             width: parent.width
-            leftPadding: root.iconFor(root.notification) !== "" ? 46 : 0
+            leftPadding: 46
             spacing: 6
             visible: actions.length > 0
 

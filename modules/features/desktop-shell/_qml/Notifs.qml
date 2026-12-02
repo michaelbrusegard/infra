@@ -58,6 +58,8 @@ Singleton {
             appIcon: notification.appIcon,
             desktopEntry: notification.desktopEntry,
             image: image,
+            glyph: notification.hints["x-shell-glyph"] ?? "",
+            tone: notification.hints["x-shell-tone"] ?? "",
             summary: notification.summary,
             body: notification.body,
             time: new Date()

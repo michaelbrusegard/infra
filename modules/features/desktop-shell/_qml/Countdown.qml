@@ -54,7 +54,7 @@ Singleton {
             root.now = Date.now();
             if (root.remaining > 0)
                 return;
-            done.exec([Config.notifySend, "-a", "Timer", "-u", "critical", "-i", "alarm-clock", "Time's up", root.label]);
+            done.exec([Config.notifySend, "-a", "Timer", "-u", "critical", "--hint=string:x-shell-glyph:F051B", "--hint=string:x-shell-tone:accent", "Time's up", root.label]);
             root.end = 0;
         }
     }

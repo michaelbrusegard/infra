@@ -22,7 +22,7 @@ Singleton {
     }
 
     function failed() {
-        saved.exec([Config.notifySend, "-a", "Screen recording", "-u", "critical", "Recording failed", "Nothing was recorded"]);
+        saved.exec([Config.notifySend, "-a", "Screen recording", "-u", "critical", "--hint=string:x-shell-glyph:F05D6", "--hint=string:x-shell-tone:red", "Recording failed", "Nothing was recorded"]);
     }
 
     function stop() {
@@ -63,7 +63,7 @@ Singleton {
 
         onExited: code => {
             if (code === 0)
-                saved.exec([Config.notifySend, "-a", "Screen recording", "-i", "video-x-generic", "Recording saved", written.file.split("/").pop()]);
+                saved.exec([Config.notifySend, "-a", "Screen recording", "--hint=string:x-shell-glyph:F0567", "--hint=string:x-shell-tone:green", "Recording saved", written.file.split("/").pop()]);
             else
                 root.failed();
         }
