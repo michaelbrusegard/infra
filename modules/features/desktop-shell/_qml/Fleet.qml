@@ -139,10 +139,29 @@ Singleton {
             lockedBy: nodes.find(n => n.lockedBy)?.lockedBy ?? null,
             attention: nodes.find(n => n.attention)?.attention ?? null,
             rebootNeeded: nodes.some(n => n.rebootNeeded),
+            facts: clusterFacts(nodes),
             plan: planned.length > 0 && nodes.every(n => n.plan || n.state !== "behind") ? planned[0].plan : null,
             run: source ? Object.assign({
                 node: source.name
             }, source.run) : null
+        };
+    }
+
+    // One line for the cluster: each kernel once, the latest boot and switch,
+    // the fullest disk, and every failed service with its node.
+    function clusterFacts(nodes) {
+        const known = nodes.filter(n => n.facts);
+        if (known.length === 0)
+            return null;
+        const all = known.map(n => n.facts);
+        const latest = key => all.map(f => f[key]).filter(t => t).sort().pop() ?? null;
+        return {
+            kernel: [...new Set(all.map(f => f.kernel).filter(k => k))].join(" / "),
+            nextKernel: all.find(f => f.nextKernel)?.nextKernel ?? "",
+            upSince: latest("upSince"),
+            updatedAt: latest("updatedAt"),
+            disk: Math.max(...all.map(f => f.disk)),
+            failed: [].concat(...known.map(n => n.facts.failed.map(u => n.name + " " + u)))
         };
     }
 

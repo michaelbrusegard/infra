@@ -149,7 +149,8 @@ echo "holder=$(systemctl show -p Description --value ` + lockUnit + ` 2>/dev/nul
 echo "boot=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null)"
 echo "guard=$(cat ` + guardDir + `/state 2>/dev/null)"
 echo "why=$(cat ` + guardDir + `/reason 2>/dev/null)"
-echo "busy=$(systemctl is-active ` + busyUnits + ` 2>/dev/null | tr "\n" " ")"`
+echo "busy=$(systemctl is-active ` + busyUnits + ` 2>/dev/null | tr "\n" " ")"
+` + factsScript
 
 func lockCommand(description string) []string {
 	return []string{
@@ -170,6 +171,7 @@ const realiseScript = `nix-store --realise "$1" --add-root ` + nixStoreRoot + ` 
 
 type remoteProbe struct {
 	Current, Booted, Kernel, Lock, Holder, Boot, Guard, Why, Busy string
+	Facts                                                         *Facts
 }
 
 const busyUnits = switchUnit + " " + failsafeUnit + ".timer " + failsafeUnit + ".service " + rebootUnit + ".timer"

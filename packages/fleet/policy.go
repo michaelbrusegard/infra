@@ -23,6 +23,7 @@ type Probe struct {
 	RebootNeeded bool
 	LockedBy     string
 	Attention    string
+	Facts        *Facts
 }
 
 func planMatches(p *Plan, rev, target string) bool {
@@ -253,6 +254,7 @@ func mergeRefresh(old Status, rev string, inventory map[string]Target, probes ma
 			Target:       NullString(p.Target),
 			Error:        NullString(p.Error),
 			RebootNeeded: p.RebootNeeded,
+			Facts:        p.Facts,
 		}
 		if prev := old.host(name); prev != nil {
 			h.Run = prev.Run

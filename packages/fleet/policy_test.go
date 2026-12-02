@@ -297,8 +297,8 @@ func TestStatusJSON(t *testing.T) {
 	want := `{"checkedAt":"2026-11-29T21:00:00Z","rev":"` + revA + `","error":null,"running":null,"refreshing":false,"controller":"","hosts":[` +
 		`{"name":"forte","role":"workstation","platform":"","local":true,"cluster":null,"lockedBy":null,"attention":null,"state":"behind","current":"` + oldSys + `","target":"` + newSys + `","error":null,` +
 		`"plan":{"rev":"` + revA + `","target":"` + newSys + `","packages":0,"added":1,"removed":0,"addedNames":["foo"],"removedNames":[],"kernel":false,"changes":[{"name":"netbird","from":"0.62.1","to":"0.63.0"}]},` +
-		`"run":{"action":"plan","step":"done","message":"","startedAt":"2026-11-29T21:00:00Z","finishedAt":"2026-11-29T21:00:00Z","ok":true},"rebootNeeded":false},` +
-		`{"name":"lungo","role":"workstation","platform":"darwin","local":false,"cluster":null,"lockedBy":null,"attention":null,"state":"unknown","current":null,"target":null,"error":null,"plan":null,"run":null,"rebootNeeded":false}]}`
+		`"run":{"action":"plan","step":"done","message":"","startedAt":"2026-11-29T21:00:00Z","finishedAt":"2026-11-29T21:00:00Z","ok":true},"rebootNeeded":false,"facts":null},` +
+		`{"name":"lungo","role":"workstation","platform":"darwin","local":false,"cluster":null,"lockedBy":null,"attention":null,"state":"unknown","current":null,"target":null,"error":null,"plan":null,"run":null,"rebootNeeded":false,"facts":null}]}`
 	if string(data) != want {
 		t.Fatalf("got\n%s\nwant\n%s", data, want)
 	}

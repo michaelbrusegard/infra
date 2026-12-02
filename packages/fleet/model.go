@@ -113,6 +113,7 @@ type Host struct {
 	Plan         *Plan      `json:"plan"`
 	Run          *Run       `json:"run"`
 	RebootNeeded bool       `json:"rebootNeeded"`
+	Facts        *Facts     `json:"facts"`
 }
 
 type Plan struct {

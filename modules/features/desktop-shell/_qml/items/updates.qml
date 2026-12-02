@@ -48,6 +48,15 @@ BarItem {
         return root.steps[unit.run?.step] ?? "Working";
     }
 
+    function span(iso) {
+        const minutes = Math.max(1, Math.floor((clock.date - Date.parse(iso)) / 60000));
+        if (minutes < 60)
+            return minutes + " min";
+        if (minutes < 1440)
+            return Math.floor(minutes / 60) + " h";
+        return Math.floor(minutes / 1440) + " d";
+    }
+
     function ago(iso) {
         const minutes = Math.floor((clock.date - Date.parse(iso)) / 60000);
         if (isNaN(minutes))
@@ -729,6 +738,27 @@ BarItem {
                 return checking ? "checking…" : "not checked yet";
             return "current";
         }
+        // What the last check saw: the kernel it runs and the one a restart
+        // boots, uptime, its last switch, how full /nix is, failed services.
+        readonly property string facts: {
+            const f = host.facts;
+            if (!f || phase === "offline" || phase === "asleep")
+                return "";
+            const tint = (color, text) => "<font color=\"" + color + "\">" + text + "</font>";
+            const parts = [];
+            if (f.kernel)
+                parts.push(f.nextKernel ? f.kernel + " → " + f.nextKernel : f.kernel);
+            if (f.upSince)
+                parts.push("up " + root.span(f.upSince));
+            if (f.updatedAt)
+                parts.push("updated " + root.span(f.updatedAt) + " ago");
+            if (f.disk > 0)
+                parts.push(f.disk >= 85 ? tint(f.disk >= 95 ? Theme.red : Config.peach, "disk " + f.disk + "%") : "disk " + f.disk + "%");
+            const failed = f.failed.map(u => u.replace(/\.service$/, ""));
+            if (failed.length > 0)
+                parts.push(tint(Theme.red, failed.length > 2 ? failed.length + " services failed" : failed.join(", ") + " failed"));
+            return parts.join("  ·  ");
+        }
         readonly property color lineColor: {
             if (attention !== "" || refused !== "" && !working)
                 return Theme.red;
@@ -822,6 +852,17 @@ BarItem {
                         duration: Theme.fast
                     }
                 }
+            }
+
+            Label {
+                width: parent.width
+                visible: text !== ""
+                textFormat: Text.StyledText
+                wrapMode: Text.Wrap
+                maximumLineCount: 2
+                color: Theme.muted
+                font.pixelSize: 10
+                text: row.facts
             }
         }
 

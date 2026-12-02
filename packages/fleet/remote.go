@@ -78,6 +78,7 @@ func (a *App) probeRemote(ctx context.Context, log io.Writer, alias string) (rem
 		return remoteProbe{}, err
 	}
 	p := parseProbe(out)
+	p.Facts = parseFacts(out, a.Now())
 	if p.Current == "" {
 		return p, fmt.Errorf("%s did not report its running system", alias)
 	}

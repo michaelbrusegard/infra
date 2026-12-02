@@ -229,6 +229,9 @@ func (a *App) probe(ctx context.Context, log io.Writer, rev, name string, t Targ
 		p.Current = strings.TrimSpace(out)
 		p.RebootNeeded = a.rebootNeeded(ctx, log, name, t)
 		p.Attention = a.localAttention()
+		if out, err := a.run(ctx, log, a.Shell, "-c", factsScript); err == nil {
+			p.Facts = parseFacts(out, a.Now())
+		}
 		return p
 	}
 	if t.SSH == "" {
@@ -246,6 +249,7 @@ func (a *App) probe(ctx context.Context, log io.Writer, rev, name string, t Targ
 		return p
 	}
 	p.Current = remote.Current
+	p.Facts = remote.Facts
 	p.RebootNeeded = remote.rebootNeeded()
 	p.Attention = remote.attention()
 	if holder := remote.lockedBy(); holder != a.Hostname {
