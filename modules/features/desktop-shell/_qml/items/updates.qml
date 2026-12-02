@@ -869,12 +869,12 @@ BarItem {
         Row {
             id: actions
 
-            readonly property real target: main.target + (cancel.target > 0 ? cancel.target + 6 : 0)
+            readonly property real target: main.target + (cancel.target > 0 ? cancel.target + 6 : 0) + (alsoRestart.target > 0 ? alsoRestart.target + 6 : 0)
 
             anchors.right: parent.right
             anchors.rightMargin: 6
             y: 10
-            spacing: cancel.width > 0.5 ? 6 : 0
+            spacing: 6
             layoutDirection: Qt.RightToLeft
 
             Pill {
@@ -978,6 +978,25 @@ BarItem {
                 tint: Theme.subtext
                 fill: "transparent"
                 onClicked: Fleet.cancel(row.host.name)
+            }
+
+            // Every push to main leaves the machines behind, so a pending
+            // restart is offered beside the update instead of after it.
+            Pill {
+                id: alsoRestart
+
+                readonly property bool shown: !row.host.local && row.host.rebootNeeded && (row.phase === "behind" || row.phase === "ready")
+
+                enabled: !row.blocked && row.stop === ""
+                text: shown ? (row.armed ? "Click again" : "Restart") : ""
+                tint: row.armed ? Theme.black : Config.peach
+                fill: row.armed ? Config.peach : Qt.alpha(Config.peach, 0.16)
+                onClicked: {
+                    if (!row.armed)
+                        row.armed = true;
+                    else
+                        Fleet.restart(row.host.name);
+                }
             }
         }
 
