@@ -42,6 +42,7 @@ const (
 	stepRestarting = "restarting"
 	stepSettling   = "settling"
 	stepWaking     = "waking"
+	stepRebuilding = "rebuilding"
 	stepQueued     = "queued"
 	stepDone       = "done"
 	stepFailed     = "failed"

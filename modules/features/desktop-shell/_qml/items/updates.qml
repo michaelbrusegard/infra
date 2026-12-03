@@ -21,6 +21,7 @@ BarItem {
             checking: "Checking",
             restarting: "Restarting",
             waking: "Waking",
+            rebuilding: "Waiting for storage",
             settling: "Settling",
             queued: "Queued"
         })
@@ -666,9 +667,9 @@ BarItem {
         readonly property var stepList: {
             switch (host.run?.action) {
             case "apply":
-                return host.local ? ["evaluating", "waiting", "activating", "checking"] : ["locking", "switching", "confirming", "checking"];
+                return host.local ? ["evaluating", "waiting", "activating", "checking"] : ["locking", "switching", "confirming", "checking", "rebuilding"];
             case "restart":
-                return ["locking", "restarting", "settling"];
+                return ["locking", "restarting", "settling", "rebuilding"];
             case "wake":
                 return ["waking"];
             }

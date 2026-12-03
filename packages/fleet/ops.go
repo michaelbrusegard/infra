@@ -221,6 +221,9 @@ func (a *App) applyServer(ctx context.Context, log io.Writer, name, rev, target 
 		return err
 	}
 	if cluster == nil {
+		if err := a.carriedStorageHealthy(ctx, log, name, inv, owners); err != nil {
+			return fmt.Errorf("not switching: %w", err)
+		}
 		release, err := a.lockChecked(ctx, log, []string{name}, inv, owners)
 		if err != nil {
 			return err
@@ -312,6 +315,11 @@ func (a *App) Restart(ctx context.Context, name string) error {
 		var release func()
 		var owners map[string]string
 		if owners, err = a.jumps(ctx, j.log, j.inv); err == nil {
+			if err = a.carriedStorageHealthy(ctx, j.log, node, j.inv, owners); err != nil {
+				err = fmt.Errorf("not restarting: %w", err)
+			}
+		}
+		if err == nil {
 			if release, err = a.lockChecked(ctx, j.log, []string{node}, j.inv, owners); err == nil {
 				err = restart(node)
 				release()
@@ -343,8 +351,14 @@ func (a *App) walk(ctx context.Context, j *job, action string, do func(node stri
 	if err := a.clusterHealthy(ctx, j.log, j.all, j.inv); err != nil {
 		return fmt.Errorf("not starting: %w", err)
 	}
+	if err := a.storageHealthy(ctx, j.log, j.all, j.inv); err != nil {
+		return fmt.Errorf("not starting: %w", err)
+	}
 	for i, node := range j.nodes {
 		err := do(node)
+		if err == nil {
+			err = a.storageSettled(ctx, j.log, node, j.all, j.inv)
+		}
 		a.finishNode(node, err)
 		if err != nil {
 			skipped := fmt.Errorf("not %s: %s failed", map[string]string{actionApply: "updated", actionRestart: "restarted"}[action], node)

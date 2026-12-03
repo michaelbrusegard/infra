@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -85,6 +86,7 @@ func newFleetSim(t *testing.T) *fleetSim {
 		f.set(sshCmd(alias, "true"), reply{})
 		f.set(sshCmd(alias, sudo, "-n", "k3s", "kubectl", "get", "nodes", "-o", "json"), reply{out: nodesReady})
 		f.set(sshCmd(alias, sudo, "-n", "k3s", "kubectl", "get", "--raw", "/readyz/etcd"), reply{out: "ok\n"})
+		s.storage(alias, 0)
 		s.guard(name, "")
 		renewals := 0
 		for _, peer := range []string{"espresso-0", "espresso-1"} {
@@ -98,6 +100,14 @@ func newFleetSim(t *testing.T) *fleetSim {
 		}
 	}
 	return s
+}
+
+func (s *fleetSim) storage(alias string, degraded int) {
+	entries := []string{`{"state":{"status":"Online"}}`}
+	for range degraded {
+		entries = append(entries, `{"state":{"status":"Degraded"}}`)
+	}
+	s.f.set(sshCmd(alias, sudo, "-n", "k3s", "kubectl", "get", "--raw", volumesPath), reply{out: `{"entries":[` + strings.Join(entries, ",") + `]}`})
 }
 
 func (s *fleetSim) probe(name, system, holder string) {
@@ -545,5 +555,82 @@ func TestSlowFirstStateWhileSwitchingKeepsWaiting(t *testing.T) {
 	})
 	if err := s.a.Apply(context.Background(), "freddo", revA, s.targets["freddo"]); err != nil {
 		t.Fatalf("gave up on a switch that was running: %v", err)
+	}
+}
+
+func TestClusterDoesNotStartWhileStorageRebuilds(t *testing.T) {
+	s := newFleetSim(t)
+	s.planned("espresso-0", "espresso-1")
+	start0 := s.switchStarts("espresso-0", nil)
+	s.storage("deploy-espresso-0", 3)
+	err := s.a.Apply(context.Background(), "espresso", revA, s.targets["espresso-0"]+","+s.targets["espresso-1"])
+	checkErr(t, err, "not starting: storage is rebuilding: 3 of 4 volumes are degraded")
+	if s.f.ran(start0) {
+		t.Fatal("switched a node while the storage was rebuilding")
+	}
+}
+
+func TestClusterWaitsForStorageBetweenNodes(t *testing.T) {
+	s := newFleetSim(t)
+	s.planned("espresso-0", "espresso-1")
+	storage := sshCmd("deploy-espresso-0", sudo, "-n", "k3s", "kubectl", "get", "--raw", volumesPath)
+	settled := false
+	reads := 0
+	var rebuilding func()
+	rebuilding = func() {
+		if reads++; reads >= 4 {
+			s.storage("deploy-espresso-0", 0)
+			settled = true
+			return
+		}
+		s.f.set(storage, reply{out: `{"entries":[{"state":{"status":"Degraded"}}]}`, do: rebuilding})
+	}
+	s.switchStarts("espresso-0", func() { s.guard("espresso-0", "confirming") })
+	s.confirms("espresso-0", func() {
+		s.guard("espresso-0", "done")
+		s.probe("espresso-0", s.targets["espresso-0"], "")
+		s.f.set(storage, reply{out: `{"entries":[{"state":{"status":"Degraded"}}]}`, do: rebuilding})
+	})
+	s.switchStarts("espresso-1", func() {
+		if !settled {
+			t.Error("switched espresso-1 while the storage was still rebuilding")
+		}
+		s.guard("espresso-1", "confirming")
+	})
+	s.confirms("espresso-1", func() {
+		s.guard("espresso-1", "done")
+		s.probe("espresso-1", s.targets["espresso-1"], "")
+	})
+	if err := s.a.Apply(context.Background(), "espresso", revA, s.targets["espresso-0"]+","+s.targets["espresso-1"]); err != nil {
+		t.Fatal(err)
+	}
+	if !settled {
+		t.Fatal("never waited for the storage")
+	}
+}
+
+func TestRouterCarryingTheClusterWaitsForStorage(t *testing.T) {
+	s := newFleetSim(t)
+	out := strings.Replace(probeOut(macOld, ""), "booted="+kernelOne, "booted=/nix/store/linux-old/bzImage", 1)
+	s.f.set(shCmd("deploy-macchiato", probeScript), reply{out: out})
+	refreshed(t, s.a)
+	s.storage("deploy-espresso-0", 2)
+	err := s.a.Restart(context.Background(), "macchiato")
+	checkErr(t, err, "not restarting: storage is rebuilding")
+	if s.f.called(sshCmd("deploy-macchiato", sudo, "-n", systemBin+"/systemd-run")) {
+		t.Fatal("restarted the router the cluster depends on while its storage was rebuilding")
+	}
+}
+
+func TestStorageWithoutMayastorCountsAsHealthy(t *testing.T) {
+	s := newFleetSim(t)
+	s.f.set(sshCmd("deploy-espresso-0", sudo, "-n", "k3s", "kubectl", "get", "--raw", volumesPath), reply{err: &ExitError{Command: "ssh", Code: 1, Detail: `Error from server (NotFound): services "openebs-api-rest" not found`}})
+	refreshed(t, s.a)
+	inv, err := s.a.Store.Inventory()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.a.storageHealthy(context.Background(), io.Discard, []string{"espresso-0", "espresso-1"}, inv); err != nil {
+		t.Fatal(err)
 	}
 }

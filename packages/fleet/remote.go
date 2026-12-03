@@ -13,23 +13,24 @@ import (
 )
 
 const (
-	sshFailed      = 255
-	pollEvery      = 3 * time.Second
-	switchDeadline = 130 * time.Minute
-	startDeadline  = 2 * time.Minute
-	evalTimeout    = 15 * time.Minute
-	callTimeout    = 30 * time.Second
-	buildTimeout   = 3 * time.Hour
-	diffTimeout    = 5 * time.Minute
-	helperTimeout  = 30 * time.Minute
-	settleDeadline = 10 * time.Minute
-	rebootDeadline = 15 * time.Minute
-	wakeTimeout    = 3 * time.Minute
-	wakeSettle     = 30 * time.Second
-	wakeConnect    = "150"
-	lockLifetime   = "6h"
-	sudo           = "sudo"
-	nixStoreRoot   = ".fleet-plan"
+	sshFailed       = 255
+	pollEvery       = 3 * time.Second
+	switchDeadline  = 130 * time.Minute
+	startDeadline   = 2 * time.Minute
+	evalTimeout     = 15 * time.Minute
+	callTimeout     = 30 * time.Second
+	buildTimeout    = 3 * time.Hour
+	diffTimeout     = 5 * time.Minute
+	helperTimeout   = 30 * time.Minute
+	settleDeadline  = 10 * time.Minute
+	storageDeadline = 90 * time.Minute
+	rebootDeadline  = 15 * time.Minute
+	wakeTimeout     = 3 * time.Minute
+	wakeSettle      = 30 * time.Second
+	wakeConnect     = "150"
+	lockLifetime    = "6h"
+	sudo            = "sudo"
+	nixStoreRoot    = ".fleet-plan"
 )
 
 func freshArgs(alias string, remote ...string) []string {
