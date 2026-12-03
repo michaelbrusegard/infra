@@ -468,7 +468,6 @@
             (bindLockedRepeat "Volume down" "XF86AudioLowerVolume" (exec "qs ipc call audio down"))
             (bindLockedRepeat "Brighter" "XF86MonBrightnessUp" (exec "qs ipc call brightness up"))
             (bindLockedRepeat "Dimmer" "XF86MonBrightnessDown" (exec "qs ipc call brightness down"))
-            (bindLocked "Keyboard backlight" "XF86KbdLightOnOff" (exec "qs ipc call brightness keyboard"))
             (bindLocked "Mute" "XF86AudioMute" (exec "qs ipc call audio mute"))
             (bindLocked "Mute the microphone" "XF86AudioMicMute" (exec "qs ipc call audio micmute"))
             (bindLocked "Play or pause" "XF86AudioPlay" (exec "qs ipc call media playPause"))

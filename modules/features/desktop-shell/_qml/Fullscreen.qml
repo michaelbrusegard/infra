@@ -29,10 +29,6 @@ PanelWindow {
             brightness: () => ({
                     glyph: 0xF00E0,
                     value: Brightness.value
-                }),
-            keyboard: () => ({
-                    glyph: 0xF030C,
-                    value: Brightness.keyboard
                 })
         })
     readonly property var level: kind !== "" ? levels[kind]() : null
