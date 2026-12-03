@@ -12,6 +12,7 @@ short after an erase can still be finished.
 
 import argparse
 import os
+import re
 import struct
 import subprocess
 import sys
@@ -42,6 +43,8 @@ EM_NDS32 = 167
 ASUS = ((0x20002, 0x20400), (0x31480, 0x31800), (SELECTOR, REGION_END))
 ERASED = 0xFF
 SELECTOR_WINDOW = 300
+STOCK_BUILD = re.compile(rb"FGA[A-Z0-9]{5}\.[A-Z0-9]{7}\.[0-9]{3}")
+STOCK_REPORT = 63
 NAMES = {
     None: "nothing",
     STOCK_ID: "stock keyboard 0b05:19b6",
@@ -406,15 +409,66 @@ def restart(dev, seconds=20):
     say(f"port {USB_PORT} is now {NAMES.get(last, last)}")
 
 
+def stock_hidraw():
+    import fcntl
+
+    nodes = list(
+        Path(f"/sys/bus/usb/devices/{USB_PORT}/{USB_PORT}:1.0").glob("*/hidraw/hidraw*")
+    )
+    if len(nodes) != 1:
+        raise RefusedError(f"no single hidraw node on USB port {USB_PORT}")
+    fd = os.open(f"/dev/{nodes[0].name}", os.O_RDWR)
+    info = fcntl.ioctl(fd, (2 << 30) | (8 << 16) | (ord("H") << 8) | 3, bytes(8))
+    if struct.unpack("=IHH", info)[1:] != STOCK_ID:
+        os.close(fd)
+        raise RefusedError(f"port {USB_PORT} is not the stock keyboard")
+
+    def feature(op, payload):
+        buf = bytearray(STOCK_REPORT)
+        buf[: len(payload)] = payload
+        n = fcntl.ioctl(
+            fd, (3 << 30) | (STOCK_REPORT << 16) | (ord("H") << 8) | op, buf
+        )
+        return bytes(buf[:n])
+
+    return fd, feature
+
+
+def request_recovery(feature, sleep=time.sleep):
+    """Asks ASUS's firmware for factory recovery the way ASUS's updater does:
+    read its build (unlocking the vendor commands first if it answers blank),
+    check it is an ASUS keyboard build, then send the recovery command."""
+
+    def version():
+        feature(6, bytes.fromhex("a5 40 00"))
+        return feature(7, b"\xa5")
+
+    r = version()
+    if len(r) >= 61 and r[0] in (0xA5, 0xFF) and r[1:61] == b"\xff" * 60:
+        feature(6, b"\xa5ITE Tech. Inc.\0")
+        sleep(0.1)
+        r = version()
+    build = r[3:23]
+    if r[:3] != bytes.fromhex("a5 40 14") or not STOCK_BUILD.fullmatch(build):
+        raise RefusedError(
+            f"the stock keyboard reported no ASUS build: {r[:23].hex(' ')}"
+        )
+    say(f"stock firmware {build.decode('ascii')}: asking it for recovery")
+    feature(6, bytes.fromhex("a5 09"))
+
+
 def wait_for_recovery(timeout=120):
     mode = device_mode()
     if mode == ISP_ID:
         return
     if mode == STOCK_ID:
-        raise RefusedError(
-            "the keyboard runs stock firmware, which has no key chord into recovery"
-        )
-    say("hold Delete + Right for 2 s to enter recovery")
+        fd, feature = stock_hidraw()
+        try:
+            request_recovery(feature)
+        finally:
+            os.close(fd)
+    else:
+        say("hold Delete + Right for 2 s to enter recovery")
     t0 = time.monotonic()
     while device_mode() != ISP_ID:
         if time.monotonic() - t0 > timeout:

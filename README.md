@@ -105,9 +105,9 @@ QMK. If QMK is broken, tap Delete + Right together about twice a second for
 10 s: a hung QMK is reset within 4 s, and the chord lands in the next window.
 To go back to stock, run `nix run .#flash-forte-keyboard -- rollback`. It
 asks for recovery the same way, then switches only the selector back to slot
-A. Stock firmware has no chord into recovery, so writing QMK again later needs
-another way in. `status` shows what the keyboard port is, and `reset`
-restarts the controller from recovery.
+A. Stock firmware has no chord into recovery, so when the keyboard runs stock
+the tool asks it for recovery itself, as ASUS's updater does. `status` shows
+what the keyboard port is, and `reset` restarts the controller from recovery.
 
 In Hyprland, Ctrl+Super+G toggles gaming mode. On the Corne, hold Fn+Tab
 for Ctrl, hold the outer left thumb for Super in gaming mode, then press G

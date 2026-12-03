@@ -323,6 +323,33 @@ def main():
         bytes(isp.mem) == rolled,
     )
 
+    def stock(answers):
+        sent = []
+
+        def feature(op, payload):
+            sent.append((op, bytes(payload)))
+            return answers.pop(0) if op == 7 else b""
+
+        return sent, feature
+
+    blank = b"\xa5" + b"\xff" * 62
+    build = bytes.fromhex("a5 40 14") + b"FGA00000.H7606WW.001" + bytes(40)
+    sent, feature = stock([blank, build])
+    ff.request_recovery(feature, sleep=lambda *_: None)
+    check(
+        "stock: a blank version unlocks the vendor commands, then recovery is requested",
+        (6, b"\xa5ITE Tech. Inc.\0") in sent
+        and sent[-1] == (6, bytes.fromhex("a5 09")),
+    )
+    sent, feature = stock(
+        [bytes.fromhex("a5 40 14") + b"NOT A BUILD STRING!!" + bytes(40)]
+    )
+    check(
+        "stock: no recovery request without an ASUS build string",
+        refused(lambda: ff.request_recovery(feature, sleep=lambda *_: None))
+        and (6, bytes.fromhex("a5 09")) not in sent,
+    )
+
     if fails:
         print(f"{len(fails)} check(s) failed")
         return 1

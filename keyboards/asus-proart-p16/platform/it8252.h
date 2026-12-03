@@ -58,6 +58,10 @@
 // Clock gating and timers, as written by stock 0x6d16 in this order.
 #define IT8252_ECPM_CGCTRL1R IT8252_REG8(0x00F01E01u)
 #define IT8252_ECPM_CGCTRL1R_TIMER 0x40u
+// Power mode for the next standby: stock writes 0 (doze), 1 or 3 and reads it
+// back before standby wake_grant (0x771c-0x77ba).
+#define IT8252_ECPM_PLLCTRL IT8252_REG8(0x00F01E03u)
+#define IT8252_ECPM_PLLCTRL_DOZE 0x00u
 #define IT8252_ETWD_ETWCFG IT8252_REG8(0x00F01F01u)
 #define IT8252_ETWD_ET1PSR IT8252_REG8(0x00F01F02u)
 #define IT8252_ETWD_ET1CNTLHR IT8252_REG8(0x00F01F03u)
@@ -84,5 +88,6 @@ void it8252_board_init(void);
 void it8252_tick_start(void);
 void it8252_tick_isr(void);
 void it8252_irq_dispatch(void);
+void it8252_idle(void);
 bool it8252_kbs_pass_begin(void);
 void it8252_kbs_pass_end(void);

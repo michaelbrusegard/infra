@@ -139,8 +139,9 @@ refute "no syscall, break or trap" in_dis '\s(syscall|break|break16|trap|teqz|tn
 
 # Interrupts: GIE goes on only in it8252_tick_start, and the scan pass end
 # (INTC enable read-modify-write) runs with GIE off.
-same "setgie.e only in it8252_tick_start and matrix_scan's restore" \
-  "$(awk '/^[0-9a-f]+ <.*>:$/ { fn = $2 } /\tsetgie.e/ { print fn }' "$dis" | sort -u | tr '\n' ' ')" "<it8252_tick_start>: <matrix_scan>: "
+same "setgie.e only in it8252_tick_start, matrix_scan's restore and it8252_idle's" \
+  "$(awk '/^[0-9a-f]+ <.*>:$/ { fn = $2 } /\tsetgie.e/ { print fn }' "$dis" | sort -u | tr '\n' ' ')" "<it8252_idle>: <it8252_tick_start>: <matrix_scan>: "
+check "it8252_idle dozes: power mode 0 to 0xf01e03, then standby wake_grant" awk '/<it8252_idle>:/ { f = 1 } f && /standby\s+wake_grant/ { ok = 1 } f && /^$/ { exit } END { exit !ok }' "$dis"
 same "it8252_kbs_pass_end called once" "$(grep -c "jal.*<it8252_kbs_pass_end>" "$dis")" 1
 check "from matrix_scan, between setgie.d and setgie.e" awk '/setgie.d/ { d = 1 } /<it8252_kbs_pass_end>/ { if (d && !e) ok = 1 } /setgie.e/ { e = 1 } END { exit !ok }' \
   <(function_dis matrix_scan)

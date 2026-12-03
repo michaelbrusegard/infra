@@ -85,6 +85,24 @@ void platform_setup(void) {
 // most one pass per tick, like stock's tick-driven poll, so writing 1 cannot
 // restart the scanner more often than stock does. The pending IRQ is consumed
 // here, before the read, so one arriving during the pass starts the next one.
+// Doze until the next interrupt, as ITE's own firmware idles this core
+// (Chromium EC's it83xx idle task): doze stops only the CPU clock, and
+// standby wake_grant returns on any pending interrupt (the 1 ms tick, IRQ 9)
+// even with GIE off, so turning GIE off first closes the race with one that
+// arrives just before it. GIE comes back as it was.
+void it8252_idle(void) {
+    uint32_t gie = __nds32__mfsr(NDS32_SR_PSW) & 1u;
+    __nds32__setgie_dis();
+    __nds32__dsb();
+    IT8252_ECPM_PLLCTRL = IT8252_ECPM_PLLCTRL_DOZE;
+    (void)IT8252_ECPM_PLLCTRL;
+    __asm__ __volatile__("standby wake_grant" ::: "memory");
+    if (gie) {
+        __nds32__setgie_en();
+        __nds32__dsb();
+    }
+}
+
 bool it8252_kbs_pass_begin(void) {
     if (!kbs_irq_pending && !(IT8252_KBS_UNK33 & IT8252_KBS_UNK33_READY)) {
         return false;

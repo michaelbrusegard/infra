@@ -27,7 +27,8 @@
 // the PWM at full brightness.
 //
 // The gate's watchdog resets a QMK that stops running the main loop or the
-// suspend loop for 4 s, so both feed it.
+// suspend loop for 4 s, so both feed it. Both also doze until the next
+// interrupt, at most the 1 ms tick, instead of looping flat out.
 
 static dim_t    dim;
 static uint32_t dim_frame;
@@ -78,6 +79,7 @@ void suspend_power_down_kb(void) {
     suspended = true;
     backlight_set(0);
     suspend_power_down_user();
+    it8252_idle();
 }
 
 void suspend_wakeup_init_kb(void) {
@@ -96,6 +98,7 @@ void housekeeping_task_kb(void) {
         backlight_set(backlight_pwm(factor));
     }
     housekeeping_task_user();
+    it8252_idle();
 }
 
 static bool     boot_holding;
