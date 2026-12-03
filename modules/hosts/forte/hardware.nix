@@ -11,7 +11,7 @@
 
       # power-profiles-daemon is the one the shell shows and changes, so it
       # also follows the charger: performance on AC, power saver on battery.
-      # asusd only follows its platform profile for fans and EPP.
+      # It sets the platform profile and the CPU's EPP together.
       profileForPower = pkgs.writeShellScript "profile-for-power" ''
         if [ "$(${lib.getExe' pkgs.coreutils "cat"} /sys/class/power_supply/ACAD/online 2>/dev/null)" = 1 ]; then
           profile=performance
@@ -23,6 +23,17 @@
 
       setKbdBacklightLow = pkgs.writeShellScript "set-kbd-backlight-low" ''
         echo 1 > /sys/class/leds/asus::kbd_backlight/brightness
+      '';
+
+      # The battery stops charging at the limit. It is set at every boot and
+      # resume so it never depends on what the EC kept, with a timeout for an
+      # EC that lost its battery methods (below).
+      chargeLimitApply = pkgs.writeShellScript "forte-charge-limit" ''
+        case "''${1:-post}" in
+          post) ;;
+          *) exit 0 ;;
+        esac
+        exec ${lib.getExe' pkgs.coreutils "timeout"} 3 ${lib.getExe pkgs.bash} -c 'echo ${chargeLimit} > /sys/class/power_supply/BAT1/charge_control_end_threshold'
       '';
 
       # The ASUS EC can lose the battery methods mid-session. Hibernating after
@@ -182,68 +193,6 @@
            KEYBOARD_KEY_700e3=leftalt
            KEYBOARD_KEY_700e6=rightmeta
         '';
-        asusd = {
-          enable = true;
-          auraConfigs."19b6".text = ''
-            (
-                config_name: "aura_19b6.ron",
-                brightness: Low,
-                current_mode: Static,
-                builtins: {
-                    Static: (
-                        mode: Static,
-                        zone: r#None,
-                        colour1: (
-                            r: 255,
-                            g: 255,
-                            b: 255,
-                        ),
-                        colour2: (
-                            r: 0,
-                            g: 0,
-                            b: 0,
-                        ),
-                        speed: Med,
-                        direction: Right,
-                    ),
-                },
-                multizone_on: false,
-                enabled: (
-                    states: [
-                        (
-                            zone: Keyboard,
-                            boot: true,
-                            awake: true,
-                            sleep: false,
-                            shutdown: false,
-                        ),
-                    ],
-                ),
-            )
-          '';
-          asusdConfig.text = ''
-            (
-                charge_control_end_threshold: ${chargeLimit},
-                base_charge_control_end_threshold: ${chargeLimit},
-                disable_nvidia_powerd_on_battery: true,
-                ac_command: "",
-                bat_command: "",
-                platform_profile_linked_epp: true,
-                platform_profile_on_battery: Quiet,
-                change_platform_profile_on_battery: false,
-                platform_profile_on_ac: Performance,
-                change_platform_profile_on_ac: false,
-                profile_quiet_epp: Power,
-                profile_balanced_epp: BalancePower,
-                profile_custom_epp: Performance,
-                profile_performance_epp: Performance,
-                ac_profile_tunings: {},
-                dc_profile_tunings: {},
-                armoury_settings: {},
-            )
-          '';
-        };
-
         power-profiles-daemon.enable = true;
         upower = {
           enable = true;
@@ -284,14 +233,13 @@
           ExecStop = lib.mkForce (lib.getExe' pkgs.coreutils "true");
         };
 
-        # asus-shutdown ignores SIGTERM until logind announces a shutdown and ships
-        # with SendSIGKILL=no, so a switch that restarts it can never stop it and
-        # the new instance refuses to start next to the old one. Its work happens
-        # on PrepareForShutdown, before units are stopped, so pick up changes at
-        # boot and let systemd kill an instance stopped by asusd's PartOf.
-        services.asus-shutdown = {
-          restartIfChanged = false;
-          serviceConfig.SendSIGKILL = true;
+        services.charge-limit = {
+          description = "Stop charging the battery at ${chargeLimit}%";
+          wantedBy = [ "multi-user.target" ];
+          serviceConfig = {
+            Type = "oneshot";
+            ExecStart = chargeLimitApply;
+          };
         };
 
         services.profile-for-power = {
@@ -312,6 +260,7 @@
       environment = {
         etc."systemd/system-sleep/00-forte-hibernate-wakeup-fix".source = hibernateWakeupFix;
         etc."systemd/system-sleep/sleep-stats".source = lib.getExe sleepStats;
+        etc."systemd/system-sleep/forte-charge-limit".source = chargeLimitApply;
         # amd-s2idle reports why s2idle did not reach hardware sleep.
         systemPackages = [ pkgs.amd-debug-tools ];
       };
