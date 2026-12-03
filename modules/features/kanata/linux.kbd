@@ -7,7 +7,7 @@
 (defsrc
   caps a s d f j k l ;
   102d
-  lsft lctl lmet lalt ralt rmet rctl f23
+  lsft lctl lmet lalt ralt rmet rctl
 )
 
 (defvar
@@ -23,24 +23,15 @@
   k (tap-hold-release $tapping_term $tapping_term k rsft)
   l (tap-hold-release $tapping_term $tapping_term l lalt)
   ; (tap-hold-release $tapping_term $tapping_term ; rmet)
-  ;; The Copilot key emits Shift+Win+F23 as one chord, which forte's hwdb turns
-  ;; into lsft+lalt+f23. Map it to Option; the fork re-adds Shift so a manually
-  ;; held Shift survives (Shift+Option).
-  cplt (fork lalt (multi lsft lalt) (lsft))
 )
 
-(defchordsv2
-  (lsft lalt f23) @cplt 5 first-release ()
-)
-
-;; Every keyboard sends modifiers by Mac meaning: Control, Option, Cmd. The QMK
-;; boards do so in firmware and forte's built-in keyboard through its hwdb.
-;; Linux apps use Ctrl where macOS uses Cmd, so Cmd sends Ctrl and Control sends
-;; Super, which Ghostty, T3 Code and Ardia read back as Control.
+;; Every keyboard's firmware sends modifiers by Mac meaning: Control, Option,
+;; Cmd. Linux apps use Ctrl where macOS uses Cmd, so Cmd sends Ctrl and Control
+;; sends Super, which Ghostty, T3 Code and Ardia read back as Control.
 (deflayer base
   esc @a @s @d @f @j @k @l @;
   lsft
-  lsft lmet lctl lalt lalt rctl rmet lalt
+  lsft lmet lctl lalt lalt rctl rmet
 )
 
 ;; Hyprland switches to this layer while Ghostty is focused. The shell does its
@@ -48,15 +39,14 @@
 (deflayer terminal
   _ _ _ _ _ _ _ _ _
   _
-  _ _ _ _ _ _ _ _
+  _ _ _ _ _ _ _
 )
 
-;; Gaming mode gives the built-in keyboard back its PC bottom row: Ctrl, Win,
-;; Alt, AltGr.
+;; Gaming mode gives the bottom row back its PC meaning: Ctrl, Win, Alt, AltGr.
 (deflayer nomods
   caps a s d f j k l ;
   lsft
-  lsft lctl lalt lmet ralt ralt rctl ralt
+  lsft lctl lalt lmet ralt ralt rctl
 )
 
 ;; Every Option key sends a real Alt, and Option+key types the us(mac) symbol

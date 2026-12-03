@@ -21,10 +21,6 @@
         exec ${lib.getExe' pkgs.power-profiles-daemon "powerprofilesctl"} set "$profile"
       '';
 
-      setKbdBacklightLow = pkgs.writeShellScript "set-kbd-backlight-low" ''
-        echo 1 > /sys/class/leds/asus::kbd_backlight/brightness
-      '';
-
       # The battery stops charging at the limit. It is set at every boot and
       # resume so it never depends on what the EC kept, with a timeout for an
       # EC that lost its battery methods (below).
@@ -56,9 +52,8 @@
         text = builtins.readFile ./sleep-stats.sh;
       };
 
-      # Hibernate quirks: the touchpad (AMD GPIO 8) storms while wake-armed and
-      # can abort hibernation, and the ITE aura controller keeps its sleep breathing
-      # animation after resume until a USB re-attach re-initialises it.
+      # The touchpad (AMD GPIO 8) storms while wake-armed and can abort
+      # hibernation.
       hibernateWakeupFix = pkgs.writeShellScript "forte-hibernate-wakeup-fix" ''
         case "''${SYSTEMD_SLEEP_ACTION:-$2}" in
           hibernate | hybrid-sleep) ;;
@@ -71,13 +66,6 @@
             ;;
           post)
             echo enabled > "$touchpad" 2>/dev/null || :
-            for d in /sys/bus/usb/devices/*; do
-              [ "$(cat "$d/idVendor" 2>/dev/null)" = 0b05 ] || continue
-              [ "$(cat "$d/idProduct" 2>/dev/null)" = 19b6 ] || continue
-              echo 0 > "$d/authorized" 2>/dev/null || :
-              sleep 1
-              echo 1 > "$d/authorized" 2>/dev/null || :
-            done
             ;;
         esac
       '';
@@ -184,15 +172,6 @@
         udev.extraRules = ''
           SUBSYSTEM=="power_supply", KERNEL=="ACAD", ACTION=="change", RUN+="${lib.getExe' config.systemd.package "systemctl"} --no-block start profile-for-power.service"
         '';
-        # The built-in keyboard reports its bottom row by PC position: Ctrl,
-        # Win, Alt, AltGr. Kanata expects Mac meaning, as the QMK boards send,
-        # so swap Win and Alt and make AltGr the right Cmd: Control, Option, Cmd.
-        udev.extraHwdb = ''
-          evdev:input:b0003v0B05p19B6*
-           KEYBOARD_KEY_700e2=leftmeta
-           KEYBOARD_KEY_700e3=leftalt
-           KEYBOARD_KEY_700e6=rightmeta
-        '';
         power-profiles-daemon.enable = true;
         upower = {
           enable = true;
@@ -224,14 +203,6 @@
 
         # The kernel logs the GPIO or IRQ that woke the machine.
         tmpfiles.rules = [ "w /sys/power/pm_debug_messages - - - - 1" ];
-
-        services."systemd-backlight@leds:asus::kbd_backlight".serviceConfig = {
-          ExecStart = lib.mkForce [
-            ""
-            "${setKbdBacklightLow}"
-          ];
-          ExecStop = lib.mkForce (lib.getExe' pkgs.coreutils "true");
-        };
 
         services.charge-limit = {
           description = "Stop charging the battery at ${chargeLimit}%";
