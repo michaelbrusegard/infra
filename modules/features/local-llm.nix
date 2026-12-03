@@ -88,6 +88,9 @@
       swapConfig = (pkgs.formats.yaml { }).generate "llama-swap.yaml" {
         # Reading a 37 GB file can take a while after a cold boot.
         healthCheckTimeout = 300;
+        # Its stats monitor runs nvidia-smi in a loop, which holds the dGPU awake
+        # just the same.
+        performance.disabled = true;
         models = lib.mapAttrs (id: model: {
           inherit (model) name;
           cmd = lib.escapeShellArgs (
