@@ -2,6 +2,7 @@
 let
   qmk-firmware = import ./qmk-firmware { inherit pkgs; };
   wooting-60he-v2 = import ../keyboards/wooting-60he-v2 { inherit pkgs qmk-firmware; };
+  asus-proart-p16 = import ../keyboards/asus-proart-p16 { inherit pkgs qmk-firmware; };
 in
 pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
   ardia = pkgs.callPackage ./ardia { };
@@ -22,5 +23,13 @@ pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
   slack-cli = pkgs.callPackage ./slack-cli { };
   vite-plus = import ./vite-plus { inherit pkgs; };
   music-lighting = pkgs.callPackage ./music-lighting { };
+}
+// pkgs.lib.optionalAttrs (pkgs.stdenv.hostPlatform.system == "x86_64-linux") {
+  # The Andes toolchain that builds it is x86 Linux only.
+  inherit asus-proart-p16;
+  asus-proart-p16-tests = import ./keyboard-tests/asus-proart-p16.nix {
+    inherit pkgs asus-proart-p16;
+  };
+  flash-forte-keyboard = import ./flash-forte-keyboard { inherit pkgs asus-proart-p16; };
 }
 // import ./craft-apps { inherit pkgs; }

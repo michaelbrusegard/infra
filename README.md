@@ -71,9 +71,11 @@ with the same name in `../infra-secrets/hosts/`, and its host key in
 | [Corne v4.1](keyboards/foostan-corne-v4-1/keymap.c) | `.#qmk-firmware` | Q on the left half or P on the right |
 | [Lulu RP2040](keyboards/boardsource-lulu-rp2040/keymap.c) | `.#qmk-firmware` | Top outer key on the USB half (`=` left, `-` right) |
 | [Wooting 60HE v2](keyboards/wooting-60he-v2/keymaps/default/keymap.c) | `.#wooting-60he-v2` | Top-right Backspace and outer bottom-right Fn together |
+| [ProArt P16, built in](keyboards/asus-proart-p16/keymaps/default/keymap.c) | `.#asus-proart-p16` | Built in: Delete and Right together for 2 s |
 
 Run `nix build` with the board's target to write the firmware to `result/`.
-Run `nix build --no-link .#keyboard-tests` to test all three keymaps.
+Run `nix build --no-link .#keyboard-tests` to test the three external keymaps,
+and `nix build --no-link .#asus-proart-p16-tests` for the ProArt P16 on x86 Linux.
 
 **Corne and Lulu.** Flash each half separately. Leave the halves linked, plug USB
 into the half you're flashing, and copy its UF2 to the `RPI-RP2` drive. Wait
@@ -90,10 +92,28 @@ If the scanner fails at startup, run the same command with `fault` before
 reconnecting to capture the error. Set actuation, Rapid Trigger and A/D
 behavior in the [Wooting config](keyboards/wooting-60he-v2/keymaps/default/config.h).
 
+**ProArt P16.** Forte's built-in keyboard runs QMK from slot B of its ITE
+IT8252 controller, with ASUS's firmware left in slot A. Run
+`nix run .#flash-forte-keyboard` and hold Delete + Right for 2 s when asked.
+The keyboard drops into its factory recovery (`048d:89db`), and the tool
+writes slot B, verifies it, restarts the controller and reports what
+enumerates. It keeps the ASUS bytes it needs in
+`/var/lib/flash-forte-keyboard` so an interrupted write can be finished.
+
+After every reset the keyboard waits 1 s for Delete + Right before starting
+QMK. If QMK is broken, tap Delete + Right together about twice a second for
+10 s: a hung QMK is reset within 4 s, and the chord lands in the next window.
+To go back to stock, run `nix run .#flash-forte-keyboard -- rollback`. It
+asks for recovery the same way, then switches only the selector back to slot
+A. Stock firmware has no chord into recovery, so writing QMK again later needs
+another way in. `status` shows what the keyboard port is, and `reset`
+restarts the controller from recovery.
+
 In Hyprland, Ctrl+Super+G toggles gaming mode. On the Corne, hold Fn+Tab
 for Ctrl, hold the outer left thumb for Super in gaming mode, then press G
 to leave it. All three use the same [lighting effect](keyboards/common/lighting.c).
-LED output is capped at 220/255 on the Wooting and 110/255 on the splits.
+LED output is capped at 220/255 on the Wooting and 110/255 on the splits and
+the ProArt P16's backlight.
 
 **Music lighting.** Run `nix run .#music-lighting` while using a player that
 supports MPRIS on Linux, or shows in Now Playing on macOS. Each connected

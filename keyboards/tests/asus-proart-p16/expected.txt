@@ -1,0 +1,100 @@
+E press A
+R 01 00 00 04 00 00 00 00 00
+E release A
+R 01 00 00 00 00 00 00 00 00
+E press B
+R 01 00 00 05 00 00 00 00 00
+E release B
+R 01 00 00 00 00 00 00 00 00
+E press F
+R 01 00 00 09 00 00 00 00 00
+E release F
+R 01 00 00 00 00 00 00 00 00
+E press Fn as Left Ctrl
+R 01 01 00 00 00 00 00 00 00
+E release Fn
+R 01 00 00 00 00 00 00 00 00
+E press Left Ctrl as Fn
+E press Q: transparent on the Fn layer
+R 01 00 00 14 00 00 00 00 00
+E release Q
+R 01 00 00 00 00 00 00 00 00
+E press F1 with Fn: F1
+R 01 00 00 3a 00 00 00 00 00
+E release F1
+R 01 00 00 00 00 00 00 00 00
+E release Left Ctrl
+E press F1: brightness down
+R 04 70 00
+E release F1
+R 04 00 00
+E press F12: volume up
+R 04 e9 00
+E release F12
+R 04 00 00
+E press Copilot as Right Option
+R 01 40 00 00 00 00 00 00 00
+E release Copilot
+R 01 00 00 00 00 00 00 00 00
+E press Win as Option
+R 01 04 00 00 00 00 00 00 00
+E release Win
+R 01 00 00 00 00 00 00 00 00
+E press Alt as Cmd
+R 01 08 00 00 00 00 00 00 00
+E release Alt
+R 01 00 00 00 00 00 00 00 00
+E press Delete
+R 01 00 00 4c 00 00 00 00 00
+E press Right: Delete released, neither sends
+R 01 00 00 00 00 00 00 00 00
+E release Delete
+E release Right
+E press Right
+R 01 00 00 4f 00 00 00 00 00
+E release Right
+R 01 00 00 00 00 00 00 00 00
+E press W
+R 01 00 00 1a 00 00 00 00 00
+E press E
+R 01 00 00 1a 08 00 00 00 00
+E release W
+R 01 00 00 00 08 00 00 00 00
+E release E
+R 01 00 00 00 00 00 00 00 00
+E press W
+R 01 00 00 1a 00 00 00 00 00
+E host suspends the bus
+E suspended: backlight 00 00 00
+E release W
+E press A without remote wakeup: no resume signalling
+E release A
+E host enables remote wakeup
+E press A: wakes the host
+E resume signalling: 1 K, over 5 tick edges
+R 01 00 00 00 00 00 00 00 00
+E resumed: backlight 6e 6e 6e
+E release A: the waking key sends nothing
+E press B
+R 01 00 00 05 00 00 00 00 00
+E release B
+R 01 00 00 00 00 00 00 00 00
+E host disables remote wakeup
+E press E
+R 01 00 00 08 00 00 00 00 00
+E host suspends the bus
+E suspended: backlight 00 00 00
+E host resets the bus
+E after the reset: backlight 6e 6e 6e
+E press W
+R 01 00 00 1a 00 00 00 00 00
+E release W
+R 01 00 00 00 00 00 00 00 00
+E release E: forgotten, nothing to send
+E idle 5 minutes: backlight 15 15 15
+E idle 10 minutes: backlight 00 00 00
+E press A
+R 01 00 00 04 00 00 00 00 00
+E after a key: backlight 6e 6e 6e
+E release A
+R 01 00 00 00 00 00 00 00 00

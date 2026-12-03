@@ -22,6 +22,9 @@
         stalwart-native-scim-source = pkgs.callPackage ../../packages/stalwart-oss/source-check.nix {
           server = config.packages.stalwart-native-scim;
         };
+      }
+      // lib.optionalAttrs (pkgs.stdenv.hostPlatform.system == "x86_64-linux") {
+        inherit (config.packages) asus-proart-p16-tests;
       };
     };
 }
