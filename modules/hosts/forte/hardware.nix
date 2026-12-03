@@ -107,6 +107,10 @@
           # The RTC wakes s2idle only through the ACPI alarm, and
           # suspend-then-hibernate needs that wake to move on to hibernation.
           "rtc_cmos.use_acpi_alarm=1"
+          # GPIO 16 is the firmware's RTX 5080 notification. It fires seconds
+          # into every s2idle and wakes the laptop; the lid, power button,
+          # keyboard and touchpad wake through other pins.
+          "gpiolib_acpi.ignore_wake=AMDI0030:00@16"
         ];
         consoleLogLevel = 3;
 
