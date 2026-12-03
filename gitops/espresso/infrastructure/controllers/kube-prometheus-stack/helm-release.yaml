@@ -248,6 +248,8 @@ spec:
         serviceMonitorSelectorNilUsesHelmValues: false
         podMonitorSelectorNilUsesHelmValues: false
         additionalScrapeConfigs:
+          # manata (10.0.186.18) is left out while it is offline. Revert the
+          # commit that removed it once it is back.
           - job_name: node-exporter
             static_configs:
               - targets: ["10.0.187.1:9100"]
@@ -256,9 +258,6 @@ spec:
               - targets: ["10.0.186.17:9100"]
                 labels:
                   instance: freddo
-              - targets: ["10.0.186.18:9100"]
-                labels:
-                  instance: manata
           - job_name: smartctl
             static_configs:
               - targets: ["10.0.187.2:9633"]

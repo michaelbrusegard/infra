@@ -23,8 +23,10 @@ spec:
             description: "{{ $labels.obj_namespace }}/{{ $labels.obj_name }} has not completed a sync on schedule."
         # Backups are paused by pausing their ReplicationSource or suspending
         # their CronJob. Catch a pause that outlives the outage it was for.
+        # The manafishrov tenant backs up only to manata, which is offline, so
+        # its backups stay paused until manata is back.
         - alert: VolSyncBackupPaused
-          expr: max by (obj_namespace, obj_name) (volsync_replicationsource_paused) == 1
+          expr: max by (obj_namespace, obj_name) (volsync_replicationsource_paused{obj_namespace!~"manafishrov-.+"}) == 1
           for: 14d
           labels:
             severity: warning
@@ -33,7 +35,7 @@ spec:
             description: "{{ $labels.obj_namespace }}/{{ $labels.obj_name }} has been paused for over 14 days."
         - alert: BackupCronJobSuspended
           expr: |
-            kube_cronjob_spec_suspend{cronjob=~".*backup.*"} == 1
+            kube_cronjob_spec_suspend{cronjob=~".*backup.*", namespace!~"manafishrov-.+"} == 1
               and on (namespace, cronjob)
                 time() - kube_cronjob_status_last_schedule_time > 14 * 86400
           labels:
