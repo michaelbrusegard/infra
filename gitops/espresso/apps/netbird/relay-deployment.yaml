@@ -46,12 +46,11 @@ spec:
           ports:
             - containerPort: 33080
               name: relay
-            - containerPort: 9000
-              name: health
+          # /health dials the relay's public address, which the gateway only
+          # routes to ready pods, so an unready relay could never recover.
           readinessProbe:
-            httpGet:
-              path: /health
-              port: health
+            tcpSocket:
+              port: relay
             periodSeconds: 10
           livenessProbe:
             tcpSocket:
