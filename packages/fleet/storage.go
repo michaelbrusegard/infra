@@ -49,7 +49,7 @@ func (a *App) carriedStorageHealthy(ctx context.Context, log io.Writer, name str
 func (a *App) storageHealthy(ctx context.Context, log io.Writer, nodes []string, inv map[string]Target) error {
 	var lastErr error
 	for _, n := range nodes {
-		out, err := a.ssh(ctx, log, string(inv[n].SSH), sudo, "-n", "k3s", "kubectl", "get", "--raw", volumesPath)
+		out, err := a.runFor(ctx, callTimeout, Command{Name: "ssh", Args: freshArgs(string(inv[n].SSH), remoteCommand(sudo, "-n", "k3s", "kubectl", "get", "--raw", volumesPath)), Log: log, Quiet: true})
 		if exit, ok := errors.AsType[*ExitError](err); ok && strings.Contains(exit.Detail, "NotFound") {
 			return nil
 		}

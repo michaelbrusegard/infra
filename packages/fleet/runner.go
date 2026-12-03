@@ -18,6 +18,7 @@ type Command struct {
 	Log    io.Writer
 	Stdin  string
 	OnLine func(string)
+	Quiet  bool
 }
 
 func (c Command) String() string { return strings.Join(append([]string{c.Name}, c.Args...), " ") }
@@ -83,14 +84,17 @@ func (execRunner) Run(ctx context.Context, c Command) (string, error) {
 		cmd.Stdin = strings.NewReader(c.Stdin)
 	}
 	var stdout, stderr bytes.Buffer
-	outputs := []io.Writer{&stdout, log}
+	outputs := []io.Writer{&stdout}
+	if !c.Quiet {
+		outputs = append(outputs, log)
+	}
 	if c.OnLine != nil {
 		outputs = append(outputs, &lineWriter{onLine: c.OnLine})
 	}
 	cmd.Stdout = io.MultiWriter(outputs...)
 	cmd.Stderr = io.MultiWriter(&stderr, log)
 	err := cmd.Run()
-	if stdout.Len() > 0 && !bytes.HasSuffix(stdout.Bytes(), []byte("\n")) {
+	if !c.Quiet && stdout.Len() > 0 && !bytes.HasSuffix(stdout.Bytes(), []byte("\n")) {
 		logf(log, "\n")
 	}
 	if exitErr, ok := errors.AsType[*exec.ExitError](err); ok {

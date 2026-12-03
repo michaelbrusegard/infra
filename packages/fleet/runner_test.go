@@ -35,6 +35,22 @@ func TestExecRunner(t *testing.T) {
 	}
 }
 
+func TestQuietCommandKeepsItsOutputOutOfTheLog(t *testing.T) {
+	var log bytes.Buffer
+	out, err := execRunner{}.Run(context.Background(), Command{
+		Name:  "sh",
+		Args:  []string{"-c", "printf 'o%sline\\n' n; echo trouble >&2"},
+		Log:   &log,
+		Quiet: true,
+	})
+	if err != nil || out != "online\n" {
+		t.Fatalf("out = %q, err = %v", out, err)
+	}
+	if strings.Contains(log.String(), "online") || !strings.Contains(log.String(), "trouble") {
+		t.Fatalf("log = %q", log.String())
+	}
+}
+
 func TestExecRunnerMissingProgram(t *testing.T) {
 	_, err := execRunner{}.Run(context.Background(), Command{Name: "fleet-test-no-such-program"})
 	if err == nil {
