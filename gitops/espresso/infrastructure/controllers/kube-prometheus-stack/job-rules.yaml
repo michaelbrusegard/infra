@@ -37,6 +37,7 @@ spec:
               )
             )
             and on (namespace, cronjob) kube_cronjob_status_active == 0
+            unless on (namespace, cronjob) kube_cronjob_spec_suspend == 1
           for: 1h
           labels:
             severity: warning

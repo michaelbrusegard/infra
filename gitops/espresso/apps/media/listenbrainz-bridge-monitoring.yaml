@@ -124,14 +124,6 @@ spec:
   groups:
     - name: listenbrainz-bridge
       rules:
-        - alert: ListenBrainzBridgeRunFailed
-          expr: listenbrainz_bridge_last_run_success{namespace="media"} == 0
-          for: 15m
-          labels:
-            severity: critical
-          annotations:
-            summary: ListenBrainz bridge run failed
-            description: The latest ListenBrainz bridge CronJob run did not complete successfully.
         - alert: ListenBrainzBridgeStale
           expr: time() - listenbrainz_bridge_last_success_timestamp_seconds{namespace="media"} > 108000
           for: 30m

@@ -334,6 +334,11 @@ spec:
             target_matchers:
               - severity = "info"
             equal: ["namespace"]
+          - source_matchers:
+              - alertname = "ResticMaintenanceFailed"
+            target_matchers:
+              - alertname = "NodeSystemdServiceFailed"
+            equal: ["instance", "name"]
         receivers:
           - name: "null"
           - name: hermes

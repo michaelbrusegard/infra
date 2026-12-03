@@ -9,9 +9,11 @@ spec:
   groups:
     - name: backups
       rules:
+        # Aggregating away the kube-state-metrics pod labels keeps one series
+        # per backup when that pod is rescheduled, so `for` keeps counting.
         - alert: VolSyncBackupOutOfSync
           expr: |
-            volsync_volume_out_of_sync{role="source"} == 1
+            max by (obj_namespace, obj_name) (volsync_volume_out_of_sync{role="source"}) == 1
               and on (obj_namespace, obj_name) volsync_replicationsource_paused == 0
           for: 2h
           labels:
@@ -22,7 +24,7 @@ spec:
         # Backups are paused by pausing their ReplicationSource or suspending
         # their CronJob. Catch a pause that outlives the outage it was for.
         - alert: VolSyncBackupPaused
-          expr: volsync_replicationsource_paused == 1
+          expr: max by (obj_namespace, obj_name) (volsync_replicationsource_paused) == 1
           for: 14d
           labels:
             severity: warning
