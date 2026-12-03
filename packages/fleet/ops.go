@@ -274,26 +274,22 @@ func (a *App) Restart(ctx context.Context, name string) error {
 			r()
 		}
 	}()
-	restart := func(node string) error {
-		if cluster {
-			if err := a.clusterHealthy(ctx, j.log, j.all, j.inv); err != nil {
-				return fmt.Errorf("not restarting: %w", err)
-			}
-		}
+	rebootNode := func(node string) error {
 		if err := a.reboot(ctx, j.log, node, j.inv[node]); err != nil {
 			return err
 		}
-		if cluster {
-			release, err := a.lock(ctx, j.log, node, j.inv[node])
-			if err != nil {
-				return fmt.Errorf("lock %s again after its restart: %w", node, err)
-			}
-			relocked = append(relocked, release)
-			a.step(node, stepSettling)
-			if err := a.rejoined(ctx, j.log, node, j.all, j.inv, settleDeadline); err != nil {
-				return err
-			}
+		if !cluster {
+			return nil
 		}
+		release, err := a.lock(ctx, j.log, node, j.inv[node])
+		if err != nil {
+			return fmt.Errorf("lock %s again after its restart: %w", node, err)
+		}
+		relocked = append(relocked, release)
+		a.step(node, stepSettling)
+		return a.rejoined(ctx, j.log, node, j.all, j.inv, settleDeadline)
+	}
+	record := func(node string) error {
 		current, reboot, err := a.observe(ctx, j.log, node, j.inv[node])
 		if err != nil {
 			return fmt.Errorf("read the running system: %w", err)
@@ -303,6 +299,28 @@ func (a *App) Restart(ctx context.Context, name string) error {
 			h.State = stateOf(Probe{Current: current, Target: string(h.Target)})
 			h.RebootNeeded = reboot
 		})
+	}
+	restart := func(node string) error {
+		if !cluster {
+			if err := rebootNode(node); err != nil {
+				return err
+			}
+			return record(node)
+		}
+		if err := a.clusterHealthy(ctx, j.log, j.all, j.inv); err != nil {
+			return fmt.Errorf("not restarting: %w", err)
+		}
+		mark, err := a.drain(ctx, j.log, node, j.all, j.inv)
+		if err != nil {
+			return fmt.Errorf("not restarting: %w", err)
+		}
+		if err := rebootNode(node); err != nil {
+			return fmt.Errorf("%w; %s", err, kept(node))
+		}
+		if err := a.release(ctx, j.log, node, mark, j.all, j.inv); err != nil {
+			return err
+		}
+		return record(node)
 	}
 	switch {
 	case cluster:
@@ -348,6 +366,9 @@ func (a *App) walk(ctx context.Context, j *job, action string, do func(node stri
 		return err
 	}
 	defer release()
+	if err := a.releaseStale(ctx, j.log, j.all, j.inv); err != nil {
+		return fmt.Errorf("not starting: %w", err)
+	}
 	if err := a.clusterHealthy(ctx, j.log, j.all, j.inv); err != nil {
 		return fmt.Errorf("not starting: %w", err)
 	}

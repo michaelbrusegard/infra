@@ -39,6 +39,7 @@ const (
 	stepSwitching  = "switching"
 	stepConfirming = "confirming"
 	stepRolling    = "rolling-back"
+	stepDraining   = "draining"
 	stepRestarting = "restarting"
 	stepSettling   = "settling"
 	stepWaking     = "waking"

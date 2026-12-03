@@ -23,12 +23,12 @@ const (
 	diffTimeout     = 5 * time.Minute
 	helperTimeout   = 30 * time.Minute
 	settleDeadline  = 10 * time.Minute
-	storageDeadline = 90 * time.Minute
+	storageDeadline = 3 * time.Hour
 	rebootDeadline  = 15 * time.Minute
 	wakeTimeout     = 3 * time.Minute
 	wakeSettle      = 30 * time.Second
 	wakeConnect     = "150"
-	lockLifetime    = "6h"
+	lockLifetime    = "18h"
 	sudo            = "sudo"
 	nixStoreRoot    = ".fleet-plan"
 )
@@ -470,55 +470,61 @@ func (a *App) reboot(ctx context.Context, log io.Writer, name string, t Target) 
 	}
 }
 
-type kubeNodes struct {
-	Items []struct {
-		Metadata struct {
-			Name string `json:"name"`
-		} `json:"metadata"`
-		Status struct {
-			Conditions []struct {
-				Type   string `json:"type"`
-				Status string `json:"status"`
-			} `json:"conditions"`
-		} `json:"status"`
-	} `json:"items"`
+type kubeNode struct {
+	Metadata struct {
+		Name            string            `json:"name"`
+		ResourceVersion string            `json:"resourceVersion"`
+		Annotations     map[string]string `json:"annotations"`
+	} `json:"metadata"`
+	Spec struct {
+		Unschedulable bool `json:"unschedulable"`
+	} `json:"spec"`
+	Status struct {
+		Conditions []struct {
+			Type   string `json:"type"`
+			Status string `json:"status"`
+		} `json:"conditions"`
+	} `json:"status"`
 }
 
-func readyNodes(out string) (map[string]bool, error) {
-	var nodes kubeNodes
-	if err := json.Unmarshal([]byte(out), &nodes); err != nil {
-		return nil, fmt.Errorf("kubectl get nodes: %w", err)
-	}
-	ready := map[string]bool{}
-	for _, n := range nodes.Items {
-		for _, c := range n.Status.Conditions {
-			if c.Type == "Ready" {
-				ready[n.Metadata.Name] = c.Status == "True"
-			}
+func (n kubeNode) ready() bool {
+	for _, c := range n.Status.Conditions {
+		if c.Type == "Ready" {
+			return c.Status == "True"
 		}
 	}
-	return ready, nil
+	return false
+}
+
+func parseNodes(out string) (map[string]kubeNode, error) {
+	var list struct {
+		Items []kubeNode `json:"items"`
+	}
+	if err := json.Unmarshal([]byte(out), &list); err != nil {
+		return nil, fmt.Errorf("kubectl get nodes: %w", err)
+	}
+	nodes := map[string]kubeNode{}
+	for _, n := range list.Items {
+		nodes[n.Metadata.Name] = n
+	}
+	return nodes, nil
+}
+
+func (a *App) clusterNodes(ctx context.Context, log io.Writer, nodes []string, inv map[string]Target) (map[string]kubeNode, error) {
+	out, err := a.kubectl(ctx, log, callTimeout, nodes, inv, "get", "nodes", "-o", "json")
+	if err != nil {
+		return nil, err
+	}
+	return parseNodes(out)
 }
 
 func (a *App) clusterHealthy(ctx context.Context, log io.Writer, nodes []string, inv map[string]Target) error {
-	var ready map[string]bool
-	var lastErr error
-	for _, n := range nodes {
-		out, err := a.ssh(ctx, log, string(inv[n].SSH), sudo, "-n", "k3s", "kubectl", "get", "nodes", "-o", "json")
-		if err != nil {
-			lastErr = err
-			continue
-		}
-		if ready, err = readyNodes(out); err != nil {
-			return err
-		}
-		break
-	}
-	if ready == nil {
-		return fmt.Errorf("no node answered kubectl: %w", lastErr)
+	known, err := a.clusterNodes(ctx, log, nodes, inv)
+	if err != nil {
+		return err
 	}
 	for _, n := range nodes {
-		if !ready[n] {
+		if !known[n].ready() {
 			return fmt.Errorf("%s is not Ready", n)
 		}
 		out, err := a.ssh(ctx, log, string(inv[n].SSH), sudo, "-n", "k3s", "kubectl", "get", "--raw", "/readyz/etcd")

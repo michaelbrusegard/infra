@@ -53,6 +53,11 @@ func (f *fakeRunner) Run(_ context.Context, c Command) (string, error) {
 		f.stdin[key] = c.Stdin
 	}
 	r, ok := f.replies[key]
+	for k, pr := range f.replies {
+		if prefix, wild := strings.CutSuffix(k, "*"); !ok && wild && strings.HasPrefix(key, prefix) {
+			r, ok = pr, true
+		}
+	}
 	f.mu.Unlock()
 	if !ok {
 		return "", fmt.Errorf("unexpected command: %s", key)

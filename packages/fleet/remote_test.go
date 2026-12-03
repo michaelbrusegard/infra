@@ -22,8 +22,8 @@ const (
 		`"freddo":{"role":"server","platform":"nixos","system":"aarch64-linux","ssh":"deploy-freddo","attribute":"nixosConfigurations.freddo.config.system.build.toplevel"},` +
 		`"espresso-0":{"role":"cluster","platform":"nixos","system":"x86_64-linux","ssh":"deploy-espresso-0","buildOnTarget":true,"cluster":"espresso","attribute":"nixosConfigurations.espresso-0.config.system.build.toplevel"},` +
 		`"espresso-1":{"role":"cluster","platform":"nixos","system":"x86_64-linux","ssh":"deploy-espresso-1","buildOnTarget":true,"cluster":"espresso","attribute":"nixosConfigurations.espresso-1.config.system.build.toplevel"}}`
-	nodesReady = `{"items":[{"metadata":{"name":"espresso-0"},"status":{"conditions":[{"type":"Ready","status":"True"}]}},` +
-		`{"metadata":{"name":"espresso-1"},"status":{"conditions":[{"type":"Ready","status":"True"}]}}]}`
+	nodesReady = `{"items":[{"metadata":{"name":"espresso-0","resourceVersion":"7"},"status":{"conditions":[{"type":"Ready","status":"True"}]}},` +
+		`{"metadata":{"name":"espresso-1","resourceVersion":"7"},"status":{"conditions":[{"type":"Ready","status":"True"}]}}]}`
 )
 
 var token = strings.Repeat("0f", 16)
@@ -88,6 +88,11 @@ func newFleetSim(t *testing.T) *fleetSim {
 		f.set(sshCmd(alias, sudo, "-n", "k3s", "kubectl", "get", "--raw", "/readyz/etcd"), reply{out: "ok\n"})
 		s.storage(alias, 0)
 		s.guard(name, "")
+		s.f.set(drainCmd(name), reply{})
+		for _, peer := range []string{"espresso-0", "espresso-1"} {
+			f.set(cordonCmd(peer, name)+"*", reply{})
+			f.set(releaseCmd(peer, name)+"*", reply{})
+		}
 		renewals := 0
 		for _, peer := range []string{"espresso-0", "espresso-1"} {
 			key := sshCmd("deploy-"+peer, sudo, "-n", "k3s", "kubectl", "get", "lease", "-n", "kube-node-lease", name, "-o", "jsonpath={.spec.renewTime}")
@@ -314,9 +319,6 @@ func TestRollingRestartChecksHealthBeforeEachNode(t *testing.T) {
 	stale("espresso-0", "boot-1")
 	stale("espresso-1", "boot-1")
 	refreshed(t, s.a)
-	rebootCmd := func(name string) string {
-		return sshCmd("deploy-"+name, sudo, "-n", systemBin+"/systemd-run", "--unit="+rebootUnit, "--collect", "--quiet", "--on-active=3", systemBin+"/systemctl", "reboot")
-	}
 	etcd1 := sshCmd("deploy-espresso-1", sudo, "-n", "k3s", "kubectl", "get", "--raw", "/readyz/etcd")
 	s.f.set(rebootCmd("espresso-0"), reply{do: func() {
 		s.probe("espresso-0", "/nix/store/old-nixos-system-espresso-0", "")

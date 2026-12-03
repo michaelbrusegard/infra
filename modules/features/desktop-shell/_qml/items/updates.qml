@@ -19,6 +19,7 @@ BarItem {
             "rolling-back": "Rolling back",
             activating: "Activating",
             checking: "Checking",
+            draining: "Moving pods off",
             restarting: "Restarting",
             waking: "Waking",
             rebuilding: "Waiting for storage",
@@ -669,7 +670,7 @@ BarItem {
             case "apply":
                 return host.local ? ["evaluating", "waiting", "activating", "checking"] : ["locking", "switching", "confirming", "checking", "rebuilding"];
             case "restart":
-                return ["locking", "restarting", "settling", "rebuilding"];
+                return cluster ? ["locking", "draining", "restarting", "settling", "rebuilding"] : ["locking", "restarting", "settling", "rebuilding"];
             case "wake":
                 return ["waking"];
             }
