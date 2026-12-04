@@ -31,12 +31,10 @@ spec:
             - -c
             - |
               set -eu
-              api_key="$(cat /secret/API_KEY)"
-              management_key="$(cat /management-secret/MANAGEMENT_KEY)"
-              sed \
-                -e "s|__API_KEY__|$api_key|g" \
-                -e "s|__MANAGEMENT_KEY__|$management_key|g" \
-                /template/config.yaml > /config/config.yaml
+              cp /template/config.yaml /config/config.yaml
+              for file in /secret/* /management-secret/*; do
+                sed -i "s|__$(basename "$file")__|$(cat "$file")|g" /config/config.yaml
+              done
               mkdir -p /data/auths
               chown -R 10000:10000 /config /data
               chmod 0600 /config/config.yaml
