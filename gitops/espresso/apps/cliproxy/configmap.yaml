@@ -18,6 +18,13 @@ data:
             display-name: Claude Mythos 5.2
           - name: claude-mythos-5-1
             display-name: Claude Mythos 5.1
+    # Paid per token, so it ranks below the subscriptions (priority 0) and
+    # only serves requests while every ChatGPT account is out of quota.
+    codex-api-key:
+      - api-key: __OPENAI_API_KEY__
+        # Without it the key is sent to the ChatGPT subscription endpoint.
+        base-url: https://api.openai.com/v1
+        priority: -1
     remote-management:
       allow-remote: true
       secret-key: __MANAGEMENT_KEY__
