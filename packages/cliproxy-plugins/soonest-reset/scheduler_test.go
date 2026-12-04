@@ -24,10 +24,21 @@ func picked(t *testing.T, result map[string]any) string {
 	return result["auth_id"].(string)
 }
 
-func TestSingleCandidateIsLeftToTheHost(t *testing.T) {
+func TestNoCandidatesIsLeftToTheHost(t *testing.T) {
 	s := newScheduler()
-	if got := s.pick(request("s", "a"), time.Now()); got["handled"] != false {
+	if got := s.pick(request("s"), time.Now()); got["handled"] != false {
 		t.Fatalf("got %v", got)
+	}
+}
+
+func TestSessionLeavesFallbackWhenAccountReturns(t *testing.T) {
+	now := time.Now()
+	s := newScheduler()
+	if got := picked(t, s.pick(request("s", "fallback"), now)); got != "fallback" {
+		t.Fatalf("picked %s, want fallback", got)
+	}
+	if got := picked(t, s.pick(request("s", "a"), now)); got != "a" {
+		t.Fatalf("picked %s, want a", got)
 	}
 }
 

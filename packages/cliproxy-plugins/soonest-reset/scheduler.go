@@ -83,7 +83,7 @@ func (s *scheduler) Handle(method string, raw []byte) ([]byte, bool) {
 func (s *scheduler) Shutdown() {}
 
 func (s *scheduler) pick(r pickRequest, now time.Time) map[string]any {
-	if len(r.Candidates) < 2 {
+	if len(r.Candidates) == 0 {
 		return map[string]any{"handled": false}
 	}
 	session, _ := r.Options.Metadata["canonical_session_id"].(string)
