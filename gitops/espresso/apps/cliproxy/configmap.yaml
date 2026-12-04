@@ -10,6 +10,14 @@ data:
     auth-dir: /data/auths
     api-keys:
       - __API_KEY__
+    # The organisation's key, the only credential that can serve Mythos.
+    claude-api-key:
+      - api-key: __MYTHOS_API_KEY__
+        models:
+          - name: claude-mythos-5-2
+            display-name: Claude Mythos 5.2
+          - name: claude-mythos-5-1
+            display-name: Claude Mythos 5.1
     remote-management:
       allow-remote: true
       secret-key: __MANAGEMENT_KEY__
