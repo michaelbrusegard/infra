@@ -31,7 +31,7 @@ spec:
         # Cilium converges after a node reboot) otherwise leaves every OIDC
         # login failing until the next restart.
         - name: wait-for-oidc
-          image: ghcr.io/michaelbrusegard/stalwart-native-scim:1.0.3@sha256:46d8d1b0817f4c6b27ebbfac446353b977b61efde0a5563a1dbbed3e930ddde8
+          image: ghcr.io/michaelbrusegard/stalwart-native-scim:1.0.3@sha256:7c857c6411b5a44ea2c0d28f84433365554465008fe85a89faf1a09f73489ac5
           command:
             - /bin/sh
             - -c
@@ -54,7 +54,7 @@ spec:
       containers:
         - name: stalwart
           # Same patched native-SCIM build as the manafishrov tenant.
-          image: ghcr.io/michaelbrusegard/stalwart-native-scim:1.0.3@sha256:46d8d1b0817f4c6b27ebbfac446353b977b61efde0a5563a1dbbed3e930ddde8
+          image: ghcr.io/michaelbrusegard/stalwart-native-scim:1.0.3@sha256:7c857c6411b5a44ea2c0d28f84433365554465008fe85a89faf1a09f73489ac5
           command:
             - /usr/local/bin/stalwart
             - --config
