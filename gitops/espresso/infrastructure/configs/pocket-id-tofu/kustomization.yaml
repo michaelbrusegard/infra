@@ -35,5 +35,3 @@ patches:
             - mealie_pocketid_client_secret
             - healthlog_pocketid_client_id
             - healthlog_pocketid_client_secret
-            - audiobookshelf_pocketid_client_id
-            - audiobookshelf_pocketid_client_secret
