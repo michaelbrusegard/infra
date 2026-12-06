@@ -1180,9 +1180,22 @@ BarItem {
             }
 
             Label {
+                id: runningText
+
                 anchors.verticalCenter: parent.verticalCenter
+                width: runningRoom.advanceWidth
                 font.pixelSize: 12
                 text: Fleet.active ? Fleet.active.name + "  ·  " + root.stepText(Fleet.active).toLowerCase().replace("waiting for your password", "password") : ""
+            }
+
+            // The island is never narrower than the strip, so the pill keeps
+            // one width whichever machine runs: the longest name and step
+            // today. A longer name elides, here and on the other faces.
+            TextMetrics {
+                id: runningRoom
+
+                font: runningText.font
+                text: "macchiato  ·  waiting for storage"
             }
         }
 
@@ -1198,6 +1211,7 @@ BarItem {
 
             Label {
                 anchors.verticalCenter: parent.verticalCenter
+                width: Math.min(implicitWidth, runningRoom.advanceWidth)
                 font.pixelSize: 12
                 text: Fleet.failed?.name ?? "updates"
             }
@@ -1237,6 +1251,7 @@ BarItem {
 
             Label {
                 anchors.verticalCenter: parent.verticalCenter
+                width: Math.min(implicitWidth, runningRoom.advanceWidth)
                 font.pixelSize: 12
                 text: Fleet.finished
             }
@@ -1322,30 +1337,47 @@ BarItem {
             text: Fleet.error
         }
 
-        Repeater {
-            model: ScriptModel {
-                objectProp: "role"
-                values: Fleet.groups
-            }
+        // The bar's window ends 720 px below it, so past this the machines
+        // scroll instead of running off the island.
+        Scroller {
+            id: machines
+
+            width: parent.width
+            height: Math.min(groups.implicitHeight, 600)
+            contentHeight: groups.implicitHeight
 
             Column {
-                id: group
+                id: groups
 
-                required property var modelData
-                readonly property var live: Fleet.groups.find(g => g.role === modelData.role) ?? modelData
-
-                width: parent.width
-
-                Heading {
-                    text: group.live.label
-                }
+                width: machines.width
+                spacing: 2
 
                 Repeater {
                     model: ScriptModel {
-                        values: group.live.names
+                        objectProp: "role"
+                        values: Fleet.groups
                     }
 
-                    Host {}
+                    Column {
+                        id: group
+
+                        required property var modelData
+                        readonly property var live: Fleet.groups.find(g => g.role === modelData.role) ?? modelData
+
+                        width: parent.width
+
+                        Heading {
+                            text: group.live.label
+                        }
+
+                        Repeater {
+                            model: ScriptModel {
+                                values: group.live.names
+                            }
+
+                            Host {}
+                        }
+                    }
                 }
             }
         }
