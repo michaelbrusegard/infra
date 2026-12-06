@@ -5,9 +5,8 @@ import Quickshell.Widgets
 import qs
 
 // A new notification holds this item open until it expires. Otherwise
-// hovering shows the history, grouped by app, with do not disturb, the
-// grouping switch and a way to clear it. The card stays, empty, once the last
-// one is cleared.
+// hovering shows the history, grouped by app, with do not disturb and a way
+// to clear it. The card stays, empty, once the last one is cleared.
 BarItem {
     id: root
 
@@ -158,7 +157,6 @@ BarItem {
         id: card
 
         required property var info
-        property bool withApp: false
         readonly property bool leaving: Notifs.leaving.includes(info.key)
 
         height: leaving ? 0 : body.implicitHeight + 28
@@ -198,7 +196,7 @@ BarItem {
                 width: parent.width
                 color: Theme.muted
                 font.pixelSize: 10
-                text: (card.withApp ? card.info.appName + "  ·  " : "") + root.ago(card.info.time)
+                text: root.ago(card.info.time)
             }
 
             Label {
@@ -543,13 +541,6 @@ BarItem {
                     }
 
                     Chip {
-                        glyph: 0xF0C99
-                        text: "By app"
-                        checked: Notifs.grouped
-                        onToggled: Notifs.grouped = !Notifs.grouped
-                    }
-
-                    Chip {
                         visible: Notifs.history.length > 0
                         glyph: 0xF045A
                         text: "Clear all"
@@ -605,26 +596,11 @@ BarItem {
                     Repeater {
                         model: ScriptModel {
                             objectProp: "app"
-                            values: Notifs.grouped ? Notifs.groups : []
+                            values: Notifs.groups
                         }
 
                         Group {
                             width: list.width
-                        }
-                    }
-
-                    Repeater {
-                        model: ScriptModel {
-                            objectProp: "key"
-                            values: Notifs.grouped ? [] : Notifs.history
-                        }
-
-                        Card {
-                            required property var modelData
-
-                            width: list.width
-                            info: modelData
-                            withApp: true
                         }
                     }
                 }

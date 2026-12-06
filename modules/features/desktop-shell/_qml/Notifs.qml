@@ -13,10 +13,9 @@ Singleton {
     property Notification current: null
     property var history: []
     property int unseen: 0
-    property bool grouped: true
     property var leaving: []
 
-    // History by app, newest first, for the grouped view.
+    // History by app, newest first.
     readonly property var groups: {
         const byApp = [];
         for (const entry of root.history) {
