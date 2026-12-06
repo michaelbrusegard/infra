@@ -71,6 +71,7 @@
             # Keep the desktop files while allowing slack-cli to own bin/slack.
             (lib.lowPrio slack)
             bulwark-desktop
+            tasks-org
             bitwarden-cli
             rapidraw
           ]
@@ -108,6 +109,7 @@
             ".config/Signal"
             ".config/Slack"
             ".config/Bulwark"
+            ".local/share/tasks.org"
             ".config/Bitwarden"
             ".config/Bitwarden CLI"
             ".config/OpenCloud"

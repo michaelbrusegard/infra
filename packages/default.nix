@@ -21,6 +21,7 @@ pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
   inherit qmk-firmware wooting-60he-v2;
   keyboard-tests = import ./keyboard-tests { inherit pkgs qmk-firmware wooting-60he-v2; };
   slack-cli = pkgs.callPackage ./slack-cli { };
+  tasks-org = pkgs.callPackage ./tasks-org { };
   vite-plus = import ./vite-plus { inherit pkgs; };
   music-lighting = pkgs.callPackage ./music-lighting { };
 }
