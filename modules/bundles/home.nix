@@ -12,6 +12,7 @@
       mpv
       slicer
       vicinae
+      yubikey
     ];
 
     desktop.imports = with inputs.self.modules.homeManager; [
