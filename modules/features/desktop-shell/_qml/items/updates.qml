@@ -174,24 +174,21 @@ BarItem {
         }
     }
 
-    // The strip's icon for one mode, faded in while it is the current one.
-    // Every mode is one icon in the same slot, so the strip never changes
-    // width and the card never resizes with it.
-    component Face: Spinner {
-        id: faceIcon
+    // One of the strip's faces, faded in while it is the current one. They
+    // share one slot, so the strip never changes width and the card never
+    // resizes with it.
+    component Face: Row {
+        id: faceRow
 
         required property string kind
 
-        anchors.fill: parent
-        horizontalAlignment: Text.AlignHCenter
-        verticalAlignment: Text.AlignVCenter
-        font.pixelSize: 13
-        spinning: false
+        anchors.centerIn: parent
+        spacing: 5
         opacity: 0
 
         Appear {
-            target: faceIcon
-            shown: root.face === faceIcon.kind
+            target: faceRow
+            shown: root.face === faceRow.kind
         }
     }
 
@@ -1110,69 +1107,88 @@ BarItem {
 
     Item {
         anchors.verticalCenter: parent.verticalCenter
-        implicitWidth: 14
+        // Room for the arrow and a two-digit count.
+        implicitWidth: 14 + 5 + twoDigits.advanceWidth
         implicitHeight: Theme.pill
+
+        TextMetrics {
+            id: twoDigits
+
+            font: count.font
+            text: "88"
+        }
 
         Face {
             kind: "current"
-            color: Theme.muted
-            code: 0xF005D
+
+            Glyph {
+                color: Theme.muted
+                font.pixelSize: 13
+                code: 0xF005D
+            }
         }
 
         Face {
             kind: "behind"
-            color: Theme.accent
-            code: 0xF005D
 
-            // Over the icon's corner rather than beside it, so the count
-            // leaves the strip's width alone.
-            Rectangle {
-                x: 7
-                y: 4
-                width: Math.max(height, count.implicitWidth + 6)
-                height: 12
-                radius: height / 2
+            Glyph {
+                anchors.verticalCenter: parent.verticalCenter
                 color: Theme.accent
-                border.width: 1.5
-                border.color: Theme.black
+                font.pixelSize: 13
+                code: 0xF005D
+            }
 
-                Label {
-                    id: count
+            Label {
+                id: count
 
-                    anchors.centerIn: parent
-                    color: Theme.black
-                    font.pixelSize: 9
-                    font.weight: Font.Bold
-                    font.features: {
-                        "tnum": 1
-                    }
-                    text: Fleet.behind
+                anchors.verticalCenter: parent.verticalCenter
+                font.pixelSize: 12
+                font.weight: Font.DemiBold
+                font.features: {
+                    "tnum": 1
                 }
+                text: Fleet.behind
             }
         }
 
         Face {
             kind: "running"
-            color: Theme.accent
-            spinning: root.face === "running"
+
+            Spinner {
+                color: Theme.accent
+                font.pixelSize: 13
+                spinning: root.face === "running"
+            }
         }
 
         Face {
             kind: "failed"
-            color: Theme.red
-            code: 0xF0028
+
+            Glyph {
+                color: Theme.red
+                font.pixelSize: 13
+                code: 0xF0028
+            }
         }
 
         Face {
             kind: "restart"
-            color: Config.peach
-            code: 0xF0709
+
+            Glyph {
+                color: Config.peach
+                font.pixelSize: 13
+                code: 0xF0709
+            }
         }
 
         Face {
             kind: "done"
-            color: Theme.green
-            code: 0xF012C
+
+            Glyph {
+                color: Theme.green
+                font.pixelSize: 13
+                code: 0xF012C
+            }
         }
     }
 
