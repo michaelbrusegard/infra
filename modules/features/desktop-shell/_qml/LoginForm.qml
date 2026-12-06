@@ -4,32 +4,26 @@ import Quickshell
 // The lock screen and the greeter. The wallpaper fades into OLED black at the
 // bottom, where the clock, the date and a black password pill sit, styled like
 // the bar. "boot" picks up where the boot splash left off: the snowflake starts
-// centred on black and fades as the wallpaper comes up.
+// centred on black and fades as the wallpaper comes up. Every screen shows the
+// same field, so whichever screen has the keyboard, the password lands in it.
 Item {
     id: root
 
+    required property LoginState login
     property string intro: "lock"
     property bool leaving: false
-    property bool busy: false
-    property string message: ""
     property real progress: 0
 
     readonly property real settled: Math.max(0, Math.min(1, progress))
 
     signal submitted(string secret)
 
-    function fail(text) {
-        root.message = text;
-        root.busy = false;
-        input.text = "";
-        failure.restart();
-    }
+    Connections {
+        target: root.login
 
-    function reset() {
-        root.message = "";
-        root.busy = false;
-        input.text = "";
-        input.forceActiveFocus();
+        function onFailed() {
+            failure.restart();
+        }
     }
 
     Component.onCompleted: {
@@ -135,14 +129,14 @@ Item {
                 anchors.horizontalCenterOffset: shake
                 width: 280
                 height: 44
-                border.color: root.message !== "" ? Theme.red : input.activeFocus ? Qt.rgba(1, 1, 1, 0.18) : Theme.line
+                border.color: root.login.message !== "" ? Theme.red : Qt.rgba(1, 1, 1, 0.18)
 
                 Row {
                     anchors.centerIn: parent
                     spacing: 6
 
                     SequentialAnimation on opacity {
-                        running: root.busy
+                        running: root.login.busy
                         loops: Animation.Infinite
                         alwaysRunToEnd: true
 
@@ -160,7 +154,7 @@ Item {
                     }
 
                     Repeater {
-                        model: Math.min(input.length, 20)
+                        model: Math.min(root.login.text.length, 20)
 
                         Rectangle {
                             width: 6
@@ -181,7 +175,7 @@ Item {
 
                 Text {
                     anchors.centerIn: parent
-                    visible: input.length === 0 && !root.busy
+                    visible: root.login.text === "" && !root.login.busy
                     color: Theme.muted
                     font.family: Theme.font
                     font.pixelSize: 14
@@ -194,16 +188,16 @@ Item {
                     anchors.fill: parent
                     opacity: 0
                     echoMode: TextInput.Password
-                    readOnly: root.busy || root.leaving
+                    readOnly: root.login.busy || root.leaving
                     focus: true
+                    text: root.login.text
 
-                    onTextChanged: if (text !== "")
-                        root.message = ""
-                    onAccepted: if (text !== "" && !root.busy) {
-                        root.busy = true;
+                    onTextEdited: root.login.text = text
+                    onAccepted: if (text !== "" && !root.login.busy) {
+                        root.login.busy = true;
                         root.submitted(text);
                     }
-                    Keys.onEscapePressed: text = ""
+                    Keys.onEscapePressed: root.login.text = ""
                 }
             }
 
@@ -214,8 +208,8 @@ Item {
                 color: Theme.red
                 font.family: Theme.font
                 font.pixelSize: 13
-                opacity: root.message !== "" ? 1 : 0
-                text: root.message
+                opacity: root.login.message !== "" ? 1 : 0
+                text: root.login.message
 
                 Behavior on opacity {
                     NumberAnimation {

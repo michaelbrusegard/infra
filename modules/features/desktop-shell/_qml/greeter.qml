@@ -8,17 +8,19 @@ ShellRoot {
     id: root
 
     property string secret: ""
-    property var form: null
     property bool launching: false
 
-    function submit(text, from) {
+    function submit(text) {
         if (Greetd.state !== GreetdState.Inactive) {
-            from.reset();
+            loginState.reset();
             return;
         }
-        root.form = from;
         root.secret = text;
         Greetd.createSession(Config.user);
+    }
+
+    LoginState {
+        id: loginState
     }
 
     Connections {
@@ -32,11 +34,11 @@ ShellRoot {
         }
 
         function onAuthFailure(message) {
-            root.form?.fail("Wrong password");
+            loginState.fail("Wrong password");
         }
 
         function onError(error) {
-            root.form?.fail("Could not sign in");
+            loginState.fail("Could not sign in");
             Greetd.cancelSession();
         }
 
@@ -78,12 +80,11 @@ ShellRoot {
             WlrLayershell.keyboardFocus: focused ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
             LoginForm {
-                id: loginForm
-
                 anchors.fill: parent
+                login: loginState
                 intro: "boot"
                 leaving: root.launching
-                onSubmitted: secret => root.submit(secret, loginForm)
+                onSubmitted: secret => root.submit(secret)
             }
         }
     }

@@ -12,7 +12,6 @@ Scope {
     property string secret: ""
     property bool sleeping: false
     property bool holdSleep: true
-    property var form: null
     property bool unlocking: false
     property real shutter: 0
     property bool sleepPending: false
@@ -25,15 +24,14 @@ Scope {
         return "/org/freedesktop/login1/session/" + escaped;
     }
 
-    function submit(text, from) {
+    function submit(text) {
         if (root.sleeping || pam.active) {
-            from.reset();
+            loginState.reset();
             return;
         }
-        root.form = from;
         root.secret = text;
         if (!pam.start())
-            from.fail("Could not check the password");
+            loginState.fail("Could not check the password");
     }
 
     // Fades the lock background in over the desktop, then locks. The marker
@@ -55,7 +53,7 @@ Scope {
         unlock.stop();
         root.unlocking = false;
         root.secret = "";
-        root.form?.reset();
+        loginState.reset();
     }
 
     // Sleep waits for the lock to be up, and is dropped if it never comes,
@@ -85,7 +83,7 @@ Scope {
         if (pam.active) {
             pam.abort();
             root.secret = "";
-            root.form?.reset();
+            loginState.reset();
         }
         if (lock.secure)
             root.holdSleep = false;
@@ -120,6 +118,10 @@ Scope {
         id: markerWriter
     }
 
+    LoginState {
+        id: loginState
+    }
+
     Process {
         id: sleeper
     }
@@ -144,11 +146,10 @@ Scope {
             color: Theme.black
 
             LoginForm {
-                id: loginForm
-
                 anchors.fill: parent
+                login: loginState
                 leaving: root.unlocking
-                onSubmitted: secret => root.submit(secret, loginForm)
+                onSubmitted: secret => root.submit(secret)
             }
         }
     }
@@ -200,6 +201,7 @@ Scope {
         onTriggered: {
             root.locked = false;
             root.unlocking = false;
+            loginState.reset();
         }
     }
 
@@ -217,16 +219,16 @@ Scope {
 
         onCompleted: result => {
             if (root.sleeping)
-                root.form?.reset();
+                loginState.reset();
             else if (result === PamResult.Success) {
                 root.unlocking = true;
                 unlock.start();
             } else {
-                root.form?.fail("Wrong password");
+                loginState.fail("Wrong password");
             }
         }
 
-        onError: root.form?.fail("Could not check the password")
+        onError: loginState.fail("Could not check the password")
     }
 
     IdleMonitor {
