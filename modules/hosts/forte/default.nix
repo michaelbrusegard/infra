@@ -14,6 +14,7 @@
       desktop
       dialpad
       fleet
+      gaming
     ];
 
     local.battery.chargeLimit = 80;

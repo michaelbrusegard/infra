@@ -1,4 +1,6 @@
-{
+{ inputs, ... }: {
+  # Steam and Proton are x86_64 only, so hosts import this themselves instead
+  # of getting it from the desktop bundle.
   flake.modules.nixos.gaming =
     {
       pkgs,
@@ -16,6 +18,8 @@
       };
 
       config = {
+        home-manager.sharedModules = [ inputs.self.modules.homeManager.gaming ];
+
         hardware.graphics.enable32Bit = true;
         hardware.steam-hardware.enable = true;
         boot.kernel.sysctl."vm.max_map_count" = 2147483642;

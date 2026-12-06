@@ -21,7 +21,6 @@
       desktop-theme
       fleet
       folio
-      gaming
       gnome-keyring
       groupware
       hyprland

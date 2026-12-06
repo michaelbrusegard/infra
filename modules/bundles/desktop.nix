@@ -30,7 +30,6 @@
     desktop-shell
     folio
     fonts
-    gaming
     gtk
     hyprland
     impermanence

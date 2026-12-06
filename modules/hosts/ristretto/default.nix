@@ -13,6 +13,7 @@
     imports = with inputs.self.modules.nixos; [
       desktop
       fleet
+      gaming
     ];
 
     home-manager.sharedModules = [ { local.fleet.enable = true; } ];
