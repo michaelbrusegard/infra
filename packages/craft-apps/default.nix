@@ -1,7 +1,10 @@
 { pkgs }:
 let
   inherit (pkgs) lib stdenv;
-  inherit (stdenv.hostPlatform) isDarwin system;
+  inherit (stdenv.hostPlatform) isDarwin isLinux;
+  arch = stdenv.hostPlatform.uname.processor;
+  # The x86_64 file's hash is `hash`, the aarch64 one's `aarch64Hash`.
+  linuxHash = source: if arch == "aarch64" then source.aarch64Hash else source.hash;
 
   sources = lib.importJSON ./sources.json;
   apps = removeAttrs sources [ "artcraft-launcher" ];
@@ -38,15 +41,14 @@ let
     {
       repo,
       version,
-      hash,
       ...
-    }:
+    }@source:
     stdenv.mkDerivation {
       inherit pname version;
 
       src = pkgs.fetchurl {
-        url = release repo version "${pname}-${version}-linux-x86_64.tar.gz";
-        inherit hash;
+        url = release repo version "${pname}-${version}-linux-${arch}.tar.gz";
+        hash = linuxHash source;
       };
 
       nativeBuildInputs = [
@@ -70,7 +72,10 @@ let
       '';
 
       meta = meta repo pname // {
-        platforms = [ "x86_64-linux" ];
+        platforms = [
+          "x86_64-linux"
+          "aarch64-linux"
+        ];
       };
     };
 
@@ -128,8 +133,8 @@ let
         {
           url =
             release launcher.repo launcher.version
-              "artcraft-launcher-${launcher.version}-linux-x86_64.tar.gz";
-          inherit (launcher) hash;
+              "artcraft-launcher-${launcher.version}-linux-${arch}.tar.gz";
+          hash = linuxHash launcher;
         }
     );
 
@@ -152,7 +157,7 @@ let
     meta = meta launcher.repo "craft-ai-mcp";
   };
 in
-if system == "x86_64-linux" then
+if isLinux && (arch == "x86_64" || arch == "aarch64") then
   lib.mapAttrs linuxApp apps // { craft-ai-mcp = gateway; }
 else if isDarwin then
   lib.mapAttrs' darwinCli apps // { craft-ai-mcp = gateway; }

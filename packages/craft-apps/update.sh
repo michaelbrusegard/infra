@@ -37,8 +37,9 @@ for name in $(jq -r 'keys[]' sources.json); do
   fi
   jq --arg name "$name" --arg version "$version" --arg mac "$mac" \
     --arg hash "$(sri "$sums" "$name-$version-linux-x86_64.tar.gz")" \
+    --arg aarch64Hash "$(sri "$sums" "$name-$version-linux-aarch64.tar.gz")" \
     --arg macHash "$(sri "$sums" "$macFile")" \
-    '.[$name] |= (.version = $version | .hash = $hash | .[$mac] = $macHash)' "$updated" >"$updated.next"
+    '.[$name] |= (.version = $version | .hash = $hash | .aarch64Hash = $aarch64Hash | .[$mac] = $macHash)' "$updated" >"$updated.next"
   mv "$updated.next" "$updated"
 done
 

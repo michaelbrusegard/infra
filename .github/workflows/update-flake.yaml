@@ -71,6 +71,7 @@ jobs:
           packages/vite-plus/update.sh
           packages/craft-apps/update.sh
           packages/tasks-org/update.sh
+          packages/t3code/update.sh
           packages/update-release.sh packages/ardia/default.nix ardia-browser/ardia \
             "linux-x64.AppImage=$release/ardia-browser/ardia/releases/download/v{version}/Ardia-{version}-linux-x64.AppImage"
           packages/update-release.sh packages/rustdesk/default.nix rustdesk/rustdesk \

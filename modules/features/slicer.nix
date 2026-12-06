@@ -37,24 +37,32 @@
         export WEBKIT_DISABLE_DMABUF_RENDERER=1
       '';
 
-      desktopItem = name: src: ''
-        install -Dm444 ${src}/${name}.desktop $out/share/applications/${name}.desktop
-        install -Dm444 ${src}/${name}.png $out/share/pixmaps/${name}.png
-        substituteInPlace $out/share/applications/${name}.desktop \
-          --replace-fail "Exec=AppRun" "Exec=$out/bin/$pname"
-      '';
-
       orca-slicer = pkgs.appimageTools.wrapType2 rec {
         pname = "orca-slicer";
-        version = "2.3.2";
-        src = pkgs.fetchurl {
-          url = "https://github.com/OrcaSlicer/OrcaSlicer/releases/download/v2.3.2/OrcaSlicer_Linux_AppImage_Ubuntu2404_V2.3.2.AppImage";
-          hash = "sha256-xkM2zuw32UF2bmdcuqr1Ek4YRAK/GBd/v4G6UQJzStg=";
-        };
+        version = "2.5.3";
+        src =
+          {
+            x86_64-linux = pkgs.fetchurl {
+              url = "https://github.com/OrcaSlicer/OrcaSlicer/releases/download/v${version}/OrcaSlicer_Linux_AppImage_Ubuntu2404_V${version}.AppImage";
+              hash = "sha256-nyZ76w1iZNAybIiGFtKlqBRhrLhH3hxEpaMXizBJuJo=";
+            };
+            aarch64-linux = pkgs.fetchurl {
+              url = "https://github.com/OrcaSlicer/OrcaSlicer/releases/download/v${version}/OrcaSlicer_Linux_AppImage_Ubuntu2404_aarch64_V${version}.AppImage";
+              hash = "sha256-yBzLZVPpLRONOmfohwKc+C9/aMRN96bJ/qnrBnX1OBA=";
+            };
+          }
+          .${pkgs.stdenv.hostPlatform.system};
         inherit extraPkgs profile;
-        extraInstallCommands = desktopItem "OrcaSlicer" (
-          pkgs.appimageTools.extract { inherit pname version src; }
-        );
+        extraInstallCommands =
+          let
+            contents = pkgs.appimageTools.extract { inherit pname version src; };
+          in
+          ''
+            install -Dm444 ${contents}/com.orcaslicer.OrcaSlicer.desktop $out/share/applications/com.orcaslicer.OrcaSlicer.desktop
+            install -Dm444 ${contents}/OrcaSlicer.png $out/share/pixmaps/OrcaSlicer.png
+            substituteInPlace $out/share/applications/com.orcaslicer.OrcaSlicer.desktop \
+              --replace-fail "Exec=AppRun" "Exec=$out/bin/$pname"
+          '';
       };
     in
     {

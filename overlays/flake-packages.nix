@@ -8,6 +8,8 @@ in
   opencode = inputs.llm-agents.packages.${system}.opencode2;
   pi-coding-agent = inputs.llm-agents.packages.${system}.pi;
   t3code = prev.callPackage ../packages/t3code {
-    unwrapped = inputs.t3code.packages.${system}.t3-code;
+    # The flake builds no ARM Linux package; ../packages/t3code/unwrapped.nix does.
+    unwrapped =
+      inputs.t3code.packages.${system}.t3-code or (prev.callPackage ../packages/t3code/unwrapped.nix { });
   };
 }

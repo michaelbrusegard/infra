@@ -3,78 +3,91 @@
     "repo": "storytold/craft-launcher",
     "version": "0.20.7",
     "hash": "sha256-/ZOhreK5Ofqyp1ObXsgXT8Rsj3BJDApZPE03vb08qaY=",
-    "dmgHash": "sha256-bgxQBY6m7opNKm7AQVlYKQ4RY2/LczyKvyXMdePNjxs="
+    "dmgHash": "sha256-bgxQBY6m7opNKm7AQVlYKQ4RY2/LczyKvyXMdePNjxs=",
+    "aarch64Hash": "sha256-9W8l/+jq5L25a7bPL/inYt+ugp35A+UqFslc8O5hZOY="
   },
   "deckcraft": {
     "hash": "sha256-O6J2y5lLWYqiDfw9MqqjmgJd7qxZrquixVwSCwfZIMg=",
     "repo": "storytold/deckcraft",
     "version": "0.20.0",
-    "cliHash": "sha256-v0u/XkTMb3ZMbvi2warRR55+oQhxF3sK7nUq7uxWfcA="
+    "cliHash": "sha256-v0u/XkTMb3ZMbvi2warRR55+oQhxF3sK7nUq7uxWfcA=",
+    "aarch64Hash": "sha256-8KZslkkEhNmc3NHCB57jeFUeRRcfEuHlS+s7g4e4/qQ="
   },
   "designcraft": {
     "hash": "sha256-zvOVbLvU3xCHvIRSAOWeXEeGZqQLGCnUuWWS4Af9m6Y=",
     "repo": "storytold/designcraft",
     "version": "0.22.0",
-    "cliHash": "sha256-+WAVG/q6yHtqpBOn6+knIhJ9s8nOLQKytjU2J+8OVoA="
+    "cliHash": "sha256-+WAVG/q6yHtqpBOn6+knIhJ9s8nOLQKytjU2J+8OVoA=",
+    "aarch64Hash": "sha256-pWDUGX4VPbzMwu1prESNt/VKL2Faox7wrkpbLOmwOgQ="
   },
   "effectcraft": {
     "hash": "sha256-0XYDXv1auwqLVeOHUEqpz3HQC0+9Vi0g9o+t9v7HN1c=",
     "repo": "storytold/effectcraft",
     "version": "0.26.0",
-    "cliHash": "sha256-B7q1aCSto4Ac7+45a+uQGydRlvy+nagNyWd0TcFwOpA="
+    "cliHash": "sha256-B7q1aCSto4Ac7+45a+uQGydRlvy+nagNyWd0TcFwOpA=",
+    "aarch64Hash": "sha256-SpHPKKs5MXPl/uZdt9g7NcoL96wvqdEpQhdgPRKXP84="
   },
   "filmcraft": {
     "hash": "sha256-QCP4yGTuK/m2YxnNW25xnmbF9JuJJyCueL9iJTr4050=",
     "repo": "storytold/filmcraft",
     "version": "0.21.0",
-    "cliHash": "sha256-7auynC4v8xDjT95lByg9L1a9p4QjGsSHcZwvdVv+AIU="
+    "cliHash": "sha256-7auynC4v8xDjT95lByg9L1a9p4QjGsSHcZwvdVv+AIU=",
+    "aarch64Hash": "sha256-TsrJXPaRYrzx1uG0dC/5cXVCVaK06td1TqwiKN8g2n4="
   },
   "gridcraft": {
     "hash": "sha256-yZC7gRaNUDgqxRlLCcuT20zTeiHM1RfBkPVVf1cjMWU=",
     "repo": "storytold/gridcraft",
     "version": "0.20.0",
-    "cliHash": "sha256-vDW9x2fuTgWGiNTJa3CUYWO/su1a6gCa9tlSHSsU+c0="
+    "cliHash": "sha256-vDW9x2fuTgWGiNTJa3CUYWO/su1a6gCa9tlSHSsU+c0=",
+    "aarch64Hash": "sha256-NK/ajRFSIYXRPFTiyp1tfSjVS+XB4YlKuQ/ZKMNrz1M="
   },
   "lightcraft": {
     "hash": "sha256-EDsxeAR752jSn4hhYwhgSjR0wwVXW9QvkiEDk58VJGw=",
     "repo": "storytold/lightcraft",
     "version": "0.22.0",
-    "cliHash": "sha256-6+j3+PjlUtlctGpcaYxIQeYChDCIK1ww8u/tAepNb7A="
+    "cliHash": "sha256-6+j3+PjlUtlctGpcaYxIQeYChDCIK1ww8u/tAepNb7A=",
+    "aarch64Hash": "sha256-Qahx8E8nTrBsIV+RrwHvyTtiRrA89432vVYX1zUlA2g="
   },
   "pdfcraft": {
     "hash": "sha256-Tt49vJZct8elE5KoOM7wVR8XN7HYpLkY5tG72IN05Lw=",
     "repo": "storytold/pdfcraft",
     "version": "0.23.0",
-    "cliHash": "sha256-HlICl81J3X8FD/2nzgE+6GJ73ISas09tNEdSSwdy4z4="
+    "cliHash": "sha256-HlICl81J3X8FD/2nzgE+6GJ73ISas09tNEdSSwdy4z4=",
+    "aarch64Hash": "sha256-6LbEj+nSZR21qjF9cykgZ7TwXuxOImF3PoFOLKWTq+Y="
   },
   "photocraft": {
     "hash": "sha256-Q4Ou9noHzDcK0lCm7WABUgXT5sRj+vP/Sw9nuBeMz8g=",
     "repo": "storytold/photocraft",
     "version": "0.23.1",
-    "cliHash": "sha256-puzcbUrdAogWQr2goLGRtJdBGGUfLsVkHccbLD/0t1I="
+    "cliHash": "sha256-puzcbUrdAogWQr2goLGRtJdBGGUfLsVkHccbLD/0t1I=",
+    "aarch64Hash": "sha256-/MgcOK5ixy+p9P0ew9GDlkk7omFmJ5LWmVzDWQXOcdI="
   },
   "solidcraft": {
     "hash": "sha256-bkdfcXeHCalUYJFG7WrWQEXHfKiRJKHl8o/wGB0R9JU=",
     "repo": "tangency-labs/solidcraft",
     "version": "0.52.0",
-    "cliHash": "sha256-AHLIfIfWNY0kbHMa0RSGDRUpGZySXjEmjzsNpnCaJa0="
+    "cliHash": "sha256-AHLIfIfWNY0kbHMa0RSGDRUpGZySXjEmjzsNpnCaJa0=",
+    "aarch64Hash": "sha256-jRfQAWLlOXrKq+Id5pF7XMboy8sQXTOyQCqq/xeNJ/M="
   },
   "soundcraft": {
     "hash": "sha256-hlwAQwX4cE/FVouUoo229s5cKAmgo840oC9iwH/az5g=",
     "repo": "storytold/soundcraft",
     "version": "0.21.0",
-    "cliHash": "sha256-j3Za6SkXJUtSMddeiaz5A/cljyPRYEMFOF++k+/Ntqc="
+    "cliHash": "sha256-j3Za6SkXJUtSMddeiaz5A/cljyPRYEMFOF++k+/Ntqc=",
+    "aarch64Hash": "sha256-gpWczIEt63joQdNiBH8YzWcxilSzmEx662ZQjlK2qeU="
   },
   "vectorcraft": {
     "hash": "sha256-oJBRQlL94UVJWsb8Zdb/ExHWmJmOV7pDTV0IlsPR+/o=",
     "repo": "storytold/vectorcraft",
     "version": "0.24.1",
-    "cliHash": "sha256-fwyCYeXIMdloHkgnL5unO/hwLb9s64T5gXfHwAf63fI="
+    "cliHash": "sha256-fwyCYeXIMdloHkgnL5unO/hwLb9s64T5gXfHwAf63fI=",
+    "aarch64Hash": "sha256-S5c1SJeJ0zbBykNEaJ60odSj8Lbo23+MBlnCTRBlNFU="
   },
   "wordcraft": {
     "hash": "sha256-7I2MwrkgSsA9E4DOyRDe/fLohQ2T6bh9YYTq/vYZaLQ=",
     "repo": "storytold/wordcraft",
     "version": "0.19.1",
-    "cliHash": "sha256-8Ajbfh3T+BpPm6ZdNDWO1NqOMOv5GRJYvvP3vizDLFM="
+    "cliHash": "sha256-8Ajbfh3T+BpPm6ZdNDWO1NqOMOv5GRJYvvP3vizDLFM=",
+    "aarch64Hash": "sha256-Y9iy4CDSQQALVls4bNBbuiLQuXxIS18RwJzGMeUXSco="
   }
 }
