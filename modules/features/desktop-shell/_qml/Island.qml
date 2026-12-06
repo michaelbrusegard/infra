@@ -28,6 +28,9 @@ Item {
     readonly property alias strip: strip
     readonly property alias canvas: canvas
     readonly property alias shape: shape
+    // How far below the bar a card can reach: the window's end, or the screen's
+    // on one shorter than that.
+    readonly property real room: Math.min(Theme.islandRoom, (bar.screen?.height ?? Infinity) - Theme.barBottom - Theme.gap)
 
     readonly property real stripLeft: side === "left" ? Theme.gap : side === "right" ? width - Theme.gap - strip.width : Math.round((width - strip.width) / 2)
     readonly property real stripRight: stripLeft + strip.width
@@ -232,7 +235,8 @@ Item {
         x: box.left
         y: Theme.edge
         width: Math.max(Theme.pill, box.right - box.left)
-        height: Math.max(Theme.pill, box.bottom - y)
+        // A spring overshoots, so a card that fills the room would spill past it.
+        height: Math.max(Theme.pill, Math.min(box.bottom, Theme.barBottom + root.room) - y)
         radius: Math.min(height / 2, Theme.radius)
         visible: strip.width > strip.leftPadding + strip.rightPadding + 0.5 || root.current !== null
         color: Theme.black

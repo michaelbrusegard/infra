@@ -47,7 +47,7 @@ PanelWindow {
         left: true
         right: true
     }
-    implicitHeight: Theme.barBottom + 720
+    implicitHeight: Theme.barBottom + Theme.islandRoom
     exclusiveZone: Theme.reserve
     color: "transparent"
 

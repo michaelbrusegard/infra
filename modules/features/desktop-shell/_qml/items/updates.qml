@@ -24,7 +24,10 @@ BarItem {
             waking: "Waking",
             rebuilding: "Waiting for storage",
             settling: "Settling",
-            queued: "Queued"
+            queued: "Queued",
+            starting: "Starting",
+            cancelling: "Cancelling",
+            working: "Working"
         })
     readonly property string mode: {
         if (!Fleet.enabled || Fleet.status === null)
@@ -44,10 +47,15 @@ BarItem {
 
     function stepText(unit) {
         if (Fleet.queued?.name === unit.name)
-            return "Queued";
+            return root.steps.queued;
         if (Fleet.pending === unit.name)
-            return Fleet.pendingAction === "cancel" ? "Cancelling" : "Starting";
-        return root.steps[unit.run?.step] ?? "Working";
+            return Fleet.pendingAction === "cancel" ? root.steps.cancelling : root.steps.starting;
+        return root.steps[unit.run?.step] ?? root.steps.working;
+    }
+
+    // A step as the strip says it, next to the machine's name.
+    function brief(step) {
+        return step.toLowerCase().replace("waiting for your password", "password");
     }
 
     function span(iso) {
@@ -402,66 +410,46 @@ BarItem {
             text: body.title
         }
 
-        // Expanded, the whole plan scrolls inside the card, so a long one
-        // never pushes the other machines off screen.
-        Flickable {
-            id: list
+        Repeater {
+            model: body.expanded ? body.changes : body.changes.slice(0, 8)
 
-            width: parent.width
-            height: Math.min(contentHeight, 260)
-            contentHeight: listColumn.implicitHeight
-            clip: true
-            interactive: contentHeight > height
-            boundsBehavior: Flickable.StopAtBounds
+            Row {
+                required property var modelData
 
-            Column {
-                id: listColumn
+                width: body.width
+                spacing: 6
 
-                width: list.width
-                spacing: 3
-
-                Repeater {
-                    model: body.expanded ? body.changes : body.changes.slice(0, 8)
-
-                    Row {
-                        required property var modelData
-
-                        width: listColumn.width
-                        spacing: 6
-
-                        Label {
-                            width: Math.min(implicitWidth, listColumn.width * 0.45)
-                            elide: Text.ElideNone
-                            wrapMode: Text.WrapAnywhere
-                            font.family: Theme.mono
-                            font.pixelSize: 11
-                            text: parent.modelData.name
-                        }
-
-                        Label {
-                            width: Math.min(implicitWidth, listColumn.width * 0.55 - 6)
-                            elide: Text.ElideNone
-                            wrapMode: Text.WrapAnywhere
-                            color: Theme.muted
-                            font.family: Theme.mono
-                            font.pixelSize: 11
-                            text: (parent.modelData.from ?? "new") + " → " + (parent.modelData.to ?? "removed")
-                        }
-                    }
+                Label {
+                    width: Math.min(implicitWidth, body.width * 0.45)
+                    elide: Text.ElideNone
+                    wrapMode: Text.WrapAnywhere
+                    font.family: Theme.mono
+                    font.pixelSize: 11
+                    text: parent.modelData.name
                 }
 
-                Names {
-                    title: "added"
-                    list: body.added
-                    shown: body.expanded
-                }
-
-                Names {
-                    title: "removed"
-                    list: body.removed
-                    shown: body.expanded
+                Label {
+                    width: Math.min(implicitWidth, body.width * 0.55 - 6)
+                    elide: Text.ElideNone
+                    wrapMode: Text.WrapAnywhere
+                    color: Theme.muted
+                    font.family: Theme.mono
+                    font.pixelSize: 11
+                    text: (parent.modelData.from ?? "new") + " → " + (parent.modelData.to ?? "removed")
                 }
             }
+        }
+
+        Names {
+            title: "added"
+            list: body.added
+            shown: body.expanded
+        }
+
+        Names {
+            title: "removed"
+            list: body.removed
+            shown: body.expanded
         }
 
         Label {
@@ -1179,23 +1167,21 @@ BarItem {
                 pulsing: root.face === "running"
             }
 
+            // The island is never narrower than the strip, so this keeps one
+            // width whichever machine runs: room for the longest name and step.
             Label {
                 id: runningText
 
                 anchors.verticalCenter: parent.verticalCenter
-                width: runningRoom.advanceWidth
+                width: Math.max(0, ...Fleet.units.map(u => faceFont.advanceWidth(u.name))) + faceFont.advanceWidth("  ·  ") + Math.max(...Object.values(root.steps).map(s => faceFont.advanceWidth(root.brief(s))))
                 font.pixelSize: 12
-                text: Fleet.active ? Fleet.active.name + "  ·  " + root.stepText(Fleet.active).toLowerCase().replace("waiting for your password", "password") : ""
+                text: Fleet.active ? Fleet.active.name + "  ·  " + root.brief(root.stepText(Fleet.active)) : ""
             }
 
-            // The island is never narrower than the strip, so the pill keeps
-            // one width whichever machine runs: the longest name and step
-            // today. A longer name elides, here and on the other faces.
-            TextMetrics {
-                id: runningRoom
+            FontMetrics {
+                id: faceFont
 
                 font: runningText.font
-                text: "macchiato  ·  waiting for storage"
             }
         }
 
@@ -1211,7 +1197,6 @@ BarItem {
 
             Label {
                 anchors.verticalCenter: parent.verticalCenter
-                width: Math.min(implicitWidth, runningRoom.advanceWidth)
                 font.pixelSize: 12
                 text: Fleet.failed?.name ?? "updates"
             }
@@ -1251,7 +1236,6 @@ BarItem {
 
             Label {
                 anchors.verticalCenter: parent.verticalCenter
-                width: Math.min(implicitWidth, runningRoom.advanceWidth)
                 font.pixelSize: 12
                 text: Fleet.finished
             }
@@ -1337,13 +1321,11 @@ BarItem {
             text: Fleet.error
         }
 
-        // The bar's window ends 720 px below it, so past this the machines
-        // scroll instead of running off the island.
         Scroller {
             id: machines
 
             width: parent.width
-            height: Math.min(groups.implicitHeight, 600)
+            height: Math.min(groups.implicitHeight, root.viewRoom - y)
             contentHeight: groups.implicitHeight
 
             Column {

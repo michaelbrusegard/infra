@@ -30,6 +30,8 @@ Singleton {
     readonly property int edge: gap - 1
     readonly property int pill: 28
     readonly property int barBottom: edge + pill
+    // How far below the bar an island can grow: the bar's window ends there.
+    readonly property int islandRoom: 720
     readonly property int reserve: barBottom + edge - gap
     readonly property int radius: 22
     readonly property int pad: 14

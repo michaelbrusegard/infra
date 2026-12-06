@@ -24,6 +24,8 @@ Item {
     readonly property bool held: current && island.held
     readonly property real center: island.stripLeft + (parent ? parent.x : 0) + width / 2
     readonly property alias stage: stage
+    // The tallest the view can be before the island runs out of room.
+    readonly property real viewRoom: island.room - viewLoader.y - Theme.pad
     property bool born: false
 
     signal tapped(int button)
