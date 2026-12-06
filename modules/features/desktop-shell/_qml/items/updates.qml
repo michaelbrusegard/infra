@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Shapes
 import Quickshell
 import qs
 
@@ -126,15 +127,51 @@ BarItem {
         }
     }
 
-    component Spinner: Glyph {
+    // Drawn rather than a font glyph, which renders as a lopsided crescent.
+    component Spinner: Item {
         id: spinner
 
+        property color color: Theme.text
         property bool spinning: true
+        readonly property real radius: 5.5
 
-        font.pixelSize: 12
-        code: 0xF0772
-        onSpinningChanged: if (!spinning)
-            rotation = 0
+        implicitWidth: 14
+        implicitHeight: 14
+
+        Shape {
+            anchors.fill: parent
+            preferredRendererType: Shape.CurveRenderer
+
+            ShapePath {
+                strokeColor: Qt.alpha(spinner.color, 0.25)
+                strokeWidth: 1.5
+                fillColor: "transparent"
+
+                PathAngleArc {
+                    centerX: spinner.width / 2
+                    centerY: spinner.height / 2
+                    radiusX: spinner.radius
+                    radiusY: spinner.radius
+                    sweepAngle: 360
+                }
+            }
+
+            ShapePath {
+                strokeColor: spinner.color
+                strokeWidth: 1.5
+                fillColor: "transparent"
+                capStyle: ShapePath.RoundCap
+
+                PathAngleArc {
+                    centerX: spinner.width / 2
+                    centerY: spinner.height / 2
+                    radiusX: spinner.radius
+                    radiusY: spinner.radius
+                    startAngle: -90
+                    sweepAngle: 110
+                }
+            }
+        }
 
         RotationAnimation on rotation {
             running: spinner.spinning
@@ -174,16 +211,14 @@ BarItem {
         }
     }
 
-    // One of the strip's faces, faded in while it is the current one. They
-    // share one slot, so the strip never changes width and the card never
-    // resizes with it.
+    // One of the strip's faces, faded in while it is the current one.
     component Face: Row {
         id: faceRow
 
         required property string kind
 
-        anchors.centerIn: parent
-        spacing: 5
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: 6
         opacity: 0
 
         Appear {
@@ -203,8 +238,9 @@ BarItem {
         property color tint: Theme.text
         property color fill: Theme.track
         property bool interactive: true
-        readonly property bool empty: text === "" && glyph === 0
-        readonly property real target: empty ? 0 : (glyph !== 0 ? 14 + (text !== "" ? 6 : 0) : 0) + metrics.advanceWidth + (text !== "" ? 26 : 14)
+        readonly property bool icon: glyph !== 0 || spinning
+        readonly property bool empty: text === "" && !icon
+        readonly property real target: empty ? 0 : (icon ? 14 + (text !== "" ? 6 : 0) : 0) + metrics.advanceWidth + (text !== "" ? 26 : 14)
 
         signal clicked
 
@@ -253,11 +289,18 @@ BarItem {
 
             Spinner {
                 anchors.verticalCenter: parent.verticalCenter
-                visible: inside.glyph !== 0
+                visible: inside.spinning
+                color: pill.tint
+                spinning: inside.spinning
+            }
+
+            Glyph {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: !inside.spinning && inside.glyph !== 0
                 width: 14
                 horizontalAlignment: Text.AlignHCenter
                 color: pill.tint
-                spinning: inside.spinning
+                font.pixelSize: 12
                 code: inside.glyph
             }
 
@@ -890,7 +933,7 @@ BarItem {
                     }
                     return "";
                 }
-                glyph: row.working ? 0xF0772 : row.phase === "done" ? 0xF012C : 0
+                glyph: row.phase === "done" ? 0xF012C : 0
                 spinning: row.working
                 tint: {
                     switch (row.phase) {
@@ -1107,21 +1150,23 @@ BarItem {
 
     Item {
         anchors.verticalCenter: parent.verticalCenter
-        // Room for the arrow and a two-digit count.
-        implicitWidth: 14 + 5 + twoDigits.advanceWidth
+        implicitWidth: ({
+                current: currentFace,
+                behind: behindFace,
+                running: runningFace,
+                failed: failedFace,
+                restart: restartFace,
+                done: doneFace
+            })[root.face]?.implicitWidth ?? 0
         implicitHeight: Theme.pill
 
-        TextMetrics {
-            id: twoDigits
-
-            font: count.font
-            text: "88"
-        }
-
         Face {
+            id: currentFace
+
             kind: "current"
 
             Glyph {
+                anchors.verticalCenter: parent.verticalCenter
                 color: Theme.muted
                 font.pixelSize: 13
                 code: 0xF005D
@@ -1129,6 +1174,8 @@ BarItem {
         }
 
         Face {
+            id: behindFace
+
             kind: "behind"
 
             Glyph {
@@ -1139,8 +1186,6 @@ BarItem {
             }
 
             Label {
-                id: count
-
                 anchors.verticalCenter: parent.verticalCenter
                 font.pixelSize: 12
                 font.weight: Font.DemiBold
@@ -1152,19 +1197,24 @@ BarItem {
         }
 
         Face {
+            id: runningFace
+
             kind: "running"
 
             Spinner {
+                anchors.verticalCenter: parent.verticalCenter
                 color: Theme.accent
-                font.pixelSize: 13
                 spinning: root.face === "running"
             }
         }
 
         Face {
+            id: failedFace
+
             kind: "failed"
 
             Glyph {
+                anchors.verticalCenter: parent.verticalCenter
                 color: Theme.red
                 font.pixelSize: 13
                 code: 0xF0028
@@ -1172,9 +1222,12 @@ BarItem {
         }
 
         Face {
+            id: restartFace
+
             kind: "restart"
 
             Glyph {
+                anchors.verticalCenter: parent.verticalCenter
                 color: Config.peach
                 font.pixelSize: 13
                 code: 0xF0709
@@ -1182,9 +1235,12 @@ BarItem {
         }
 
         Face {
+            id: doneFace
+
             kind: "done"
 
             Glyph {
+                anchors.verticalCenter: parent.verticalCenter
                 color: Theme.green
                 font.pixelSize: 13
                 code: 0xF012C
