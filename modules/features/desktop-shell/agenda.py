@@ -4,7 +4,7 @@ import re
 import subprocess
 import sys
 import uuid
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -127,11 +127,14 @@ def tasks():
                 due = todo.get("DUE")
                 if due is None:
                     continue
+                due = due.dt
+                if not isinstance(due, datetime):
+                    due = datetime.combine(due, time(9), tzinfo=LOCAL)
                 found.append(
                     {
                         "uid": str(todo.get("UID", path.stem)),
                         "title": str(todo.get("SUMMARY", "")),
-                        "due": moment(due.dt).isoformat(),
+                        "due": moment(due).isoformat(),
                     }
                 )
     return sorted(found, key=lambda t: t["due"])

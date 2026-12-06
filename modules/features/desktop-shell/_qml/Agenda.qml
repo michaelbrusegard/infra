@@ -6,7 +6,8 @@ import Quickshell.Io
 
 // The next day of events and the open tasks with a due time, from the
 // calendars vdirsyncer keeps in sync. A task's due time is its reminder: the
-// notification can tick it off on the server or snooze it here.
+// notification can tick it off on the server or snooze it here. A task due on
+// a date alone reminds at 09:00 that day, as the phone does.
 Singleton {
     id: root
 
