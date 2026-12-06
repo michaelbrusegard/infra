@@ -58,9 +58,13 @@
                   --set __VK_LAYER_NV_optimus NVIDIA_only
               '';
           })
+        else if pkgs.stdenv.hostPlatform.isx86_64 then
+          # The other x86 desktops have AMD GPUs. The HIP build is in the cache.
+          pkgs.blender.override { rocmSupport = true; }
         else
-          # The other Linux desktops have AMD GPUs. The HIP build is in the cache.
-          pkgs.blender.override { rocmSupport = true; };
+          pkgs.blender;
+      # Slack, Discord and Betaflight's nwjs ship no ARM Linux build.
+      armLinux = pkgs.stdenv.hostPlatform.isLinux && pkgs.stdenv.hostPlatform.isAarch64;
     in
     {
       home = {
@@ -68,15 +72,16 @@
           with pkgs;
           [
             signal-desktop
-            # Keep the desktop files while allowing slack-cli to own bin/slack.
-            (lib.lowPrio slack)
             bulwark-desktop
             tasks-org
             bitwarden-cli
             rapidraw
           ]
+          ++ lib.optionals (!armLinux) [
+            # Keep the desktop files while allowing slack-cli to own bin/slack.
+            (lib.lowPrio slack)
+          ]
           ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [
-            discord
             fluffychat
             rustdesk-flutter
             imv
@@ -85,8 +90,11 @@
             transmission_4-gtk
             bitwarden-desktop
             blenderLinux
-            betaflight-configurator
             opencloudClient
+          ]
+          ++ lib.optionals (pkgs.stdenv.hostPlatform.isLinux && !armLinux) [
+            discord
+            betaflight-configurator
           ]
           ++ lib.optionals pkgs.stdenv.hostPlatform.isDarwin [
             brewCasks.rustdesk

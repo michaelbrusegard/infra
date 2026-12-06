@@ -214,91 +214,95 @@ in
       };
       accent = palette.colors.${palette.accent};
       configDir = if isDarwin then "ardia" else "ardia/config";
+      # Ardia ships no ARM Linux build.
+      available = isDarwin || lib.meta.availableOn pkgs.stdenv.hostPlatform pkgs.ardia;
     in
     {
       # home.persistence only exists on hosts with impermanence, so it is left out
       # rather than mkIf'd; both conditions are module arguments, not config.
-      config = lib.mkMerge (
-        [
-          {
-            local.shortcuts.ardia = {
-              name = "Ardia";
-              class = "^ardia$";
-              keys = shortcutList;
-            };
-
-            # The Mac gets Ardia from its Homebrew cask.
-            home.packages = lib.optional (!isDarwin) ardia;
-
-            xdg.configFile = {
-              "${configDir}/config.json".text = builtins.toJSON {
-                settings = { inherit shortcuts; };
-                theme = themeName;
+      config = lib.mkIf available (
+        lib.mkMerge (
+          [
+            {
+              local.shortcuts.ardia = {
+                name = "Ardia";
+                class = "^ardia$";
+                keys = shortcutList;
               };
-              "${configDir}/themes/${themeName}.json".text = builtins.toJSON theme;
-            };
+
+              # The Mac gets Ardia from its Homebrew cask.
+              home.packages = lib.optional (!isDarwin) ardia;
+
+              xdg.configFile = {
+                "${configDir}/config.json".text = builtins.toJSON {
+                  settings = { inherit shortcuts; };
+                  theme = themeName;
+                };
+                "${configDir}/themes/${themeName}.json".text = builtins.toJSON theme;
+              };
+            }
+
+            (lib.mkIf (!isDarwin) {
+              xdg.mimeApps.defaultApplications = lib.genAttrs [
+                "text/html"
+                "application/xhtml+xml"
+                "application/x-extension-htm"
+                "application/x-extension-html"
+                "application/x-extension-shtml"
+                "application/x-extension-xht"
+                "application/x-extension-xhtml"
+                "x-scheme-handler/http"
+                "x-scheme-handler/https"
+                "x-scheme-handler/about"
+                "x-scheme-handler/unknown"
+              ] (_: [ "ardia.desktop" ]);
+
+              # A link starts the newly installed Ardia, which does not hand it to
+              # an older one still running: it opens a second browser on the same
+              # profile, which crashes and breaks the handoff until Ardia restarts.
+              home.activation.ardiaRestartNotice = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+                browser=${ardia.contents}/lib/ardia/chrome
+                stale=
+                for exe in /proc/[0-9]*/exe; do
+                  running=$(readlink "$exe" 2>/dev/null) || continue
+                  case $running in
+                    */lib/ardia/chrome | */lib/ardia/chrome" (deleted)") [ "$running" = "$browser" ] || stale=1 ;;
+                  esac
+                done
+                if [ -n "$stale" ]; then
+                  run env DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$(id -u)/bus" \
+                    ${lib.getExe pkgs.libnotify} --app-name=Ardia --urgency=critical \
+                    --hint=string:x-shell-glyph:F0453 --hint=string:x-shell-tone:yellow \
+                    "Ardia was updated" "Restart it so links open as tabs again." || true
+                fi
+              '';
+            })
+
+            # macOS only forces policies from MDM profiles; preferences in Ardia's
+            # domain apply as recommended defaults the user can still change, and
+            # extensions are offered through the External Extensions directory.
+            (lib.mkIf isDarwin {
+              targets.darwin.defaults."com.ardia.browser" = darwinSettings;
+              home.file = lib.mapAttrs' (
+                _: id:
+                lib.nameValuePair
+                  "Library/Application Support/com.ardia.browser/Chromium/External Extensions/${id}.json"
+                  {
+                    text = builtins.toJSON {
+                      external_update_url = "https://clients2.google.com/service/update2/crx";
+                    };
+                  }
+              ) extensions;
+            })
+          ]
+          ++ lib.optional (homePersistenceRoot != null) {
+            home.persistence.${homePersistenceRoot}.directories = [
+              ".config/ardia"
+              # Ardia unpacks its command-line tool here on first start.
+              ".local/share/ardia"
+            ];
           }
-
-          (lib.mkIf (!isDarwin) {
-            xdg.mimeApps.defaultApplications = lib.genAttrs [
-              "text/html"
-              "application/xhtml+xml"
-              "application/x-extension-htm"
-              "application/x-extension-html"
-              "application/x-extension-shtml"
-              "application/x-extension-xht"
-              "application/x-extension-xhtml"
-              "x-scheme-handler/http"
-              "x-scheme-handler/https"
-              "x-scheme-handler/about"
-              "x-scheme-handler/unknown"
-            ] (_: [ "ardia.desktop" ]);
-
-            # A link starts the newly installed Ardia, which does not hand it to
-            # an older one still running: it opens a second browser on the same
-            # profile, which crashes and breaks the handoff until Ardia restarts.
-            home.activation.ardiaRestartNotice = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-              browser=${ardia.contents}/lib/ardia/chrome
-              stale=
-              for exe in /proc/[0-9]*/exe; do
-                running=$(readlink "$exe" 2>/dev/null) || continue
-                case $running in
-                  */lib/ardia/chrome | */lib/ardia/chrome" (deleted)") [ "$running" = "$browser" ] || stale=1 ;;
-                esac
-              done
-              if [ -n "$stale" ]; then
-                run env DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$(id -u)/bus" \
-                  ${lib.getExe pkgs.libnotify} --app-name=Ardia --urgency=critical \
-                  --hint=string:x-shell-glyph:F0453 --hint=string:x-shell-tone:yellow \
-                  "Ardia was updated" "Restart it so links open as tabs again." || true
-              fi
-            '';
-          })
-
-          # macOS only forces policies from MDM profiles; preferences in Ardia's
-          # domain apply as recommended defaults the user can still change, and
-          # extensions are offered through the External Extensions directory.
-          (lib.mkIf isDarwin {
-            targets.darwin.defaults."com.ardia.browser" = darwinSettings;
-            home.file = lib.mapAttrs' (
-              _: id:
-              lib.nameValuePair
-                "Library/Application Support/com.ardia.browser/Chromium/External Extensions/${id}.json"
-                {
-                  text = builtins.toJSON {
-                    external_update_url = "https://clients2.google.com/service/update2/crx";
-                  };
-                }
-            ) extensions;
-          })
-        ]
-        ++ lib.optional (homePersistenceRoot != null) {
-          home.persistence.${homePersistenceRoot}.directories = [
-            ".config/ardia"
-            # Ardia unpacks its command-line tool here on first start.
-            ".local/share/ardia"
-          ];
-        }
+        )
       );
     };
 }

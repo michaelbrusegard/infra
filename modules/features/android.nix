@@ -7,6 +7,8 @@
       ...
     }:
     let
+      # Google ships platform-tools and the emulator for x86_64 Linux only.
+      supported = !(pkgs.stdenv.hostPlatform.isLinux && pkgs.stdenv.hostPlatform.isAarch64);
       abi = if pkgs.stdenv.hostPlatform.isAarch64 then "arm64-v8a" else "x86_64";
       image = "system-images;android-36;google_apis_playstore;${abi}";
       sdk =
@@ -31,31 +33,33 @@
       '';
     in
     {
-      home = {
-        # The SDK bundles its own e2fsprogs, which must not shadow the real one.
-        packages = [ (lib.lowPrio sdk) ];
-        # T3 Code reads this from the login shell to find adb and the emulator.
-        sessionVariables = {
-          ANDROID_HOME = "${root}";
-          # avdmanager otherwise follows XDG_CONFIG_HOME, where the emulator
-          # never looks.
-          ANDROID_USER_HOME = "$HOME/.android";
-        };
+      home = lib.mkIf supported (
+        {
+          # The SDK bundles its own e2fsprogs, which must not shadow the real one.
+          packages = [ (lib.lowPrio sdk) ];
+          # T3 Code reads this from the login shell to find adb and the emulator.
+          sessionVariables = {
+            ANDROID_HOME = "${root}";
+            # avdmanager otherwise follows XDG_CONFIG_HOME, where the emulator
+            # never looks.
+            ANDROID_USER_HOME = "$HOME/.android";
+          };
 
-        # T3 Code only lists existing AVDs, and an AVD has to live outside the
-        # store because the emulator writes to it.
-        activation.androidAvd = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-          if ! ${root}/emulator/emulator -list-avds 2>/dev/null | grep -qx pixel; then
-            # Activation runs without the session's PATH, so avdmanager finds no
-            # Java of its own.
-            echo no | run env ANDROID_USER_HOME="$HOME/.android" JAVA_HOME=${pkgs.jdk17_headless.home} \
-              ${root}/cmdline-tools/latest/bin/avdmanager \
-              create avd --name pixel --device pixel_9 --package '${image}'
-          fi
-        '';
-      }
-      // lib.optionalAttrs (homePersistenceRoot != null) {
-        persistence.${homePersistenceRoot}.directories = [ ".android" ];
-      };
+          # T3 Code only lists existing AVDs, and an AVD has to live outside the
+          # store because the emulator writes to it.
+          activation.androidAvd = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+            if ! ${root}/emulator/emulator -list-avds 2>/dev/null | grep -qx pixel; then
+              # Activation runs without the session's PATH, so avdmanager finds no
+              # Java of its own.
+              echo no | run env ANDROID_USER_HOME="$HOME/.android" JAVA_HOME=${pkgs.jdk17_headless.home} \
+                ${root}/cmdline-tools/latest/bin/avdmanager \
+                create avd --name pixel --device pixel_9 --package '${image}'
+            fi
+          '';
+        }
+        // lib.optionalAttrs (homePersistenceRoot != null) {
+          persistence.${homePersistenceRoot}.directories = [ ".android" ];
+        }
+      );
     };
 }
