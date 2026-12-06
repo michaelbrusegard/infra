@@ -53,11 +53,6 @@ BarItem {
         return root.steps[unit.run?.step] ?? root.steps.working;
     }
 
-    // A step as the strip says it, next to the machine's name.
-    function brief(step) {
-        return step.toLowerCase().replace("waiting for your password", "password");
-    }
-
     function span(iso) {
         const minutes = Math.max(1, Math.floor((clock.date - Date.parse(iso)) / 60000));
         if (minutes < 60)
@@ -179,19 +174,24 @@ BarItem {
         }
     }
 
-    // One of the strip's faces, faded in while it is the current one.
-    component Face: Row {
-        id: faceRow
+    // The strip's icon for one mode, faded in while it is the current one.
+    // Every mode is one icon in the same slot, so the strip never changes
+    // width and the card never resizes with it.
+    component Face: Spinner {
+        id: faceIcon
 
         required property string kind
 
-        anchors.verticalCenter: parent.verticalCenter
-        spacing: 6
+        anchors.fill: parent
+        horizontalAlignment: Text.AlignHCenter
+        verticalAlignment: Text.AlignVCenter
+        font.pixelSize: 13
+        spinning: false
         opacity: 0
 
         Appear {
-            target: faceRow
-            shown: root.face === faceRow.kind
+            target: faceIcon
+            shown: root.face === faceIcon.kind
         }
     }
 
@@ -1110,135 +1110,43 @@ BarItem {
 
     Item {
         anchors.verticalCenter: parent.verticalCenter
-        implicitWidth: ({
-                behind: behindFace,
-                running: runningFace,
-                failed: failedFace,
-                restart: restartFace,
-                done: doneFace,
-                current: currentFace
-            })[root.face]?.implicitWidth ?? 0
+        implicitWidth: 14
         implicitHeight: Theme.pill
 
         Face {
-            id: currentFace
-
             kind: "current"
-
-            Glyph {
-                anchors.verticalCenter: parent.verticalCenter
-                color: Theme.muted
-                font.pixelSize: 13
-                code: 0xF005D
-            }
+            color: Theme.muted
+            code: 0xF005D
         }
 
         Face {
-            id: behindFace
-
             kind: "behind"
-
-            Glyph {
-                anchors.verticalCenter: parent.verticalCenter
-                color: Theme.accent
-                font.pixelSize: 13
-                code: 0xF005D
-            }
-
-            Label {
-                anchors.verticalCenter: parent.verticalCenter
-                font.pixelSize: 12
-                font.weight: Font.DemiBold
-                font.features: {
-                    "tnum": 1
-                }
-                text: Fleet.behind
-            }
+            color: Theme.accent
+            code: 0xF005D
         }
 
         Face {
-            id: runningFace
-
             kind: "running"
-
-            Dot {
-                anchors.verticalCenter: parent.verticalCenter
-                color: Theme.accent
-                pulsing: root.face === "running"
-            }
-
-            // The island is never narrower than the strip, so this keeps one
-            // width whichever machine runs: room for the longest name and step.
-            Label {
-                id: runningText
-
-                anchors.verticalCenter: parent.verticalCenter
-                width: Math.max(0, ...Fleet.units.map(u => faceFont.advanceWidth(u.name))) + faceFont.advanceWidth("  ·  ") + Math.max(...Object.values(root.steps).map(s => faceFont.advanceWidth(root.brief(s))))
-                font.pixelSize: 12
-                text: Fleet.active ? Fleet.active.name + "  ·  " + root.brief(root.stepText(Fleet.active)) : ""
-            }
-
-            FontMetrics {
-                id: faceFont
-
-                font: runningText.font
-            }
+            color: Theme.accent
+            spinning: root.face === "running"
         }
 
         Face {
-            id: failedFace
-
             kind: "failed"
-
-            Dot {
-                anchors.verticalCenter: parent.verticalCenter
-                color: Theme.red
-            }
-
-            Label {
-                anchors.verticalCenter: parent.verticalCenter
-                font.pixelSize: 12
-                text: Fleet.failed?.name ?? "updates"
-            }
+            color: Theme.red
+            code: 0xF0028
         }
 
         Face {
-            id: restartFace
-
             kind: "restart"
-
-            Glyph {
-                anchors.verticalCenter: parent.verticalCenter
-                color: Config.peach
-                font.pixelSize: 13
-                code: 0xF0709
-            }
-
-            Label {
-                anchors.verticalCenter: parent.verticalCenter
-                color: Config.peach
-                font.pixelSize: 12
-                text: "restart"
-            }
+            color: Config.peach
+            code: 0xF0709
         }
 
         Face {
-            id: doneFace
-
             kind: "done"
-
-            Glyph {
-                anchors.verticalCenter: parent.verticalCenter
-                color: Theme.green
-                font.pixelSize: 13
-                code: 0xF012C
-            }
-
-            Label {
-                anchors.verticalCenter: parent.verticalCenter
-                font.pixelSize: 12
-                text: Fleet.finished
-            }
+            color: Theme.green
+            code: 0xF012C
         }
     }
 
