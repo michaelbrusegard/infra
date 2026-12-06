@@ -45,5 +45,6 @@
     tailscale
     udisks2
     xdg-portal
+    yubikey
   ];
 }

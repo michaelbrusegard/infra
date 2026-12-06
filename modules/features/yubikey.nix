@@ -1,4 +1,8 @@
 {
+  flake.modules.nixos.yubikey = {
+    programs.yubikey-touch-detector.enable = true;
+  };
+
   flake.modules.homeManager.yubikey =
     { pkgs, ... }:
     {
