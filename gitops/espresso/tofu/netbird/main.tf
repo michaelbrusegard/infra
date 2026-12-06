@@ -735,8 +735,8 @@ resource "netbird_nameserver_group" "hermes_cluster_dns" {
   search_domains_enabled = false
 }
 
-# Resolve the router and NetBird control plane publicly so the tunnel can
-# bootstrap without depending on itself, and to avoid hairpin loops.
+# Resolve the router, NetBird control plane and STUN/TURN publicly so the
+# tunnel can bootstrap without depending on itself, and to avoid hairpin loops.
 resource "netbird_nameserver_group" "router_public_dns" {
   name    = "Bootstrap Public DNS"
   enabled = true
@@ -744,6 +744,7 @@ resource "netbird_nameserver_group" "router_public_dns" {
   domains = [
     "router.${local.domain}",
     "netbird.${local.domain}",
+    "turn.${local.domain}",
   ]
   groups = [netbird_group.users.id]
 

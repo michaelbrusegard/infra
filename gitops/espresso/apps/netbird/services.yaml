@@ -86,6 +86,9 @@ metadata:
   namespace: netbird
   annotations:
     lbipam.cilium.io/ips: 10.0.188.34,fd7a:115c:a1e0:188::34
+    # The NetBird name points at the gateway, which carries no UDP, so peers
+    # at home reach STUN and TURN through their own name.
+    coredns.io/hostname: turn.asgard.michaelbrusegard.com
 spec:
   type: LoadBalancer
   ipFamilyPolicy: PreferDualStack

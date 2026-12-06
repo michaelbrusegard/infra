@@ -21,6 +21,10 @@ spec:
       recordType: CNAME
       targets:
         - router.asgard.michaelbrusegard.com
+    - dnsName: turn.asgard.michaelbrusegard.com
+      recordType: CNAME
+      targets:
+        - router.asgard.michaelbrusegard.com
     # Proxied like the apex record in tofu/dns, so Cloudflare's edge answers
     # for the redirect to old.michaelbrusegard.com.
     - dnsName: www.michaelbrusegard.com
