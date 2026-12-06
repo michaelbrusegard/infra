@@ -98,6 +98,11 @@
       url = "github:asus-linux-drivers/asus-dialpad-driver";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # Piccolo's kernel is built from Omarchy's recipe at this revision.
+    omarchy-pkgs = {
+      url = "github:omacom/omarchy-pkgs";
+      flake = false;
+    };
     secrets = {
       url = "git+ssh://git@github.com/michaelbrusegard/infra-secrets.git";
       inputs = {

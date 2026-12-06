@@ -1066,6 +1066,22 @@
         "type": "github"
       }
     },
+    "omarchy-pkgs": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796538467,
+        "narHash": "sha256-yxFlpeW9spvh4/rsVzHZRzpRNmVDZBbAzqQGC8/LODM=",
+        "owner": "omacom",
+        "repo": "omarchy-pkgs",
+        "rev": "d4b50ed9f0f5e1af97f5dc7b7e88ee714ef7178b",
+        "type": "github"
+      },
+      "original": {
+        "owner": "omacom",
+        "repo": "omarchy-pkgs",
+        "type": "github"
+      }
+    },
     "pre-commit": {
       "inputs": {
         "flake-compat": "flake-compat_2",
@@ -1137,6 +1153,7 @@
         "nixos-wsl": "nixos-wsl",
         "nixpkgs": "nixpkgs_4",
         "nixpkgs-unstable": "nixpkgs-unstable",
+        "omarchy-pkgs": "omarchy-pkgs",
         "secrets": "secrets",
         "sops-nix": "sops-nix",
         "t3code": "t3code",

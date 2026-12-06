@@ -16,7 +16,7 @@ Note to self: follow the guide for each system step by step.
 Rebuild the machine I am sitting at:
 
 ```sh
-nh os switch       # ristretto, forte, ristretto-wsl
+nh os switch       # ristretto, forte, piccolo, ristretto-wsl
 nh darwin switch   # lungo
 ```
 
@@ -153,7 +153,8 @@ keyboard, the helper points at Input Monitoring.
 ## Installing a NixOS machine
 
 Ristretto, Forte, Macchiato, Cortado and the Espresso nodes all install the
-same way. The per-machine sections below only list what is different.
+same way, and Piccolo almost does. The per-machine sections below only list
+what is different.
 
 Create an installer by downloading the minimal ISO image from the
 [NixOS download page](https://nixos.org/download/#nixos-iso) and flashing it to
@@ -393,6 +394,36 @@ unlock:
 ```sh
 sudo systemd-cryptenroll --wipe-slot=tpm2 --tpm2-device=auto --tpm2-pcrs=7 /dev/disk/by-id/nvme-MTFDKBA2T0QGN-1BN1AABGA_25194FF55405-part2
 sudo systemd-cryptenroll --wipe-slot=tpm2 --tpm2-device=auto --tpm2-pcrs=7 /dev/disk/by-id/nvme-MTFDKBA2T0QGN-1BN1AABGA_25194FF55405-part3
+```
+
+## Piccolo (NixOS Laptop)
+
+Lenovo Yoga Slim 7x (14Q8X9, 83ED0028MX): Snapdragon X Elite X1E-78-100,
+32 GB, single 1 TB NVMe. It runs Omarchy's kernel, built from the pinned
+`omarchy-pkgs` input (`modules/hosts/piccolo/kernel.nix`). No cache has that
+build, so the laptop compiles its kernel after every bump of that input. Slack,
+Discord, Betaflight, Google's Android SDK and Ardia ship no ARM Linux build and
+are left out.
+
+Before wiping Windows, update the BIOS and firmware from Lenovo Vantage, since
+Lenovo may not ship them to Linux. The firmware Linux needs is in
+`linux-firmware`, so nothing has to be copied off Windows. Turn off Secure Boot.
+
+The NixOS ISO carries no device tree for this laptop and does not boot on it.
+Not yet tried: boot Omarchy's Snapdragon ISO, press Space for its live session,
+join Wi-Fi, set a root password, start `sshd` and install Nix. Then install
+without the kexec phase, building on the laptop:
+
+```sh
+nixos-anywhere --phases disko,install,reboot --extra-files ./keys --flake .#piccolo --disk-encryption-keys /tmp/secret.key ./secret.key --build-on remote root@IP_ADDRESS
+```
+
+The TPM comes from a device tree patch in Omarchy's kernel. Enroll it as on the
+other machines; if `systemd-cryptenroll` finds none, keep the passphrase:
+
+```sh
+sudo systemd-cryptenroll --wipe-slot=tpm2 --tpm2-device=auto --tpm2-pcrs=7 /dev/nvme0n1p2
+sudo systemd-cryptenroll --wipe-slot=tpm2 --tpm2-device=auto --tpm2-pcrs=7 /dev/nvme0n1p3
 ```
 
 ## Macchiato (NixOS Router)

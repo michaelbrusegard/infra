@@ -1,0 +1,243 @@
+{
+  # Lenovo Yoga Slim 7x (14Q8X9, 83ED), Snapdragon X Elite X1E-78-100. The
+  # Snapdragon setup follows Omarchy's install/hardware/qualcomm and
+  # install/hardware/lenovo/yoga-slim7x.sh.
+  flake.modules.nixos.piccolo =
+    {
+      config,
+      lib,
+      pkgs,
+      ...
+    }:
+    let
+      # Battery, audio and USB-C hang off the audio DSP. Either DSP can appear
+      # late or fail its first start, so both are tried until they run.
+      startDsps = pkgs.writeShellApplication {
+        name = "piccolo-start-dsps";
+        runtimeInputs = [ pkgs.coreutils ];
+        text = ''
+          adsp=0
+          cdsp=0
+          shopt -s nullglob
+          for _ in $(seq 30); do
+            for state in /sys/class/remoteproc/remoteproc*/state; do
+              remoteproc=''${state%/state}
+              [[ -r $remoteproc/firmware ]] || continue
+              firmware=$(tr -d '\0\n' <"$remoteproc/firmware")
+              case "$firmware" in
+                *qcadsp*) ((adsp)) && continue ;;
+                *qccdsp*) ((cdsp)) && continue ;;
+                *) continue ;;
+              esac
+              if [[ $(<"$state") == running ]] || echo start >"$state"; then
+                case "$firmware" in
+                  *qcadsp*) adsp=1 ;;
+                  *) cdsp=1 ;;
+                esac
+                echo "started $firmware"
+              fi
+            done
+            ((adsp && cdsp)) && exit 0
+            sleep 1
+          done
+          ((adsp)) || { echo "the audio DSP did not start" >&2; exit 1; }
+          echo "the compute DSP did not start" >&2
+        '';
+      };
+
+      # The lid line glitches whenever the chip leaves its deepest sleep state,
+      # which reads as the lid opening and wakes a suspend started with the
+      # lid open within minutes. An open lid has no opening to wait for, so it
+      # wakes nothing until the resume. A closed lid keeps its wakeup.
+      lidWake = pkgs.writeShellScript "piccolo-lid-wake" ''
+        wakeup=/sys/devices/platform/gpio-keys/power/wakeup
+        marker=/run/piccolo-lid-wake-off
+        if [[ $1 == pre && ''${SYSTEMD_SLEEP_ACTION:-$2} == suspend ]]; then
+          closed=$(${lib.getExe' config.systemd.package "busctl"} --timeout=5 get-property \
+            org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager LidClosed || :)
+          if [[ $closed == "b false" && $(<"$wakeup") == enabled ]]; then
+            echo disabled >"$wakeup"
+            touch "$marker"
+          fi
+        elif [[ $1 == post && -e $marker ]]; then
+          echo enabled >"$wakeup"
+          rm -f "$marker"
+        fi
+      '';
+    in
+    {
+      # The firmware hands Linux no device tree, so systemd-boot passes this one.
+      hardware.deviceTree.name = "qcom/x1e80100-lenovo-yoga-slim7x.dtb";
+
+      boot = {
+        # Secure Boot works on this laptop under Omarchy, but nothing here has
+        # tried lanzaboote with a device tree, so it boots unsigned for now.
+        lanzaboote.enable = lib.mkForce false;
+        loader = {
+          systemd-boot.enable = lib.mkForce true;
+          # Linux reaches the EFI variables through QSEECOM, which the installer
+          # may lack. The firmware starts the fallback loader instead.
+          efi.canTouchEfiVariables = lib.mkForce false;
+        };
+
+        kernelParams = [
+          "quiet"
+          # Keep the display and I/O clocks and power domains up until their
+          # drivers load.
+          "clk_ignore_unused"
+          "pd_ignore_unused"
+          "arm64.nopauth"
+          "systemd.tpm2_wait=0"
+          # In passthrough the keyboard, touchpad and touchscreen read back
+          # empty descriptors and never appear.
+          "iommu.passthrough=0"
+          # The display driver takes over from the firmware's framebuffer, and
+          # the boot splash and keyboard stay on the laptop's console.
+          "initcall_blacklist=simpledrm_platform_driver_init"
+          "console=tty0"
+        ];
+        consoleLogLevel = 3;
+
+        initrd = {
+          # The disk, keyboard and panel have to work before the disk unlocks.
+          # Omarchy's list for the X1 laptops: the platform drivers, the panel
+          # and GPU, and the USB-C display chain the display driver waits for.
+          availableKernelModules = [
+            "nvme"
+            "phy_qcom_qmp_pcie"
+            "pinctrl-x1e80100"
+            "qnoc-x1e80100"
+            "spmi-pmic-arb"
+            "pinctrl-spmi-gpio"
+            "i2c-qcom-geni"
+            "reset-gpio"
+            "gpio-shared-proxy"
+            "qcom_hwspinlock"
+            "smem"
+            "smp2p"
+            "socinfo"
+            "nvmem_qfprom"
+            "nvmem_qcom-spmi-sdam"
+            "qcom-cpucp-mbox"
+            "pci-pwrctrl-pwrseq"
+            "pwrseq-qcom-wcn"
+            "dwc3-qcom"
+            "rtc-pm8xxx"
+            "qcom-pon"
+            "pm8941-pwrkey"
+            "icc-bwmon"
+            "qcom_tsens"
+            "qcom-spmi-temp-alarm"
+            "msm"
+            "dispcc_x1e80100"
+            "gpucc_x1e80100"
+            "phy_qcom_edp"
+            "panel_edp"
+            "panel_samsung_atna33xc20"
+            "pwm_bl"
+            "leds_qcom_lpg"
+            "qcom_pbs"
+            "phy_qcom_qmp_combo"
+            "qrtr"
+            "qcom_pd_mapper"
+            "pmic_glink"
+            "pmic_glink_altmode"
+            "ps883x"
+            "gpio_sbu_mux"
+            "phy_nxp_ptn3222"
+            "i2c-hid-of"
+          ];
+          # Omarchy names these with mkinitcpio's `?`, which passes over one the
+          # kernel builds in or lacks. The same goes for NixOS's defaults, made
+          # for its own kernel config.
+          allowMissingModules = true;
+          # The GPU's microcode and the board-signed zap shader, requested once
+          # when the display driver loads.
+          extraFirmwarePaths = [
+            "qcom/gen70500_sqe.fw"
+            "qcom/gen70500_gmu.bin"
+            "qcom/x1e80100/LENOVO/83ED/qcdxkmsuc8380.mbn"
+          ];
+
+          luks.devices = {
+            crypted.crypttabExtraOpts = [ "tpm2-device=auto" ];
+            crypted-swap.crypttabExtraOpts = [ "tpm2-device=auto" ];
+          };
+        };
+      };
+
+      hardware = {
+        # Holds the Yoga's DSP, GPU and video firmware under qcom/x1e80100/LENOVO/83ED.
+        enableRedistributableFirmware = true;
+        bluetooth.enable = true;
+        graphics.enable = true;
+      };
+
+      local.hyprland = {
+        lidSwitch.output = "eDP-1";
+
+        monitors = [
+          {
+            output = "eDP-1";
+            mode = "2944x1840@90";
+            position = "0x0";
+            scale = 1.6;
+          }
+          {
+            output = "";
+            mode = "preferred";
+            position = "auto";
+            scale = 1;
+          }
+        ];
+      };
+
+      services = {
+        power-profiles-daemon.enable = true;
+        upower = {
+          enable = true;
+          # Hibernation is off, see systemd.sleep below.
+          criticalPowerAction = "PowerOff";
+        };
+        fwupd.enable = true;
+
+        # Closing the lid locks and blanks the panel (local.hyprland.lidSwitch).
+        logind.settings.Login = {
+          HandleLidSwitch = "ignore";
+          HandleLidSwitchExternalPower = "ignore";
+          HandleLidSwitchDocked = "ignore";
+        };
+      };
+
+      systemd = {
+        # Resuming from hibernation restarts the laptop: the fixes for its PCIe,
+        # DSPs, pins and Bluetooth are still on their way into the kernel.
+        sleep.settings.Sleep = {
+          AllowHibernation = false;
+          AllowHybridSleep = false;
+          AllowSuspendThenHibernate = false;
+        };
+
+        # The Snapdragon watchdog counts to 32 seconds at most, so systemd's
+        # ten minutes at shutdown are refused and the watchdog stays off anyway.
+        settings.Manager.RebootWatchdogSec = "off";
+
+        services.piccolo-dsps = {
+          description = "Start the audio and compute DSPs";
+          wantedBy = [ "multi-user.target" ];
+          serviceConfig = {
+            Type = "oneshot";
+            RemainAfterExit = true;
+            ExecStart = lib.getExe startDsps;
+          };
+        };
+      };
+
+      environment.etc."systemd/system-sleep/piccolo-lid-wake".source = lidWake;
+
+      zramSwap = {
+        enable = true;
+        memoryPercent = 25;
+      };
+    };
+}
