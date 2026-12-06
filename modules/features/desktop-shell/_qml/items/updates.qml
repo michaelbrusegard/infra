@@ -1123,6 +1123,32 @@ BarItem {
             kind: "behind"
             color: Theme.accent
             code: 0xF005D
+
+            // Over the icon's corner rather than beside it, so the count
+            // leaves the strip's width alone.
+            Rectangle {
+                x: 7
+                y: 4
+                width: Math.max(height, count.implicitWidth + 6)
+                height: 12
+                radius: height / 2
+                color: Theme.accent
+                border.width: 1.5
+                border.color: Theme.black
+
+                Label {
+                    id: count
+
+                    anchors.centerIn: parent
+                    color: Theme.black
+                    font.pixelSize: 9
+                    font.weight: Font.Bold
+                    font.features: {
+                        "tnum": 1
+                    }
+                    text: Fleet.behind
+                }
+            }
         }
 
         Face {
