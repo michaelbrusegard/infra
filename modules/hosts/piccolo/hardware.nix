@@ -95,6 +95,13 @@
           # the boot splash and keyboard stay on the laptop's console.
           "initcall_blacklist=simpledrm_platform_driver_init"
           "console=tty0"
+          # Omarchy boots its 7.x kernels with these two. Unpacking the initrd
+          # in the background races its early mounts, so Plymouth exits and the
+          # disk unlock prompt falls back to text. And with Plymouth on the VT,
+          # systemd's console size query can go unanswered, leaving about one
+          # boot in ten black at "Starting Switch Root".
+          "initramfs_async=0"
+          "systemd.tty.term.console=dumb"
         ];
         consoleLogLevel = 3;
 
