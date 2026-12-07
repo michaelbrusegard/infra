@@ -110,6 +110,20 @@
             feishin
             brewCasks.opencloud
           ];
+
+        # The CLI talks to bitwarden.com until it is pointed at the vault, and
+        # refuses to switch servers while logged in.
+        activation.bitwardenServer =
+          let
+            bw = lib.getExe' pkgs.bitwarden-cli "bw";
+            server = "https://vault.asgard.michaelbrusegard.com";
+          in
+          lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+            if [ "$(${bw} config server 2>/dev/null)" != ${server} ]; then
+              run ${bw} config server ${server} \
+                || echo "bw is logged in to another server; log out to switch it to ${server}" >&2
+            fi
+          '';
       }
       // lib.optionalAttrs (homePersistenceRoot != null) {
         persistence = {
