@@ -1,7 +1,11 @@
+{ config, ... }:
 let
+  inherit (config) hosts;
   palette = import ../theme/_palette.nix;
   port = 3773;
   policyDirectory = "/Library/Application Support/T3Code";
+  # NetBird's own DNS domain for a self-hosted network.
+  netbirdDomain = "netbird.selfhosted";
 
   # T3 reads a machine-wide managed policy at startup and refuses to start on
   # one it cannot use, so it comes from the users who run T3 here.
@@ -53,6 +57,7 @@ in
   flake.modules.homeManager.ai =
     {
       config,
+      osConfig,
       lib,
       pkgs,
       isWsl,
@@ -61,6 +66,7 @@ in
     }:
     let
       jsonFormat = pkgs.formats.json { };
+      t3 = lib.getExe' config.programs.t3code.package "t3";
       locked = value: {
         inherit value;
         locked = true;
@@ -202,6 +208,110 @@ in
             stop_forwarder
             sleep 5
           done
+        '';
+      };
+
+      # T3 links to another machine only over https, loopback or Tailscale, not
+      # plain http on a NetBird address (pingdotgg/t3code#26840). So each peer
+      # gets an ssh forward over NetBird to its loopback port, and the link
+      # goes to this machine's end of it. Every machine where this user runs
+      # T3 has the same local port for a given peer.
+      t3Hosts = lib.attrNames (
+        lib.filterAttrs (_: host: host.platform != "wsl" && lib.elem config.home.username host.users) hosts
+      );
+      peers = removeAttrs (lib.listToAttrs (
+        lib.imap0 (index: name: lib.nameValuePair name (3780 + index)) t3Hosts
+      )) [ osConfig.networking.hostName ];
+      # Straight to the NetBird name: an alias that wakes its machine would
+      # wake it on every retry. NetBird already vouches for the peer behind
+      # the name, so its host key is trusted the first time.
+      ssh =
+        peer: options:
+        [
+          "${pkgs.openssh}/bin/ssh"
+          "-o"
+          "BatchMode=yes"
+          "-o"
+          "ProxyCommand=none"
+          "-o"
+          "HostName=${peer}.${netbirdDomain}"
+          "-o"
+          "StrictHostKeyChecking=accept-new"
+          "-o"
+          "ServerAliveInterval=15"
+          "-o"
+          "ServerAliveCountMax=3"
+        ]
+        ++ options
+        ++ [ peer ];
+      tunnel =
+        peer: localPort:
+        ssh peer [
+          "-N"
+          "-o"
+          "ExitOnForwardFailure=yes"
+          "-L"
+          "127.0.0.1:${toString localPort}:127.0.0.1:${toString port}"
+        ];
+
+      # A link needs a pairing code that the other machine's running server
+      # mints, so it is made here rather than declared: over each tunnel, with
+      # a code fetched over ssh. One already there is renewed a week before it
+      # expires, and one at another address is moved, which T3 only allows by
+      # forgetting it first.
+      links = pkgs.writeShellApplication {
+        name = "t3code-links";
+        runtimeInputs = [
+          pkgs.coreutils
+          pkgs.curl
+          pkgs.jq
+        ];
+        text = ''
+          if ! current=$(${t3} environment list --json 2>/dev/null); then
+            echo "T3 Code is not running here"
+            exit 0
+          fi
+          renew_before=$(( $(date +%s) + 7 * 24 * 3600 ))
+
+          # link_peer <peer> <url> <ssh command...>
+          link_peer() {
+            local peer=$1 url=$2
+            shift 2
+
+            local environment_id
+            if ! environment_id=$(curl -fs -m 5 "$url/.well-known/t3/environment" | jq -er .environmentId); then
+              echo "$peer: nothing answers at $url"
+              return
+            fi
+
+            local link
+            link=$(jq -c --arg id "$environment_id" 'first(.[] | select(.environmentId == $id)) // empty' <<<"$current")
+            if [ -n "$link" ] && jq -e --arg url "$url" --argjson before "$renew_before" '
+              (.urls | index($url)) != null
+              and (.expiresAt | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601) > $before
+            ' <<<"$link" >/dev/null; then
+              return
+            fi
+
+            local code
+            code=$("$@" t3 auth pairing create --ttl 5m --label "link-from-${osConfig.networking.hostName}" --json 2>/dev/null \
+              | jq -r '.credential // empty' || true)
+            if [ -z "$code" ]; then
+              echo "$peer: no pairing code over ssh"
+              return
+            fi
+
+            if [ -n "$link" ] && ! jq -e --arg url "$url" '.urls | index($url) != null' <<<"$link" >/dev/null; then
+              ${t3} environment unlink "$environment_id"
+            fi
+            ${t3} environment link "$url" --pairing-code "$code" --access full-access || true
+          }
+
+          ${lib.concatStrings (
+            lib.mapAttrsToList (peer: localPort: ''
+              link_peer ${peer} http://127.0.0.1:${toString localPort} ${lib.escapeShellArgs (ssh peer [ ])}
+            '') peers
+          )}
         '';
       };
 
@@ -378,28 +488,89 @@ in
               fi
             '';
 
-            launchd.agents.t3code-netbird-forward = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin {
-              enable = true;
-              config = {
-                ProgramArguments = [ (lib.getExe forwarder) ];
-                RunAtLoad = true;
-                KeepAlive = true;
-                StandardOutPath = "/tmp/t3code-netbird-forward.log";
-                StandardErrorPath = "/tmp/t3code-netbird-forward.log";
-              };
-            };
+            launchd.agents = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin (
+              {
+                t3code-netbird-forward = {
+                  enable = true;
+                  config = {
+                    ProgramArguments = [ (lib.getExe forwarder) ];
+                    RunAtLoad = true;
+                    KeepAlive = true;
+                    StandardOutPath = "/tmp/t3code-netbird-forward.log";
+                    StandardErrorPath = "/tmp/t3code-netbird-forward.log";
+                  };
+                };
+                t3code-links = {
+                  enable = true;
+                  config = {
+                    ProgramArguments = [ (lib.getExe links) ];
+                    RunAtLoad = true;
+                    StartInterval = 900;
+                    StandardOutPath = "/tmp/t3code-links.log";
+                    StandardErrorPath = "/tmp/t3code-links.log";
+                  };
+                };
+              }
+              // lib.mapAttrs' (
+                peer: localPort:
+                lib.nameValuePair "t3code-tunnel-${peer}" {
+                  enable = true;
+                  config = {
+                    ProgramArguments = tunnel peer localPort;
+                    RunAtLoad = true;
+                    KeepAlive = true;
+                    ThrottleInterval = 30;
+                    StandardErrorPath = "/tmp/t3code-tunnel-${peer}.log";
+                  };
+                }
+              ) peers
+            );
 
-            systemd.user.services.t3code-netbird-forward = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
-              Unit = {
-                Description = "Expose T3 Code's localhost server on NetBird";
-                After = [ "network-online.target" ];
+            systemd.user = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
+              services = {
+                t3code-netbird-forward = {
+                  Unit = {
+                    Description = "Expose T3 Code's localhost server on NetBird";
+                    After = [ "network-online.target" ];
+                  };
+                  Service = {
+                    ExecStart = lib.getExe forwarder;
+                    Restart = "always";
+                    RestartSec = 5;
+                  };
+                  Install.WantedBy = [ "default.target" ];
+                };
+                t3code-links = {
+                  Unit.Description = "Link T3 Code to its other machines";
+                  Service = {
+                    Type = "oneshot";
+                    ExecStart = lib.getExe links;
+                  };
+                };
+              }
+              // lib.mapAttrs' (
+                peer: localPort:
+                lib.nameValuePair "t3code-tunnel-${peer}" {
+                  Unit = {
+                    Description = "Forward T3 Code on ${peer} to port ${toString localPort} over NetBird";
+                    After = [ "network-online.target" ];
+                  };
+                  Service = {
+                    ExecStart = lib.escapeShellArgs (tunnel peer localPort);
+                    Restart = "always";
+                    RestartSec = 30;
+                  };
+                  Install.WantedBy = [ "default.target" ];
+                }
+              ) peers;
+              timers.t3code-links = {
+                Unit.Description = "Link T3 Code to its other machines";
+                Timer = {
+                  OnStartupSec = "2min";
+                  OnUnitActiveSec = "15min";
+                };
+                Install.WantedBy = [ "timers.target" ];
               };
-              Service = {
-                ExecStart = lib.getExe forwarder;
-                Restart = "always";
-                RestartSec = 5;
-              };
-              Install.WantedBy = [ "default.target" ];
             };
           }
           (lib.optionalAttrs (homePersistenceRoot != null) {

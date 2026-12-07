@@ -54,7 +54,10 @@
         PasswordAuthentication no
         KbdInteractiveAuthentication no
         PermitRootLogin no
-        AllowTcpForwarding no
+        # T3 Code on other machines links to this one through a forward to its
+        # server (modules/features/ai/t3code.nix); nothing else is reachable.
+        AllowTcpForwarding local
+        PermitOpen 127.0.0.1:3773
         X11Forwarding no
       '';
     };
