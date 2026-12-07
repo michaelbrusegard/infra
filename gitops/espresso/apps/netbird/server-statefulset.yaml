@@ -18,7 +18,7 @@ spec:
     spec:
       containers:
         - name: management
-          image: netbirdio/management:0.84.0@sha256:9e8767e019fcf0a5dca3021eb6e139db3e44950e0ea6a5df5fe3a2433f3dcf15
+          image: netbirdio/management:0.84.1@sha256:608c638914440799bf811bed9642ded3ffbd1f4294b5d70c69e8ac8cf867ef2e
           args:
             - --port
             - "80"
