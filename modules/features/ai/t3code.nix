@@ -345,7 +345,11 @@ in
             local.t3code.policy = {
               schemaVersion = 1;
               organization = "infra";
-              limits.telemetry = false;
+              limits = {
+                telemetry = false;
+                # Nix updates T3.
+                updates.mode = "off";
+              };
               settings =
                 lib.mapAttrs (_: locked) {
                   addProjectBaseDirectory = "~/Projects";
