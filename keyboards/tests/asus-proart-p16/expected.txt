@@ -98,3 +98,7 @@ R 01 00 00 04 00 00 00 00 00
 E after a key: backlight 6e 6e 6e
 E release A
 R 01 00 00 00 00 00 00 00 00
+E idle 10 minutes: backlight 00 00 00
+E host sets Kana
+E after Kana: backlight 6e 6e 6e
+E host clears Kana

@@ -578,6 +578,21 @@ printf "E after a key: backlight %02x %02x %02x\n", *(unsigned char *)0xf01802, 
 echo E release A\n
 up 7 2
 loops 10
+# The Kana LED, set by the host for touchpad input, brings it back the same way.
+set var timer_count = timer_count + 610000
+loops 2
+set var timer_count = timer_count + 4000
+loops 2
+printf "E idle 10 minutes: backlight %02x %02x %02x\n", *(unsigned char *)0xf01802, *(unsigned char *)0xf01803, *(unsigned char *)0xf01804
+echo E host sets Kana\n
+set var 'usb_device_state.c'::usb_device_state.leds = 0x10
+loops 2
+set var timer_count = timer_count + 600
+loops 2
+printf "E after Kana: backlight %02x %02x %02x\n", *(unsigned char *)0xf01802, *(unsigned char *)0xf01803, *(unsigned char *)0xf01804
+echo E host clears Kana\n
+set var 'usb_device_state.c'::usb_device_state.leds = 0
+loops 2
 
 # Backlight as asus_proart_p16.c sets it up from stock's 0x9466.
 reg8 0xf01610

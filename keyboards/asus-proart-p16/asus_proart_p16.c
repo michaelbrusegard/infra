@@ -101,6 +101,16 @@ void housekeeping_task_kb(void) {
     it8252_idle();
 }
 
+// The host sets the Kana lock LED, which nothing else uses, to report input
+// the controller can't see: forte's touchpad. It counts as pointing-device
+// activity, so dim.h brings the backlight back as it does for a key.
+bool led_update_kb(led_t led_state) {
+    if (led_state.kana) {
+        set_activity_timestamps(last_matrix_activity_time(), last_encoder_activity_time(), timer_read32());
+    }
+    return led_update_user(led_state);
+}
+
 static bool     boot_holding;
 static bool     boot_chord;
 static uint32_t boot_since;

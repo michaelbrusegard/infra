@@ -174,6 +174,7 @@ if calls=$(perl "$here/calls.pl" "$dis" "host_keyboard_send=>$sendk" "host_keybo
   'keyboard_task>action_exec' 'send_6kro_report>host_keyboard_send' 'host_keyboard_send>send_keyboard' \
   'send_keyboard>ep1_queue.part.1' 'ep1_queue.part.1>ep1_task' 'register_code>host_consumer_send' \
   'host_consumer_send>send_extra' 'send_extra>ep1_queue.part.1' \
+  'keyboard_task>led_task' 'led_task>led_set' 'led_set>led_update_kb' 'led_update_kb>set_activity_timestamps' \
   'it8252_usb_task>usb_device_state_set_suspend' 'it8252_usb_task>usb_device_state_set_resume' \
   'protocol_pre_task>it8252_usb_suspended' 'protocol_pre_task>suspend_power_down' \
   'suspend_power_down>suspend_power_down_quantum' 'suspend_power_down_quantum>suspend_power_down_kb' \
