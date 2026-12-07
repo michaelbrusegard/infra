@@ -18,8 +18,11 @@ here=$(dirname "$(readlink -f "$0")")
 normalizer=$here/normalize-conversations
 scratch=${SCRATCH:-/scratch}
 
+# Parallel formatting gives every core of the node its own buffer: an hour
+# of requests took the client to 1 GiB, against 330 MiB without it.
 ch() {
-  clickhouse-client --host "${CLICKHOUSE_HOST:-clickhouse}" --user "${CLICKHOUSE_USER:-llm_normalizer}" "$@"
+  clickhouse-client --host "${CLICKHOUSE_HOST:-clickhouse}" --user "${CLICKHOUSE_USER:-llm_normalizer}" \
+    --output_format_parallel_formatting=0 "$@"
 }
 
 # Inserts the rows of a normalizer run. Each table is one insert, and the
