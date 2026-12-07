@@ -59,7 +59,7 @@ in
     users.mutableUsers = false;
   };
 
-  flake.modules.darwin.nix = { pkgs, ... }: {
+  flake.modules.darwin.nix = { ... }: {
     imports = [ common ];
     nix = {
       gc.interval = {
@@ -71,17 +71,26 @@ in
         allowed-users = [ "@admin" ];
         trusted-users = [ "@admin" ];
       };
+      # Apple's hypervisor runs ARM Linux natively but not x86, so the builder
+      # is ARM and emulates only x86 builds instead of a whole x86 machine. A
+      # changed config is built by the running builder, so a new Mac starts
+      # without `config` and adds it once the stock builder runs.
       linux-builder = {
         enable = true;
-        package = pkgs.darwin.linux-builder-x86_64;
-        config.virtualisation = {
-          cores = 8;
-          darwin-builder = {
-            diskSize = 64 * 1024;
-            memorySize = 16384;
+        config = {
+          boot.binfmt.emulatedSystems = [ "x86_64-linux" ];
+          virtualisation = {
+            cores = 8;
+            darwin-builder = {
+              diskSize = 64 * 1024;
+              memorySize = 16384;
+            };
           };
         };
-        systems = [ "x86_64-linux" ];
+        systems = [
+          "aarch64-linux"
+          "x86_64-linux"
+        ];
         speedFactor = 2;
       };
     };
