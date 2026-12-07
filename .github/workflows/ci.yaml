@@ -82,14 +82,21 @@ jobs:
           ssh-private-key: ${{ secrets.SECRETS_DEPLOY_KEY }}
       - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
       - uses: DeterminateSystems/magic-nix-cache-action@84c0677f58dcedf3b91f8223ce36a9ea5b3c84b7 # v15
+      # The VM tests boot about a dozen VMs between them, which together
+      # starve the runner until the router tests' boots time out. Their VMs
+      # are built with the other checks, and the tests then run one at a time.
       - name: Run the flake checks
         shell: bash
         run: |
           set -euo pipefail
-          checks=$(nix eval --json .#checks.x86_64-linux --apply builtins.attrNames |
-            jq -r '.[] | ".#checks.x86_64-linux.\(.)"')
-          [[ -n $checks ]] || { echo "::error::No flake checks found"; exit 1; }
-          xargs nix build --no-link --print-build-logs --show-trace <<<"$checks"
+          checks=$(nix eval --json .#checks.x86_64-linux --apply 'cs: builtins.mapAttrs (_: c: c ? driver) cs')
+          [[ $checks != '{}' ]] || { echo "::error::No flake checks found"; exit 1; }
+          vm_tests=$(jq -r 'to_entries[] | select(.value) | ".#checks.x86_64-linux.\(.key)"' <<<"$checks")
+          jq -r 'to_entries[] | ".#checks.x86_64-linux.\(.key)\(if .value then ".driver" else "" end)"' <<<"$checks" |
+            xargs nix build --no-link --print-build-logs --show-trace
+          for test in $vm_tests; do
+            nix build --no-link --print-build-logs --show-trace "$test"
+          done
       - name: Check commit messages
         if: github.event_name == 'pull_request'
         run: nix run .#check-commits -- "HEAD^1..HEAD^2"

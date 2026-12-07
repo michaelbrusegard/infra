@@ -200,6 +200,12 @@ in
         ip -6 route add unreachable default
       '';
     };
+    # With bind-interfaces, dnsmasq exits while wan has no address yet, and on
+    # a slow boot it used up its restarts before the address came.
+    systemd.services.dnsmasq = {
+      requires = [ "network-addresses-wan.service" ];
+      after = [ "network-addresses-wan.service" ];
+    };
     services.dnsmasq = {
       enable = true;
       resolveLocalQueries = false;
