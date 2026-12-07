@@ -52,6 +52,15 @@
         text = builtins.readFile ./sleep-stats.sh;
       };
 
+      # The keyboard's firmware dims its backlight after minutes without a key
+      # and counts its Kana lock LED as input, so touchpad use sets it. The
+      # report goes to hidraw because kanata grabs the keyboard's evdev
+      # device, which drops LED writes from anyone else. It clears the other
+      # lock bits as well; the keyboard has no lock LEDs to show them.
+      keyboardLightOnTouchpad = pkgs.writers.writePython3 "keyboard-light-on-touchpad" { } (
+        builtins.readFile ./keyboard-light-on-touchpad.py
+      );
+
       # The touchpad (AMD GPIO 8) storms while wake-armed and can abort
       # hibernation.
       hibernateWakeupFix = pkgs.writeShellScript "forte-hibernate-wakeup-fix" ''
@@ -225,6 +234,27 @@
           serviceConfig = {
             Type = "oneshot";
             ExecStart = profileForPower;
+          };
+        };
+
+        # The touchpad and keyboard come back with new nodes after a
+        # hibernation, which ends the read and restarts the service.
+        services.keyboard-light-on-touchpad = {
+          description = "Light the keyboard while the touchpad is in use";
+          wantedBy = [ "multi-user.target" ];
+          serviceConfig = {
+            ExecStart = keyboardLightOnTouchpad;
+            Restart = "always";
+            RestartSec = 5;
+            DevicePolicy = "closed";
+            DeviceAllow = [
+              "char-input r"
+              "char-hidraw w"
+            ];
+            NoNewPrivileges = true;
+            PrivateNetwork = true;
+            ProtectHome = true;
+            ProtectSystem = "strict";
           };
         };
 
