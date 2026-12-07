@@ -44,7 +44,7 @@ spec:
             - name: install-normalizer
               # CI swaps this for each plugin image it builds, which holds the
               # normalizer in /normalizer.
-              image: ghcr.io/michaelbrusegard/cliproxy-plugins:sha-7efa828371f9f8fa13734ba65a42ced93432a7be@sha256:9dd9da9cef9fcab79521cc4919f24f15a658aa31f79b0cba3251887fda850e70
+              image: ghcr.io/michaelbrusegard/cliproxy-plugins:sha-70541b21b4d4f80bd1dbe35c5fe14312744aab81@sha256:fb11e792d13a3bba815e7be1b6d37911a1dab3c07c75c17f1ed9ca89ef02fa22
               command:
                 - cp
                 - -r
