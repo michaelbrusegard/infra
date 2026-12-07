@@ -127,7 +127,7 @@ spec:
       containers:
         - name: proxy
           # Promoted to the tested custom image by netbird-proxy-image.yaml.
-          image: ghcr.io/michaelbrusegard/netbird-proxy:sha-cf879df248048f25599a9a96a46d766b90c66edb@sha256:18b15df2a187badc50eecf7eba699c1f0a1e000d55aaa79362dc2d9865737678
+          image: ghcr.io/michaelbrusegard/netbird-proxy:sha-6dc8a54e58a451d7db03d961642701da48c54633@sha256:c8b129177ee95ee2d889c3546537a279c4f351d8190f03c922a5068bdd0f86b6
           command:
             - /busybox/sh
             - -ec
