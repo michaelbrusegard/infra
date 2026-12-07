@@ -91,6 +91,9 @@ in
           "aarch64-linux"
           "x86_64-linux"
         ];
+        # Each build gets all 8 cores, so 8 at once ran 16 GB out of memory
+        # building piccolo's kernel next to its C++ packages.
+        maxJobs = 2;
         speedFactor = 2;
       };
     };
