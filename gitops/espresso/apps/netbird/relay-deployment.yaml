@@ -23,7 +23,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: relay
-          image: netbirdio/relay:0.84.0@sha256:a6f26047934d0a9cf03e644e91f37c4816366ccd0e755347c8b00b2619e86a3f
+          image: netbirdio/relay:0.84.1@sha256:8fe0bec169a2889b80124b5835733b70bb33efd0da1166f50b55fbc233cfb158
           env:
             - name: NB_LOG_LEVEL
               value: info

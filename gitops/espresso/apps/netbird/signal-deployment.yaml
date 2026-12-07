@@ -21,7 +21,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: signal
-          image: netbirdio/signal:0.84.0@sha256:b26fb37e177118bf4910feed7f48f15c0c7b5bed81e35eb4b01d585caf21ac4f
+          image: netbirdio/signal:0.84.1@sha256:01cd37b0c8a923d4b295a9ee57c540c46b815a67b064c37eaa2689c31b0ae5aa
           args:
             - --port
             - "10000"
