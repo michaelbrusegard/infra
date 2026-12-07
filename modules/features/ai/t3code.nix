@@ -337,6 +337,9 @@ in
                 fontFamilyComposer = "Geist";
                 fontFamilyCode = "GeistMono Nerd Font";
                 fontFamilyTerminal = "GeistMono Nerd Font";
+                snapShotEnabled = true;
+                # Hyprland holds this bind on Linux (modules/features/hyprland.nix).
+                snapShotShortcut.kind = "both-shift-keys";
               };
             };
 
@@ -367,6 +370,21 @@ in
                     ];
                   };
                   defaultThreadEnvMode = "worktree";
+                  # Every other machine's simulators and emulators, over ssh. A
+                  # machine whose alias wakes it is reached through its check
+                  # alias, so listing devices does not wake it.
+                  deviceHosts = map (
+                    peer:
+                    let
+                      inherit (hosts.${peer}) update;
+                    in
+                    {
+                      kind = "ssh";
+                      id = peer;
+                      label = peer;
+                      target = if update != null && update.check != null then update.check else peer;
+                    }
+                  ) (lib.attrNames peers);
                   deviceOnboardingCompleted = true;
                   enableAgentDeviceAccess = true;
                   enableDeviceSupport = true;
@@ -419,6 +437,7 @@ in
                   "storageCleanup.worktreeUnchanged" = true;
                   # The legacy setting would override the rules above.
                   worktreeCleanup = null;
+                  workflowsEnabled = true;
                   "providerInstances.claudeAgent" = {
                     driver = "claudeAgent";
                     config.customModels = claudeCustomModels;
