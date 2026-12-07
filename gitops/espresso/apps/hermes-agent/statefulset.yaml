@@ -177,7 +177,7 @@ spec:
             allowPrivilegeEscalation: false
       containers:
         - name: gateway
-          image: ghcr.io/michaelbrusegard/hermes-agent:sha-cf879df248048f25599a9a96a46d766b90c66edb@sha256:b9081032bda7b152b119f93290f72d5d7227bceb9e58dd2e5045bd3234238b0b
+          image: ghcr.io/michaelbrusegard/hermes-agent:sha-d1a36d92c0be19b43a55cd78bbf6af41bb5f37c1@sha256:c88f83f8a69c4076a7688bea13c62e37db69e7e01adb1dc05b73c1d601f4156d
           args:
             - gateway
             - run
