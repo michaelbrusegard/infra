@@ -72,8 +72,11 @@ jobs:
         run: |
           # The promotion push cancels older main CI runs. Let the source
           # checks finish before replacing them with a manifest-only run.
+          # A dispatched run can start at the image workflows' own [skip ci]
+          # digest bumps, which CI never runs on: wait on the commit before them.
+          source=$(git log -1 --format=%H --invert-grep --fixed-strings --grep='[skip ci]' "$SOURCE_SHA")
           for _ in {1..120}; do
-            result=$(gh api "repos/$GH_REPO/actions/workflows/ci.yaml/runs?head_sha=$SOURCE_SHA&event=push&per_page=1" \
+            result=$(gh api "repos/$GH_REPO/actions/workflows/ci.yaml/runs?head_sha=$source&event=push&per_page=1" \
               --jq '.workflow_runs[0] | [.status // "pending", .conclusion // "pending"] | @tsv')
             read -r status conclusion <<< "$result"
             if [[ "$status" == completed ]]; then
