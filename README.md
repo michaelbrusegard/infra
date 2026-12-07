@@ -401,30 +401,36 @@ sudo systemd-cryptenroll --wipe-slot=tpm2 --tpm2-device=auto --tpm2-pcrs=7 /dev/
 Lenovo Yoga Slim 7x (14Q8X9, 83ED0028MX): Snapdragon X Elite X1E-78-100,
 32 GB, single 1 TB NVMe. It runs Omarchy's kernel, built from the pinned
 `omarchy-pkgs` input (`modules/hosts/piccolo/kernel.nix`). No cache has that
-build, so the laptop compiles its kernel after every bump of that input. Slack,
-Discord, Betaflight, Google's Android SDK and Ardia ship no ARM Linux build and
-are left out.
+build; `lungo`'s Linux builder or the laptop itself compiles it after every
+bump of that input. Slack, Discord, Betaflight, Google's Android SDK and Ardia
+ship no ARM Linux build and are left out.
 
-Before wiping Windows, update the BIOS and firmware from Lenovo Vantage, since
-Lenovo may not ship them to Linux. The firmware Linux needs is in
+Update the BIOS and firmware from Lenovo Vantage while Windows is still there,
+since Lenovo may not ship them to Linux. The firmware Linux needs is in
 `linux-firmware`, so nothing has to be copied off Windows. Turn off Secure Boot.
 
 The NixOS ISO carries no device tree for this laptop and does not boot on it.
-Not yet tried: boot Omarchy's Snapdragon ISO, press Space for its live session,
-join Wi-Fi, set a root password, start `sshd` and install Nix. Then install
-without the kexec phase, building on the laptop:
+Boot Omarchy's Snapdragon ISO instead (F12 picks the stick) and press Space for
+its live session. Join Wi-Fi, then as root set a password, set
+`PermitRootLogin yes` in `/etc/ssh/sshd_config`, run
+`systemctl enable --now sshd` and `ufw allow 22/tcp`. Over SSH, install Nix and
+the NixOS install tools, and link them where non-interactive SSH finds them:
 
 ```sh
-nixos-anywhere --phases disko,install,reboot --extra-files ./keys --flake .#piccolo --disk-encryption-keys /tmp/secret.key ./secret.key --build-on remote root@IP_ADDRESS
+sh <(curl -L https://nixos.org/nix/install) --daemon --yes
+nix --extra-experimental-features "nix-command flakes" profile add nixpkgs#nixos-install-tools
+ln -sf /nix/var/nix/profiles/default/bin/* /root/.nix-profile/bin/* /usr/local/bin/
 ```
 
-The TPM comes from a device tree patch in Omarchy's kernel. Enroll it as on the
-other machines; if `systemd-cryptenroll` finds none, keep the passphrase:
+Build `.#nixosConfigurations.piccolo.config.system.build.toplevel` on `lungo`
+first, then install without the kexec phase and copy the built system over:
 
 ```sh
-sudo systemd-cryptenroll --wipe-slot=tpm2 --tpm2-device=auto --tpm2-pcrs=7 /dev/nvme0n1p2
-sudo systemd-cryptenroll --wipe-slot=tpm2 --tpm2-device=auto --tpm2-pcrs=7 /dev/nvme0n1p3
+nixos-anywhere --phases disko,install --extra-files ./keys --flake .#piccolo --disk-encryption-keys /tmp/secret.key ./secret.key --build-on local root@IP_ADDRESS
 ```
+
+Power off, unplug the stick and boot. No TPM device appears on this laptop,
+even under Omarchy, so it asks for the LUKS passphrase at every boot.
 
 ## Macchiato (NixOS Router)
 
