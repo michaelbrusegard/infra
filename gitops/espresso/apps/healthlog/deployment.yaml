@@ -26,7 +26,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: healthlog
-          image: ghcr.io/mbombeck/healthlog:v1.49.1@sha256:97ab5023108e06e7be07edb7d24421a7dbe0a5afaa59f022c04ef9b4dd30cff9
+          image: ghcr.io/mbombeck/healthlog:v1.50.0@sha256:654df48489330e5fd6ede93cdae8cbfec0b3f3c85d62145a9a505f3e3829e256
           env:
             - name: DB_PASSWORD
               valueFrom:
