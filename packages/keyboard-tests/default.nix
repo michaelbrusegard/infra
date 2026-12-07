@@ -58,7 +58,8 @@ pkgs.stdenv.mkDerivation {
         qmk generate-rules-mk -q -kb ${keyboard} | grep -E '^RGB_MATRIX_' > $t/rgb_matrix.mk
         qmk generate-keyboard-c -q -kb ${keyboard} -o $t/led_config.c
         # The keymaps turn N-key rollover on, which the image only has with the board's nkro feature.
-        qmk generate-rules-mk -q -kb ${keyboard} | grep -qx 'NKRO_ENABLE ?= yes' ||
+        # grep reads all of qmk's output: with -q it could exit first and fail the pipe on a broken pipe.
+        qmk generate-rules-mk -q -kb ${keyboard} | grep -x 'NKRO_ENABLE ?= yes' >/dev/null ||
           { echo "${keyboard} has to enable the nkro feature"; exit 1; }
       '') keymaps
     )}
@@ -73,7 +74,7 @@ pkgs.stdenv.mkDerivation {
     cc ${cflags} -o test_clock ${tests}/wooting-60he-v2/test_clock.c platforms/wooting/clock.c
     # The USB test also presses keys through QMK's report code and protocol/wooting.c,
     # with NKRO as keyboard.json sets it. QMK's own sources are not -Wextra clean.
-    qmk generate-rules-mk -q -kb wooting_60he_v2 | grep -qx 'NKRO_ENABLE ?= yes' ||
+    qmk generate-rules-mk -q -kb wooting_60he_v2 | grep -x 'NKRO_ENABLE ?= yes' >/dev/null ||
       { echo "keyboard.json has to enable the nkro feature"; exit 1; }
     qmk generate-config-h -q -kb wooting_60he_v2 | grep -E '^# +define NKRO_DEFAULT_ON ' > usb_nkro.h
     cc ${cflags} -Wno-unused-parameter -DNKRO_ENABLE -include usb_nkro.h -isystem tmk_core/protocol -isystem quantum/logging \
