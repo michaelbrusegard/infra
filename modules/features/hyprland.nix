@@ -458,11 +458,7 @@
             (bind "Start or stop a screen recording" "CTRL + SHIFT + 5" (exec "qs ipc call recorder toggle"))
             (bind "Copy text or a QR code from the screen" "CTRL + SHIFT + 2" (exec "screen-capture text"))
             (bind "Pick a colour" "CTRL + SHIFT + 1" (exec "pick-colour"))
-            # T3 Code snapshot on both Shift keys. A key is not yet a modifier
-            # when its own press is matched, so these fire only when the other
-            # Shift is already held.
-            (bind "T3 Code snapshot" "SHIFT + Shift_L" (global "com.t3tools.T3Code:capture-window"))
-            (bind "T3 Code snapshot" "SHIFT + Shift_R" (global "com.t3tools.T3Code:capture-window"))
+            (bind "T3 Code snapshot" "CTRL + SHIFT + 6" (global "com.t3tools.T3Code:capture-window"))
 
             (bindLockedRepeat "Volume up" "XF86AudioRaiseVolume" (exec "qs ipc call audio up"))
             (bindLockedRepeat "Volume down" "XF86AudioLowerVolume" (exec "qs ipc call audio down"))

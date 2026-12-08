@@ -338,8 +338,17 @@ in
                 fontFamilyCode = "GeistMono Nerd Font";
                 fontFamilyTerminal = "GeistMono Nerd Font";
                 snapShotEnabled = true;
-                # Hyprland holds this bind on Linux (modules/features/hyprland.nix).
-                snapShotShortcut.kind = "both-shift-keys";
+                # Next to the screenshot shortcuts: Command on the Mac, Control
+                # elsewhere. Hyprland holds this bind on Linux
+                # (modules/features/hyprland.nix).
+                snapShotShortcut = {
+                  key = "6";
+                  modKey = true;
+                  shiftKey = true;
+                  metaKey = false;
+                  ctrlKey = false;
+                  altKey = false;
+                };
               };
             };
 
