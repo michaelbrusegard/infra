@@ -110,6 +110,17 @@
           # Omarchy's list for the X1 laptops: the platform drivers, the panel
           # and GPU, and the USB-C display chain the display driver waits for.
           availableKernelModules = [
+            # Omarchy's config builds these as modules too, and mkinitcpio finds
+            # them on the running system. Without the clock controller, the
+            # PMIC and the NVMe's fixed regulator nothing in the disk's chain
+            # probes, and when the 10 s probe deadline lets the interconnect and
+            # power domains drop their boot votes, the laptop resets.
+            "gcc-x1e80100"
+            "tcsrcc-x1e80100"
+            "qcom-spmi-pmic"
+            "fixed"
+            "phy-snps-eusb2"
+            "phy-qcom-eusb2-repeater"
             "nvme"
             "phy_qcom_qmp_pcie"
             "pinctrl-x1e80100"
