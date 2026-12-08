@@ -44,13 +44,16 @@ Singleton {
             root.warn(15, false);
     }
 
-    onPercentChanged: check()
+    // UPower can send a new percentage and the charger going in as one
+    // update, percentage first. Checking once that update has landed keeps a
+    // warning from going out after the withdraw it would have met.
+    onPercentChanged: Qt.callLater(root.check)
     onDischargingChanged: {
         if (!root.discharging) {
             root.warned = 101;
             Notifs.withdraw("Battery");
         }
-        check();
+        Qt.callLater(root.check);
     }
 
     Process {
