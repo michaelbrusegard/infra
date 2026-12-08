@@ -597,8 +597,11 @@ in
             };
           }
           (lib.optionalAttrs (homePersistenceRoot != null) {
+            # .local/share/t3code holds the Hyprland capture helper that
+            # Settings → SnapShots installs; without it every snapshot fails.
             home.persistence.${homePersistenceRoot}.directories = [
               ".config/t3code-v2"
+              ".local/share/t3code"
               ".t3"
             ];
           })
