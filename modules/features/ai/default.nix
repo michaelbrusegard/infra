@@ -190,6 +190,17 @@
           }
         '';
       };
+      # Antigravity's Gemini API mode, which offers only Gemini models.
+      antigravityWithGateway = pkgs.symlinkJoin {
+        inherit (pkgs.antigravity-cli) name version meta;
+        paths = [ pkgs.antigravity-cli ];
+        nativeBuildInputs = [ pkgs.makeWrapper ];
+        postBuild = ''
+          wrapProgram $out/bin/agy \
+            --set GOOGLE_GEMINI_BASE_URL ${cliproxy.baseUrl} \
+            --set GEMINI_API_KEY ${cliproxy.apiKey}
+        '';
+      };
       direnvWrapped =
         package: executable:
         (pkgs.writeShellApplication {
@@ -282,8 +293,9 @@
 
         antigravity-cli = {
           enable = true;
-          package = direnvWrapped pkgs.antigravity-cli "agy";
+          package = direnvWrapped antigravityWithGateway "agy";
           context.AGENTS = agentInstructions;
+          settings.modelProvider = "gemini";
         };
 
         t3code.package = pkgs.t3code.override {
