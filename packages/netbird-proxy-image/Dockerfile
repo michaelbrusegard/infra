@@ -9,6 +9,7 @@ ENV CGO_ENABLED=0
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
     go test ./proxy/internal/llm ./proxy/internal/middleware/bodytap \
       ./proxy/internal/middleware/builtin/llm_request_parser \
+      ./proxy/internal/middleware/builtin/llm_response_parser \
       ./proxy/internal/middleware/builtin/llm_router \
       ./proxy/internal/middleware/builtin/llm_guardrail && \
     go test ./proxy/internal/proxy -run 'TestImagesHTTPForwarding|TestResponsesWebsocketForwarding' -count=1 && \

@@ -374,10 +374,18 @@ index 0000000..d445702
 +	}
 +}
 diff --git a/proxy/internal/middleware/builtin/llm_router/middleware.go b/proxy/internal/middleware/builtin/llm_router/middleware.go
-index 5c0a451..c223a39 100644
+index 5c0a451..470e2fb 100644
 --- a/proxy/internal/middleware/builtin/llm_router/middleware.go
 +++ b/proxy/internal/middleware/builtin/llm_router/middleware.go
-@@ -194,6 +194,10 @@ func (m *Middleware) Invoke(_ context.Context, in *middleware.Input) (*middlewar
+@@ -65,6 +65,7 @@ var strippedAuthHeaders = []string{
+ 	"Proxy-Authorization", // upstream proxy auth (defense-in-depth)
+ 	"x-api-key",           // Anthropic
+ 	"api-key",             // Azure OpenAI
++	"x-goog-api-key",      // Gemini
+ 	"X-Amz-Date",          // AWS SigV4 — strip client-supplied AWS signing material
+ 	"X-Amz-Security-Token",
+ 	"X-Amz-Content-Sha256",
+@@ -194,6 +195,10 @@ func (m *Middleware) Invoke(_ context.Context, in *middleware.Input) (*middlewar
  		}), nil
  	}
  
@@ -388,7 +396,7 @@ index 5c0a451..c223a39 100644
  	if model == "" {
  		return m.routeModelless(reqPath, surface, in.Method, in.UserGroups), nil
  	}
-@@ -267,6 +271,55 @@ func (m *Middleware) routeModelless(reqPath, surface, method string, userGroups
+@@ -267,6 +272,55 @@ func (m *Middleware) routeModelless(reqPath, surface, method string, userGroups
  	}
  }
  
@@ -444,6 +452,27 @@ index 5c0a451..c223a39 100644
  // isNonInferenceMethod reports whether a request method is one the
  // non-inference endpoints actually use: the listing and the per-model lookup
  // are GET, the connection-warming probe is HEAD or GET. The method is the only
+@@ -497,6 +551,11 @@ const connectionWarmPath = "/api/hello"
+ // alone.
+ const modelListingPath = "/v1/models"
+ 
++// geminiModelListingPath is the Gemini API's model listing. Its
++// {"models":[{"name":"models/{id}"}]} shape is not one the listing bound
++// filters, so it is routed like a listing but never bounded.
++const geminiModelListingPath = "/v1beta/models"
++
+ // isListingPath reports whether reqPath asks for a MODEL LISTING, as opposed
+ // to the other model-less endpoints. Only a listing gets an upstream redirect
+ // and a policy bound: the connection-warming probe carries no model list to
+@@ -512,7 +571,7 @@ func isListingPath(reqPath string) bool {
+ // "/v1/models/{id}" lookup is deliberately excluded — it names a model, so
+ // it is authorised against the model table instead (see modelDetailID).
+ func isModelLessPath(reqPath string) bool {
+-	return reqPath == modelListingPath || reqPath == connectionWarmPath
++	return reqPath == modelListingPath || reqPath == geminiModelListingPath || reqPath == connectionWarmPath
+ }
+ 
+ // modelDetailID returns the model id named by a "/v1/models/{id}" lookup.
 diff --git a/proxy/internal/middleware/builtin/llm_router/websocket_test.go b/proxy/internal/middleware/builtin/llm_router/websocket_test.go
 new file mode 100644
 index 0000000..6e8946d
@@ -694,4 +723,608 @@ index 0000000..e865537
 +			require.Equal(t, "ping", string(echo))
 +		})
 +	}
++}
+diff --git a/proxy/internal/llm/gemini.go b/proxy/internal/llm/gemini.go
+new file mode 100644
+index 0000000..0d5b0a1
+--- /dev/null
++++ b/proxy/internal/llm/gemini.go
+@@ -0,0 +1,208 @@
++package llm
++
++import (
++	"bytes"
++	"encoding/json"
++	"fmt"
++	"strings"
++)
++
++// ProviderNameGemini is the stable label for the Google Gemini API parser,
++// used as the llm.provider metadata value.
++const ProviderNameGemini = "gemini"
++
++// GeminiParser implements the Parser interface for the Google Gemini API.
++// Gemini carries the model in the URL path (/v1beta/models/{model}:{action});
++// the request middleware extracts it there, so this parser focuses on the
++// response's usageMetadata and the contents/candidates text.
++type GeminiParser struct{}
++
++// geminiModelsPrefix precedes the model id on every Gemini model endpoint.
++const geminiModelsPrefix = "/v1beta/models/"
++
++// geminiActions are the model methods that follow the ":" after the model id.
++var geminiActions = []string{":generateContent", ":streamGenerateContent", ":countTokens"}
++
++// Provider returns ProviderGemini.
++func (GeminiParser) Provider() Provider { return ProviderGemini }
++
++// ProviderName returns the stable label used for metrics and metadata.
++func (GeminiParser) ProviderName() string { return ProviderNameGemini }
++
++// DetectFromURL reports whether the path is a Gemini model endpoint.
++func (GeminiParser) DetectFromURL(path string) bool {
++	if !strings.HasPrefix(path, geminiModelsPrefix) {
++		return false
++	}
++	for _, action := range geminiActions {
++		if strings.HasSuffix(path, action) {
++			return true
++		}
++	}
++	return false
++}
++
++// ParseGeminiPath extracts the model and streaming flag from a Gemini model
++// endpoint (/v1beta/models/{model}:{action}).
++func ParseGeminiPath(path string) (model string, stream bool, ok bool) {
++	if !(GeminiParser{}).DetectFromURL(path) {
++		return "", false, false
++	}
++	rest := strings.TrimPrefix(path, geminiModelsPrefix)
++	colon := strings.LastIndex(rest, ":")
++	model, action := rest[:colon], rest[colon+1:]
++	if model == "" {
++		return "", false, false
++	}
++	return model, action == "streamGenerateContent", true
++}
++
++// ParseRequest is a no-op for Gemini: the model lives in the URL path, not the
++// body. The request middleware reads it via ParseGeminiPath.
++func (GeminiParser) ParseRequest([]byte) (RequestFacts, error) {
++	return RequestFacts{}, nil
++}
++
++type geminiPart struct {
++	Text    string `json:"text"`
++	Thought bool   `json:"thought"`
++}
++
++type geminiContent struct {
++	Role  string       `json:"role"`
++	Parts []geminiPart `json:"parts"`
++}
++
++// geminiResponse is one GenerateContentResponse: the whole non-streaming body,
++// or one chunk of a stream. promptTokenCount already includes the cached
++// tokens, and thoughtsTokenCount is billed as output beside candidatesTokenCount.
++type geminiResponse struct {
++	Candidates []struct {
++		Content geminiContent `json:"content"`
++	} `json:"candidates"`
++	UsageMetadata struct {
++		PromptTokenCount        int64 `json:"promptTokenCount"`
++		CandidatesTokenCount    int64 `json:"candidatesTokenCount"`
++		CachedContentTokenCount int64 `json:"cachedContentTokenCount"`
++		ToolUsePromptTokenCount int64 `json:"toolUsePromptTokenCount"`
++		ThoughtsTokenCount      int64 `json:"thoughtsTokenCount"`
++		TotalTokenCount         int64 `json:"totalTokenCount"`
++	} `json:"usageMetadata"`
++}
++
++// decodeGeminiResponse decodes a GenerateContentResponse. streamGenerateContent
++// without alt=sse answers with a JSON array of chunks; the last one carries
++// the final usage, and the text is spread across all of them.
++func decodeGeminiResponse(body []byte) ([]geminiResponse, error) {
++	if trimmed := bytes.TrimSpace(body); len(trimmed) > 0 && trimmed[0] == '[' {
++		var chunks []geminiResponse
++		err := json.Unmarshal(trimmed, &chunks)
++		return chunks, err
++	}
++	var resp geminiResponse
++	if err := json.Unmarshal(body, &resp); err != nil {
++		return nil, err
++	}
++	return []geminiResponse{resp}, nil
++}
++
++// ParseResponse reads usageMetadata. CachedInputTokens is a SUBSET of
++// InputTokens, as with OpenAI; the cost meter has no Gemini formula, so it
++// prices every input token at the input rate.
++func (GeminiParser) ParseResponse(status int, contentType string, body []byte) (Usage, error) {
++	if status != 200 {
++		return Usage{}, fmt.Errorf("gemini status %d: %w", status, ErrNotLLMResponse)
++	}
++	if isEventStream(contentType) {
++		return Usage{}, ErrStreamingUnsupported
++	}
++	if !isJSON(contentType) {
++		return Usage{}, fmt.Errorf("gemini content-type %q: %w", contentType, ErrNotLLMResponse)
++	}
++	chunks, err := decodeGeminiResponse(body)
++	if err != nil {
++		return Usage{}, fmt.Errorf("decode gemini response: %w: %v", ErrMalformedResponse, err)
++	}
++	if len(chunks) == 0 {
++		return Usage{}, nil
++	}
++	meta := chunks[len(chunks)-1].UsageMetadata
++	u := Usage{
++		InputTokens:       meta.PromptTokenCount + meta.ToolUsePromptTokenCount,
++		OutputTokens:      meta.CandidatesTokenCount + meta.ThoughtsTokenCount,
++		TotalTokens:       meta.TotalTokenCount,
++		CachedInputTokens: meta.CachedContentTokenCount,
++	}
++	if u.TotalTokens == 0 {
++		u.TotalTokens = u.InputTokens + u.OutputTokens
++	}
++	return u, nil
++}
++
++// ExtractPrompt returns the systemInstruction and contents text as
++// "role: text" lines. Returns "" on decode failure.
++func (GeminiParser) ExtractPrompt(body []byte) string {
++	var req struct {
++		SystemInstruction *geminiContent  `json:"systemInstruction"`
++		Contents          []geminiContent `json:"contents"`
++	}
++	if err := json.Unmarshal(body, &req); err != nil {
++		return ""
++	}
++	var b strings.Builder
++	appendContent := func(role string, content geminiContent) {
++		text := geminiText(content.Parts)
++		if text == "" {
++			return
++		}
++		if b.Len() > 0 {
++			b.WriteByte('\n')
++		}
++		if role != "" {
++			b.WriteString(role)
++			b.WriteString(": ")
++		}
++		b.WriteString(text)
++	}
++	if req.SystemInstruction != nil {
++		appendContent("system", *req.SystemInstruction)
++	}
++	for _, c := range req.Contents {
++		appendContent(c.Role, c)
++	}
++	return b.String()
++}
++
++// ExtractCompletion returns the candidates' answer text, leaving out thought
++// summaries.
++func (GeminiParser) ExtractCompletion(status int, contentType string, body []byte) string {
++	if status != 200 || !isJSON(contentType) {
++		return ""
++	}
++	chunks, err := decodeGeminiResponse(body)
++	if err != nil {
++		return ""
++	}
++	var b strings.Builder
++	for _, chunk := range chunks {
++		for _, c := range chunk.Candidates {
++			b.WriteString(geminiText(c.Content.Parts))
++		}
++	}
++	return b.String()
++}
++
++// ExtractSessionID has no Gemini-native marker; session grouping relies on the
++// request headers handled by the middleware. Returns "".
++func (GeminiParser) ExtractSessionID([]byte) string { return "" }
++
++// geminiText concatenates the non-thought text parts.
++func geminiText(parts []geminiPart) string {
++	var b strings.Builder
++	for _, p := range parts {
++		if !p.Thought {
++			b.WriteString(p.Text)
++		}
++	}
++	return b.String()
++}
+diff --git a/proxy/internal/llm/gemini_test.go b/proxy/internal/llm/gemini_test.go
+new file mode 100644
+index 0000000..b939945
+--- /dev/null
++++ b/proxy/internal/llm/gemini_test.go
+@@ -0,0 +1,94 @@
++package llm
++
++import (
++	"testing"
++
++	"github.com/stretchr/testify/assert"
++	"github.com/stretchr/testify/require"
++)
++
++func TestParseGeminiPath(t *testing.T) {
++	tests := []struct {
++		path   string
++		model  string
++		stream bool
++		ok     bool
++	}{
++		{"/v1beta/models/gemini-3.1-pro-preview:generateContent", "gemini-3.1-pro-preview", false, true},
++		{"/v1beta/models/gemini-3.1-pro-preview:streamGenerateContent", "gemini-3.1-pro-preview", true, true},
++		{"/v1beta/models/gemini-2.5-flash:countTokens", "gemini-2.5-flash", false, true},
++		{"/v1beta/models", "", false, false},
++		{"/v1beta/models/gemini-2.5-flash", "", false, false},
++		{"/v1beta/models/:generateContent", "", false, false},
++		{"/v1beta/models/gemini-2.5-flash:embedContent", "", false, false},
++		{"/v1beta/interactions", "", false, false},
++	}
++	for _, tt := range tests {
++		model, stream, ok := ParseGeminiPath(tt.path)
++		require.Equal(t, tt.ok, ok, "ok for %q", tt.path)
++		assert.Equal(t, tt.model, model, "model for %q", tt.path)
++		assert.Equal(t, tt.stream, stream, "stream for %q", tt.path)
++	}
++}
++
++func TestDetectParser_Gemini(t *testing.T) {
++	p, ok := DetectParser("/v1beta/models/gemini-2.5-flash:streamGenerateContent")
++	require.True(t, ok)
++	assert.Equal(t, ProviderNameGemini, p.ProviderName())
++
++	p, ok = DetectParser("/v1beta/interactions")
++	require.True(t, ok)
++	assert.Equal(t, "openai", p.ProviderName(), "the Interactions API stays on the OpenAI parser")
++}
++
++func TestGeminiParseResponse(t *testing.T) {
++	body := []byte(`{
++		"candidates": [{"content": {"role": "model", "parts": [
++			{"text": "thinking about it", "thought": true},
++			{"text": "pong"}
++		]}}],
++		"usageMetadata": {
++			"promptTokenCount": 100,
++			"cachedContentTokenCount": 40,
++			"toolUsePromptTokenCount": 5,
++			"candidatesTokenCount": 7,
++			"thoughtsTokenCount": 20,
++			"totalTokenCount": 132
++		}
++	}`)
++	u, err := GeminiParser{}.ParseResponse(200, "application/json; charset=UTF-8", body)
++	require.NoError(t, err)
++	assert.Equal(t, Usage{InputTokens: 105, OutputTokens: 27, TotalTokens: 132, CachedInputTokens: 40}, u,
++		"thoughts bill as output, tool-use prompt as input, cached is a subset of input")
++	assert.Equal(t, "pong", GeminiParser{}.ExtractCompletion(200, "application/json", body),
++		"thought summaries are not the completion")
++}
++
++func TestGeminiParseResponse_StreamArray(t *testing.T) {
++	body := []byte(`[
++		{"candidates": [{"content": {"parts": [{"text": "po"}]}}], "usageMetadata": {"promptTokenCount": 9, "totalTokenCount": 9}},
++		{"candidates": [{"content": {"parts": [{"text": "ng"}]}}], "usageMetadata": {"promptTokenCount": 9, "candidatesTokenCount": 2, "totalTokenCount": 11}}
++	]`)
++	u, err := GeminiParser{}.ParseResponse(200, "application/json", body)
++	require.NoError(t, err)
++	assert.Equal(t, Usage{InputTokens: 9, OutputTokens: 2, TotalTokens: 11}, u, "the last chunk carries the final usage")
++	assert.Equal(t, "pong", GeminiParser{}.ExtractCompletion(200, "application/json", body))
++}
++
++func TestGeminiParseResponse_NotLLM(t *testing.T) {
++	_, err := GeminiParser{}.ParseResponse(404, "application/json", []byte(`{"error":{}}`))
++	assert.ErrorIs(t, err, ErrNotLLMResponse)
++	_, err = GeminiParser{}.ParseResponse(200, "text/event-stream", nil)
++	assert.ErrorIs(t, err, ErrStreamingUnsupported)
++}
++
++func TestGeminiExtractPrompt(t *testing.T) {
++	body := []byte(`{
++		"systemInstruction": {"parts": [{"text": "be brief"}]},
++		"contents": [
++			{"role": "user", "parts": [{"text": "ping"}]},
++			{"role": "model", "parts": [{"functionCall": {"name": "x"}}]}
++		]
++	}`)
++	assert.Equal(t, "system: be brief\nuser: ping", GeminiParser{}.ExtractPrompt(body))
++}
+diff --git a/proxy/internal/llm/parser.go b/proxy/internal/llm/parser.go
+index 81fa11f..fbabb54 100644
+--- a/proxy/internal/llm/parser.go
++++ b/proxy/internal/llm/parser.go
+@@ -16,6 +16,8 @@ const (
+ 	ProviderAnthropic Provider = 2
+ 	// ProviderBedrock identifies the AWS Bedrock runtime surface.
+ 	ProviderBedrock Provider = 3
++	// ProviderGemini identifies the Google Gemini API surface.
++	ProviderGemini Provider = 4
+ )
+ 
+ // RequestFacts captures the subset of the LLM request body that the
+@@ -80,6 +82,7 @@ func Parsers() []Parser {
+ 		OpenAIParser{},
+ 		AnthropicParser{},
+ 		BedrockParser{},
++		GeminiParser{},
+ 	}
+ }
+ 
+diff --git a/proxy/internal/llm/parser_test.go b/proxy/internal/llm/parser_test.go
+index b3052ce..df689d3 100644
+--- a/proxy/internal/llm/parser_test.go
++++ b/proxy/internal/llm/parser_test.go
+@@ -9,7 +9,7 @@ import (
+ 
+ func TestParsers_ProviderNames(t *testing.T) {
+ 	parsers := Parsers()
+-	require.Len(t, parsers, 3, "three built-in parsers expected")
++	require.Len(t, parsers, 4, "four built-in parsers expected")
+ 
+ 	names := make([]string, 0, len(parsers))
+ 	for _, p := range parsers {
+@@ -18,6 +18,7 @@ func TestParsers_ProviderNames(t *testing.T) {
+ 	assert.Contains(t, names, "openai", "OpenAI parser should be registered")
+ 	assert.Contains(t, names, "anthropic", "Anthropic parser should be registered")
+ 	assert.Contains(t, names, "bedrock", "Bedrock parser should be registered")
++	assert.Contains(t, names, "gemini", "Gemini parser should be registered")
+ }
+ 
+ func TestDetectParser(t *testing.T) {
+diff --git a/proxy/internal/middleware/builtin/llm_request_parser/gemini_test.go b/proxy/internal/middleware/builtin/llm_request_parser/gemini_test.go
+new file mode 100644
+index 0000000..781a831
+--- /dev/null
++++ b/proxy/internal/middleware/builtin/llm_request_parser/gemini_test.go
+@@ -0,0 +1,33 @@
++package llm_request_parser
++
++import (
++	"context"
++	"testing"
++
++	"github.com/stretchr/testify/assert"
++	"github.com/stretchr/testify/require"
++
++	"github.com/netbirdio/netbird/proxy/internal/middleware"
++)
++
++func TestInvoke_GeminiModelFromPath(t *testing.T) {
++	mw, err := Factory{}.New([]byte(`{"provider_id":"custom","capture_prompt":true}`))
++	require.NoError(t, err)
++
++	out, err := mw.Invoke(context.Background(), &middleware.Input{
++		URL:  "/v1beta/models/gemini-3.1-pro-preview:streamGenerateContent?alt=sse",
++		Body: []byte(`{"contents":[{"role":"user","parts":[{"text":"say hi"}]}]}`),
++	})
++	require.NoError(t, err)
++	assert.Equal(t, middleware.DecisionAllow, out.Decision)
++
++	provider, _ := metaValue(t, out.Metadata, middleware.KeyLLMProvider)
++	assert.Equal(t, "gemini", provider, "the path names the surface, whatever the record's provider")
++	model, ok := metaValue(t, out.Metadata, middleware.KeyLLMModel)
++	require.True(t, ok, "the model comes from the path, the body has none")
++	assert.Equal(t, "gemini-3.1-pro-preview", model)
++	stream, _ := metaValue(t, out.Metadata, middleware.KeyLLMStream)
++	assert.Equal(t, "true", stream)
++	prompt, _ := metaValue(t, out.Metadata, middleware.KeyLLMRequestPromptRaw)
++	assert.Equal(t, "user: say hi", prompt)
++}
+diff --git a/proxy/internal/middleware/builtin/llm_request_parser/middleware.go b/proxy/internal/middleware/builtin/llm_request_parser/middleware.go
+index 7129c22..31bfe77 100644
+--- a/proxy/internal/middleware/builtin/llm_request_parser/middleware.go
++++ b/proxy/internal/middleware/builtin/llm_request_parser/middleware.go
+@@ -91,7 +91,12 @@ func (m middlewareImpl) Invoke(_ context.Context, in *middleware.Input) (*middle
+ 
+ 	// AWS Bedrock likewise carries the model in the URL path (/model/{id}/{action}).
+ 	if br, okb := parseBedrockPath(extractPath(in.URL)); okb {
+-		return m.invokeBedrock(in, br), nil
++		return m.invokePathModel(in, llm.ProviderNameBedrock, br.model, br.stream), nil
++	}
++
++	// Gemini likewise carries the model in the URL path (/v1beta/models/{model}:{action}).
++	if model, stream, okg := llm.ParseGeminiPath(extractPath(in.URL)); okg {
++		return m.invokePathModel(in, llm.ProviderNameGemini, model, stream), nil
+ 	}
+ 
+ 	// A path that names an API surface wins over the configured providerID:
+@@ -427,18 +432,18 @@ func parseBedrockPath(reqPath string) (bedrockRequest, bool) {
+ 	}
+ }
+ 
+-// invokeBedrock emits the model/provider/session/prompt for an AWS Bedrock
+-// request. Bedrock is metered under the dedicated "bedrock" parser, which reads
+-// both the InvokeModel and Converse response shapes.
+-func (m middlewareImpl) invokeBedrock(in *middleware.Input, br bedrockRequest) *middleware.Output {
++// invokePathModel emits the model/provider/session/prompt for a request whose
++// model is in the URL path (AWS Bedrock, Gemini). It is metered under the
++// provider's dedicated parser.
++func (m middlewareImpl) invokePathModel(in *middleware.Input, provider, model string, stream bool) *middleware.Output {
+ 	out := &middleware.Output{Decision: middleware.DecisionAllow}
+ 	md := []middleware.KV{
+-		{Key: middleware.KeyLLMProvider, Value: llm.ProviderNameBedrock},
+-		{Key: middleware.KeyLLMModel, Value: br.model},
+-		{Key: middleware.KeyLLMStream, Value: strconv.FormatBool(br.stream)},
++		{Key: middleware.KeyLLMProvider, Value: provider},
++		{Key: middleware.KeyLLMModel, Value: model},
++		{Key: middleware.KeyLLMStream, Value: strconv.FormatBool(stream)},
+ 	}
+ 
+-	parser, _ := llm.ParserByName(llm.ProviderNameBedrock)
++	parser, _ := llm.ParserByName(provider)
+ 	sessionID := sessionIDFromHeaders(in.Headers)
+ 	if sessionID == "" && parser != nil {
+ 		sessionID = parser.ExtractSessionID(in.Body)
+diff --git a/proxy/internal/middleware/builtin/llm_response_parser/streaming.go b/proxy/internal/middleware/builtin/llm_response_parser/streaming.go
+index 6462ab4..d582815 100644
+--- a/proxy/internal/middleware/builtin/llm_response_parser/streaming.go
++++ b/proxy/internal/middleware/builtin/llm_response_parser/streaming.go
+@@ -26,6 +26,8 @@ func accumulateStream(provider string, body []byte) (llm.Usage, string) {
+ 		return accumulateAnthropicStream(body)
+ 	case llm.ProviderNameBedrock:
+ 		return accumulateBedrockStream(body)
++	case llm.ProviderNameGemini:
++		return accumulateGeminiStream(body)
+ 	default:
+ 		return llm.Usage{}, ""
+ 	}
+diff --git a/proxy/internal/middleware/builtin/llm_response_parser/streaming_gemini.go b/proxy/internal/middleware/builtin/llm_response_parser/streaming_gemini.go
+new file mode 100644
+index 0000000..8aac4ca
+--- /dev/null
++++ b/proxy/internal/middleware/builtin/llm_response_parser/streaming_gemini.go
+@@ -0,0 +1,33 @@
++package llm_response_parser
++
++import (
++	"bytes"
++	"net/http"
++	"strings"
++
++	"github.com/netbirdio/netbird/proxy/internal/llm"
++)
++
++// accumulateGeminiStream walks a streamGenerateContent?alt=sse body. Every
++// event is a whole GenerateContentResponse: its text is a delta, while its
++// usageMetadata is the running total, so the last one seen wins.
++func accumulateGeminiStream(body []byte) (llm.Usage, string) {
++	var (
++		usage      llm.Usage
++		completion strings.Builder
++		parser     llm.GeminiParser
++	)
++	scanner := llm.NewScanner(bytes.NewReader(body))
++	for {
++		ev, err := scanner.Next()
++		if err != nil {
++			break
++		}
++		chunk := []byte(ev.Data)
++		if chunkUsage, err := parser.ParseResponse(http.StatusOK, "application/json", chunk); err == nil && chunkUsage != (llm.Usage{}) {
++			usage = chunkUsage
++		}
++		completion.WriteString(parser.ExtractCompletion(http.StatusOK, "application/json", chunk))
++	}
++	return usage, completion.String()
++}
+diff --git a/proxy/internal/middleware/builtin/llm_response_parser/streaming_gemini_test.go b/proxy/internal/middleware/builtin/llm_response_parser/streaming_gemini_test.go
+new file mode 100644
+index 0000000..ff7cc2e
+--- /dev/null
++++ b/proxy/internal/middleware/builtin/llm_response_parser/streaming_gemini_test.go
+@@ -0,0 +1,41 @@
++package llm_response_parser
++
++import (
++	"context"
++	"testing"
++
++	"github.com/stretchr/testify/assert"
++	"github.com/stretchr/testify/require"
++
++	"github.com/netbirdio/netbird/proxy/internal/middleware"
++)
++
++func TestInvoke_GeminiStream(t *testing.T) {
++	m := newTestMiddleware(t)
++	body := []byte("data: {\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"po\"}]}}],\"usageMetadata\":{\"promptTokenCount\":12,\"totalTokenCount\":12}}\r\n\r\n" +
++		"data: {\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"ng\"}]},\"finishReason\":\"STOP\"}],\"usageMetadata\":{\"promptTokenCount\":12,\"cachedContentTokenCount\":4,\"candidatesTokenCount\":2,\"thoughtsTokenCount\":3,\"totalTokenCount\":17}}\r\n\r\n")
++
++	out, err := m.Invoke(context.Background(), &middleware.Input{
++		Slot:        middleware.SlotOnResponse,
++		Status:      200,
++		RespHeaders: []middleware.KV{{Key: "Content-Type", Value: "text/event-stream"}},
++		RespBody:    body,
++		Metadata: []middleware.KV{
++			{Key: middleware.KeyLLMProvider, Value: "gemini"},
++			{Key: middleware.KeyLLMModel, Value: "gemini-3.1-pro-preview"},
++		},
++	})
++	require.NoError(t, err)
++
++	for key, want := range map[string]string{
++		middleware.KeyLLMInputTokens:        "12",
++		middleware.KeyLLMOutputTokens:       "5",
++		middleware.KeyLLMTotalTokens:        "17",
++		middleware.KeyLLMCachedInputTokens:  "4",
++		middleware.KeyLLMResponseCompletion: "pong",
++	} {
++		got, ok := metaValue(out.Metadata, key)
++		require.True(t, ok, "%s must be emitted", key)
++		assert.Equal(t, want, got, key)
++	}
++}
+diff --git a/proxy/internal/middleware/builtin/llm_router/gemini_test.go b/proxy/internal/middleware/builtin/llm_router/gemini_test.go
+new file mode 100644
+index 0000000..93b765a
+--- /dev/null
++++ b/proxy/internal/middleware/builtin/llm_router/gemini_test.go
+@@ -0,0 +1,59 @@
++package llm_router
++
++import (
++	"context"
++	"net/http"
++	"testing"
++
++	"github.com/stretchr/testify/assert"
++	"github.com/stretchr/testify/require"
++
++	"github.com/netbirdio/netbird/proxy/internal/middleware"
++)
++
++func geminiGatewayRoute() ProviderRoute {
++	return ProviderRoute{
++		ID: "gateway", Vendor: "openai", UpstreamScheme: "http", UpstreamHost: "gateway.internal",
++		AuthHeaderName: "Authorization", AuthHeaderValue: "Bearer upstream",
++		AllowedGroupIDs: []string{defaultTestGroup},
++	}
++}
++
++func TestRouter_GeminiRoutesLikeAnyModel(t *testing.T) {
++	mw := New(Config{Providers: []ProviderRoute{geminiGatewayRoute()}})
++	in := pathRoutedInput("/v1beta/models/gemini-3.1-pro-preview:streamGenerateContent?alt=sse", "gemini", "gemini-3.1-pro-preview")
++	in.Method = http.MethodPost
++
++	out, err := mw.Invoke(context.Background(), in)
++	require.NoError(t, err)
++	require.Equal(t, middleware.DecisionAllow, out.Decision, "a gateway that claims every model must take Gemini too")
++	rewrite := out.Mutations.RewriteUpstream
++	assert.Equal(t, "gateway.internal", rewrite.Host)
++	assert.Contains(t, rewrite.StripHeaders, "x-goog-api-key", "the caller's Gemini key must not reach the upstream")
++	require.NotNil(t, rewrite.AuthHeader)
++	assert.Equal(t, "Bearer upstream", rewrite.AuthHeader.Value)
++	_, nonInference := metaValue(t, out.Metadata, middleware.KeyLLMNonInference)
++	assert.False(t, nonInference, "generation is metered")
++}
++
++func TestRouter_GeminiHonoursModelList(t *testing.T) {
++	route := geminiGatewayRoute()
++	route.Models = []string{"gpt-test"}
++	mw := New(Config{Providers: []ProviderRoute{route}})
++
++	out, err := mw.Invoke(context.Background(), pathRoutedInput("/v1beta/models/gemini-2.5-flash:generateContent", "gemini", "gemini-2.5-flash"))
++	require.NoError(t, err)
++	require.Equal(t, middleware.DecisionDeny, out.Decision)
++	assert.Equal(t, denyCodeNotRoutable, out.DenyReason.Code)
++}
++
++func TestRouter_GeminiListingRoutes(t *testing.T) {
++	mw := New(Config{Providers: []ProviderRoute{geminiGatewayRoute()}})
++
++	out, err := mw.Invoke(context.Background(), newModellessInput("/v1beta/models?pageSize=1000"))
++	require.NoError(t, err)
++	require.Equal(t, middleware.DecisionAllow, out.Decision, "GET /v1beta/models must pass through like /v1/models")
++	assert.Equal(t, "gateway.internal", out.Mutations.RewriteUpstream.Host)
++	nonInference, _ := metaValue(t, out.Metadata, middleware.KeyLLMNonInference)
++	assert.Equal(t, "true", nonInference)
 +}
