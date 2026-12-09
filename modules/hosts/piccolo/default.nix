@@ -8,15 +8,23 @@
     };
   };
 
-  flake.modules.nixos.piccolo = {
-    imports = with inputs.self.modules.nixos; [
-      automatic-timezone
-      desktop
-      fleet
-    ];
+  flake.modules.nixos.piccolo =
+    { lib, ... }:
+    {
+      imports = with inputs.self.modules.nixos; [
+        automatic-timezone
+        desktop
+        fleet
+      ];
 
-    home-manager.sharedModules = [ { local.fleet.enable = true; } ];
+      home-manager.sharedModules = [
+        {
+          local.fleet.enable = true;
+          # The OpenCloud client stays installed but only syncs when opened.
+          xdg.autostart.entries = lib.mkForce [ ];
+        }
+      ];
 
-    system.stateVersion = "26.05";
-  };
+      system.stateVersion = "26.05";
+    };
 }
