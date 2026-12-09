@@ -13,9 +13,14 @@ in
     }:
     {
       # The boot splash stays out of the palette: true black for OLED panels.
-      boot.plymouth = lib.mkIf config.boot.plymouth.enable {
-        theme = "nixos-connect";
-        themePackages = [ pkgs.plymouth-nixos-connect ];
+      boot = lib.mkIf config.boot.plymouth.enable {
+        plymouth = {
+          theme = "nixos-connect";
+          themePackages = [ pkgs.plymouth-nixos-connect ];
+        };
+        # The theme loads its frames from the same store path before and after
+        # the switch to the real root, so the initrd needs that path too.
+        initrd.systemd.storePaths = [ "${pkgs.plymouth-nixos-connect}/share/nixos-connect" ];
       };
     };
 

@@ -34,8 +34,12 @@ stdenvNoCC.mkDerivation {
   installPhase = ''
     runHook preInstall
     theme=$out/share/plymouth/themes/nixos-connect
-    mkdir -p $theme
-    cp -r assets/1x assets/2x $theme/
+    # The frames load on first use, also after plymouthd has moved into the
+    # real root. NixOS points the initrd copy of a theme at that copy, which
+    # only exists in the initrd, unless the path is outside share/plymouth/themes.
+    images=$out/share/nixos-connect
+    mkdir -p $theme $images
+    cp -r assets/1x assets/2x $images/
     substitute nixos-connect.script $theme/nixos-connect.script \
       --replace-fail @introFrames@ "$(cat assets/intro-frames)" \
       --replace-fail @loopFrames@ "$(cat assets/loop-frames)"
@@ -46,7 +50,7 @@ stdenvNoCC.mkDerivation {
     ModuleName=script
 
     [script]
-    ImageDir=$theme
+    ImageDir=$images
     ScriptFile=$theme/nixos-connect.script
     EOF
     runHook postInstall

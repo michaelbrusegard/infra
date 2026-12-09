@@ -124,7 +124,7 @@ let
             readonly property string wallpaper: ${str wallpaper}
             readonly property string user: ${str user}
             readonly property string host: ${str host}
-            readonly property string snowflake: ${str "${pkgs.plymouth-nixos-connect}/share/plymouth/themes/nixos-connect/2x/logo.png"}
+            readonly property string snowflake: ${str "${pkgs.plymouth-nixos-connect}/share/nixos-connect/2x/logo.png"}
             readonly property var session: ${builtins.toJSON session}
             readonly property int gap: ${toString windows.gaps.outer}
             readonly property var bar: ${builtins.toJSON bar}
