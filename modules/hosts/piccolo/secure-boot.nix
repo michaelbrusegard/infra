@@ -25,6 +25,7 @@
         runtimeInputs = [
           pkgs.coreutils
           pkgs.gnused
+          pkgs.jq
           pkgs.sbsigntool
           pkgs.systemdUkify
         ];
@@ -64,10 +65,22 @@
             done | sort -n | tail -n ${toString limit}
           )
 
+          # The entries read as lanzaboote's do on the other machines. The
+          # image's name hashes its os-release, so a change to it rebuilds.
+          osrels=$(mktemp -d)
           declare -A wanted
           for n in "''${generations[@]}"; do
-            toplevel=$(readlink -f "$profiles/system-$n-link")
-            wanted["nixos-generation-$n-$(basename "$toplevel" | cut -c1-8).efi"]=$n
+            link=$profiles/system-$n-link
+            toplevel=$(readlink -f "$link")
+            describe="Generation $n, $(date -d "@$(stat -c %Y "$link")" +%F)"
+            osrel=$osrels/$n
+            {
+              sed -E '/^(PRETTY_NAME|VERSION_ID|IMAGE_VERSION)=/d' "$toplevel/etc/os-release"
+              echo "PRETTY_NAME=\"$(jq -r '."org.nixos.bootspec.v1".label' "$toplevel/boot.json") ($describe)\""
+              echo "VERSION_ID=\"$describe\""
+            } >"$osrel"
+            hash=$(cat <(echo "$toplevel") "$osrel" | sha256sum | cut -c1-8)
+            wanted["nixos-generation-$n-$hash.efi"]=$n
           done
 
           # Old images go first: the ESP holds only a few at once.
@@ -82,19 +95,13 @@
             [[ -e $image ]] && { ((!signed)) || verified "$image"; } && continue
 
             toplevel=$(readlink -f "$profiles/system-$n-link")
-            osrel=$(mktemp)
-            {
-              sed -E '/^(PRETTY_NAME|IMAGE_VERSION)=/d' "$toplevel/etc/os-release"
-              echo "PRETTY_NAME=\"NixOS (Generation $n)\""
-              echo "IMAGE_VERSION=$n"
-            } >"$osrel"
             args=(
               build
               --linux="$toplevel/kernel"
               --initrd="$toplevel/initrd"
               --cmdline="init=$toplevel/init $(<"$toplevel/kernel-params")"
               --devicetree="$toplevel/dtbs/${config.hardware.deviceTree.name}"
-              --os-release="@$osrel"
+              --os-release="@$osrels/$n"
               --stub="$stub"
               --output="$image.tmp"
             )
@@ -103,10 +110,10 @@
               --secureboot-private-key="$keys/db.key"
               --secureboot-certificate="$keys/db.pem"
             )
-            ukify "''${args[@]}" >/dev/null
+            ukify "''${args[@]}" >/dev/null 2>&1
             mv "$image.tmp" "$image"
-            rm -f "$osrel"
           done
+          rm -rf "$osrels"
 
           current=$(readlink "$profiles/system" | sed -n 's/^system-\([0-9]*\)-link$/\1/p')
           cat >"$esp/loader/loader.conf" <<EOF
