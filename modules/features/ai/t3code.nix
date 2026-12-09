@@ -372,6 +372,8 @@ in
               organization = "infra";
               limits = {
                 telemetry = false;
+                # The machines reach each other over NetBird, not T3's relay.
+                connect = false;
                 # Nix updates T3.
                 updates.mode = "off";
               };
