@@ -601,6 +601,8 @@ in
                   Unit.Description = "Serve T3 Code until the desktop app takes over";
                   Service = {
                     ExecStart = lib.getExe serveAtBoot;
+                    # It prints a pairing code, which must not reach the journal.
+                    StandardOutput = "null";
                     Restart = "always";
                     RestartSec = 30;
                   };
