@@ -82,7 +82,10 @@
           "clk_ignore_unused"
           "pd_ignore_unused"
           "arm64.nopauth"
-          "systemd.tpm2_wait=0"
+          # The SPSS TPM registers about 10 s into the initrd, and systemd cannot
+          # see it through the firmware on a device-tree boot, so the disk
+          # unlock waits for it rather than asking for the passphrase.
+          "systemd.tpm2_wait=1"
           # In passthrough the keyboard, touchpad and touchscreen read back
           # empty descriptors and never appear.
           "iommu.passthrough=0"
