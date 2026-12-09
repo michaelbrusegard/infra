@@ -89,8 +89,12 @@ BarItem {
                             modelData.disconnect();
                         else if (modelData.known || modelData.security === WifiSecurityType.Open)
                             modelData.connect();
-                        else
+                        else {
+                            // Only an item held open takes the keyboard; a
+                            // card opened by hovering gets no keys to type.
+                            root.island.pin(root);
                             root.askPassword = modelData;
+                        }
                     }
                 }
             }
