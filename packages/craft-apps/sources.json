@@ -84,10 +84,10 @@
     "aarch64Hash": "sha256-Gmhw5AxG2LoIqp+zqb9boOeugm3EMmm4pyoBP6MpKyI="
   },
   "wordcraft": {
-    "hash": "sha256-kAUsM7GL7fu7HHZ7GiqWIb4hCu+hOATyyliVkbZZM5o=",
+    "hash": "sha256-wlKKkqGO7Te9GUOTI8+G+2fQUIi1ye+SWlEFwum13ec=",
     "repo": "storytold/wordcraft",
-    "version": "0.20.2",
-    "cliHash": "sha256-/h6wuZehKl0hucWx2PZyVO8mNFAmyneNbxWygnk2iXc=",
-    "aarch64Hash": "sha256-zA4wRXbPxdp2q/aQc2QB8abYntzKAV/HBppKlaOCKBs="
+    "version": "0.21.0",
+    "cliHash": "sha256-EK/73HmLoXvV0TZCKslNRg/gBvpzhBLy0PzHazh9z9A=",
+    "aarch64Hash": "sha256-zMX+ewtwXBPderE28WpiaJ9Yp6u9hfP5jalzVIizsL4="
   }
 }
