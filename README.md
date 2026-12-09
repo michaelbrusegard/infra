@@ -432,8 +432,34 @@ first, then install without the kexec phase and copy the built system over:
 nixos-anywhere --phases disko,install --extra-files ./keys --flake .#piccolo --disk-encryption-keys /tmp/secret.key ./secret.key --build-on local root@IP_ADDRESS
 ```
 
-Power off, unplug the stick and boot. No TPM device appears on this laptop,
-even under Omarchy, so it asks for the LUKS passphrase at every boot.
+Run `sshd -T | grep -i permitrootlogin` first: the live image's own config
+can say `prohibit-password`, which a file in `/etc/ssh/sshd_config.d/` named
+`00-…` overrides. To install over an existing system without formatting, add
+`--disko-mode mount` and open `disk1-root` with `cryptsetup` first: disko's
+mount mode opens only the swap.
+
+Power off, unplug the stick and boot. The boot loader is a signed systemd-boot,
+and every generation boots from a signed UKI carrying the device tree
+(`modules/hosts/piccolo/secure-boot.nix`); lanzaboote cannot load a device
+tree yet. The firmware's console modes all render at the panel's resolution,
+so the boot menu stays small. Then create the keys, rebuild so the boot files
+are signed, and enroll the keys with Microsoft's (the firmware has no built-in
+keys for `--firmware-builtin`):
+
+```sh
+sudo sbctl create-keys
+sudo nixos-rebuild boot --flake ~/Projects/infra#piccolo
+sudo sbctl verify
+sudo sbctl enroll-keys --microsoft
+```
+
+Enable Secure Boot in the BIOS (F2, Security), boot, and enroll the TPM, which
+Omarchy's kernel reaches through the SPSS:
+
+```sh
+sudo systemd-cryptenroll --wipe-slot=tpm2 --tpm2-device=auto --tpm2-pcrs=7 /dev/disk/by-partlabel/disk-disk1-root
+sudo systemd-cryptenroll --wipe-slot=tpm2 --tpm2-device=auto --tpm2-pcrs=7 /dev/disk/by-partlabel/disk-disk1-swap
+```
 
 ## Macchiato (NixOS Router)
 
