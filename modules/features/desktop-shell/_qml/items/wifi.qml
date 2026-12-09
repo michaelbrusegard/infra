@@ -28,10 +28,12 @@ BarItem {
     onCurrentChanged: if (!current)
         root.askPassword = null
 
+    // The scanner starts again once the device can scan, so a scan is asked
+    // for as soon as Wi-Fi comes back on instead of while the radio is off.
     Binding {
         target: root.wifi
         property: "scannerEnabled"
-        value: root.current
+        value: root.current && root.wifi?.state !== ConnectionState.Unknown
         when: root.wifi !== null
     }
 
