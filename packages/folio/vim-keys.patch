@@ -1,8 +1,8 @@
 diff --git a/src/FolderPane.qml b/src/FolderPane.qml
-index 17e22e8..236eebe 100644
+index 113687a..025efc1 100644
 --- a/src/FolderPane.qml
 +++ b/src/FolderPane.qml
-@@ -172,18 +172,28 @@ FocusScope {
+@@ -212,18 +212,28 @@ FocusScope {
      }
  
      Shortcut { sequence: "Space"; enabled: pane.fileKeys; onActivated: backend.togglePreview(pane.current.path || "") }
@@ -37,26 +37,30 @@ index 17e22e8..236eebe 100644
      Shortcut { sequences: [StandardKey.SelectAll]; enabled: pane.keys; onActivated: backend.folder.selectAll() }
      // Escape stops file work under way; otherwise it dismisses a problem
 diff --git a/src/HelpOverlay.qml b/src/HelpOverlay.qml
-index ad34dbe..36eb2c2 100644
+index c242c01..cb2b640 100644
 --- a/src/HelpOverlay.qml
 +++ b/src/HelpOverlay.qml
-@@ -38,7 +38,8 @@ Rectangle {
+@@ -38,10 +38,10 @@ Rectangle {
      readonly property bool mirrored: LayoutMirroring.enabled
      property var groups: [
          { title: qsTr("Moving around"), shortcuts: [
 -            [qsTr("Move the selection"), [["←", "↑", "→", "↓"]]],
 +            [qsTr("Move the selection"), [["←", "↑", "→", "↓"], ["H", "J", "K", "L"]]],
-+            [qsTr("First or last item"), [["Home"], ["End"], ["G", "G"], ["Shift", "G"]]],
              [qsTr("Into a folder / back out"), mirrored ? [["←"], ["→"]] : [["→"], ["←"]]],
              [qsTr("A screenful up or down"), [["Page Up"], ["Page Down"]]],
+-            [qsTr("First or last item"), [["Home"], ["End"]]],
++            [qsTr("First or last item"), [["Home"], ["End"], ["G", "G"], ["Shift", "G"]]],
              [qsTr("Open"), [["⏎"]]],
-@@ -51,21 +52,21 @@ Rectangle {
+             [qsTr("Go to the parent folder"), [["Backspace"]]],
+             [qsTr("Back / forward"), [["Alt", "←"], ["Alt", "→"]]],
+@@ -53,22 +53,22 @@ Rectangle {
              [qsTr("Sidebar, panes and details"), [["Tab"], ["Shift", "Tab"]]]
          ]},
          { title: qsTr("Selecting"), shortcuts: [
 -            [qsTr("Select a range"), [["Shift", "~" + qsTr("click")], ["Shift", "↑↓"]]],
 +            [qsTr("Select a range"), [["Shift", "~" + qsTr("click")], ["Shift", "↑↓"], ["V"]]],
-             [qsTr("Add or remove one"), [["Alt", "~" + qsTr("click")]]],
+             [qsTr("Add or remove one"), [["Ctrl", "~" + qsTr("click")], ["Ctrl", "Space"]]],
+             [qsTr("Move without changing the selection"), [["Ctrl", "↑↓"]]],
              [qsTr("Select with a rectangle"), [["~" + qsTr("drag on empty space")]]],
              [qsTr("Select everything"), [["Ctrl", "A"]]]
          ]},
@@ -75,51 +79,21 @@ index ad34dbe..36eb2c2 100644
 +            [qsTr("Undo / redo"), [["Ctrl", "Z"], ["Ctrl", "Shift", "Z"], ["U"]]],
              [qsTr("Pin or unpin the folder"), [["Ctrl", "P"]]],
              [qsTr("Everything else"), [["~" + qsTr("right-click")], ["Alt", "⏎"]]],
-             [qsTr("Stop the work under way"), [["Escape"]]]
-diff --git a/src/Selecting.qml b/src/Selecting.qml
-index 2ef38e1..1ad2fde 100644
---- a/src/Selecting.qml
-+++ b/src/Selecting.qml
-@@ -74,17 +74,20 @@ QtObject {
-     // row so the one paged from stays in sight.
-     property int pageStep: 1
- 
--    // Page Up and Page Down move the cursor a screenful, selecting what it
--    // lands on; with Shift they extend the selection, as Shift+arrows do.
--    // Returns whether the key was one of them.
-+    // Page Up and Page Down move the cursor a screenful, and Home and End to
-+    // the first and last item, selecting what it lands on; with Shift they
-+    // extend the selection, as Shift+arrows do. Returns whether the key was
-+    // one of them.
-     function page(event) {
--        if (event.key !== Qt.Key_PageUp && event.key !== Qt.Key_PageDown)
-+        const steps = { [Qt.Key_PageUp]: -pageStep, [Qt.Key_PageDown]: pageStep,
-+                        [Qt.Key_Home]: -view.count, [Qt.Key_End]: view.count }
-+        if (!(event.key in steps) || (event.modifiers & (Qt.ControlModifier | Qt.AltModifier)))
-             return false
-         event.accepted = true
-         if (view.count === 0)
-             return true
-         const from = Math.max(0, view.currentIndex)
--        const to = Math.max(0, Math.min(view.count - 1, from + (event.key === Qt.Key_PageUp ? -pageStep : pageStep)))
-+        const to = Math.max(0, Math.min(view.count - 1, from + steps[event.key]))
-         if (event.modifiers & Qt.ShiftModifier)
-             extendTo(to)
-         else
+             [qsTr("Stop the work under way"), [["Escape"]]],
 diff --git a/src/main.cpp b/src/main.cpp
-index ad29338..c37896c 100644
+index 7b111bc..6abd1c1 100644
 --- a/src/main.cpp
 +++ b/src/main.cpp
-@@ -23,6 +23,7 @@
+@@ -28,6 +28,7 @@
  #include "theme.h"
  #include "thumbnails.h"
  #include "translator.h"
 +#include "vimkeys.h"
  #include "windows.h"
  
- // Accepts a path, a file:// URI (how launchers and xdg-open pass folders),
-@@ -43,6 +44,9 @@ static QString startPath(const QStringList &args, QString *select) {
-     return QDir::homePath();
+ static constexpr const char *kPreviewSynopsis =
+@@ -150,6 +151,9 @@ static PreQtArgs parsePreQtArgs(int argc, char *argv[]) {
+     return result;
  }
  
 +// One for the process: every window's keys go through it.
@@ -128,16 +102,16 @@ index ad29338..c37896c 100644
  static void setUp(QGuiApplication &app) {
      app.setApplicationName("folio");
      // Settings (the chosen view) go to ~/.config/folio/folio.conf.
-@@ -53,6 +57,8 @@ static void setUp(QGuiApplication &app) {
-     qmlRegisterType<FolderModel>("Folio", 1, 0, "FolderModel");
+@@ -161,6 +165,8 @@ static void setUp(QGuiApplication &app) {
      qmlRegisterType<DragPicture>("Folio", 1, 0, "DragPicture");
      qmlRegisterType<KineticScroll>("Folio", 1, 0, "KineticScroll");
+     qmlRegisterType<HeldDrag>("Folio", 1, 0, "HeldDrag");
 +    vimKeys = new VimKeys(&app);
 +    app.installEventFilter(vimKeys);
  }
  
- // `folio preview [--hidden] [--sort name|kind|modified|oldest|size] [--follow] FILE`:
-@@ -142,6 +148,7 @@ struct Session {
+ // `folio preview [--hidden] [--folders-first] [--sort name|kind|modified|oldest|size] [--follow] FILE`:
+@@ -291,6 +297,7 @@ struct Session {
          engine.rootContext()->setContextProperty("theme", &theme);
          engine.rootContext()->setContextProperty("places", &places);
          engine.rootContext()->setContextProperty("plugins", &plugins);

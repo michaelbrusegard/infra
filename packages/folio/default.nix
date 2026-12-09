@@ -17,18 +17,18 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "folio";
-  version = "0.7.6";
+  version = "0.8.6";
 
   # The release tarball rather than fetchFromGitHub, so update-release.sh can
   # pin it with a plain file hash.
   src = fetchurl {
     url = "https://github.com/omacom/folio/archive/refs/tags/v${finalAttrs.version}.tar.gz";
-    hash = "sha256-aX42aGpjzzsiu8VzRQ4/Byph6AcNgtoV6CF9VPnYLYY=";
+    hash = "sha256-SsANghJidP090OLl/n690BUVYQv8dtz8HB2909m+uOA=";
   };
 
   # Folio moves only with the arrows; this adds Vim's keys outside text
-  # fields (hjkl, gg, G, v, and dd, y, x, p, u for its own shortcuts), and
-  # Home and End in its views.
+  # fields (hjkl, gg, G, v, and dd, y, x, p, u for its own shortcuts). Those
+  # letters no longer start narrowing the folder as you type.
   patches = [ ./vim-keys.patch ];
 
   nativeBuildInputs = [
