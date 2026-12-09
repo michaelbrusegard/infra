@@ -34,18 +34,18 @@ let
   artifacts = {
     x86_64-linux = {
       arch = "x86_64";
-      hash = "sha256-gQltL2X9QzUlQMNRvKFbsHEqKm+e+kyV6f/yXLl7O4E=";
+      hash = "sha256-NRrYThAELgYRcCh+9TMsn9jSyKQVlkQeof77xFL08m8=";
     };
     aarch64-linux = {
       arch = "aarch64";
-      hash = "sha256-+oXo08zUXi4wPC0TWa9dxRqpPYgOObpHybBL+r2Crhk=";
+      hash = "sha256-PZ5fEGt4RKMG9rcEEHXEdRBpO2Kzr/OzfWntuZ5dJSA=";
     };
   };
   artifact = artifacts.${stdenvNoCC.hostPlatform.system};
 in
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "rustdesk";
-  version = "1.5.3";
+  version = "1.5.5";
 
   src = fetchurl {
     url = "https://github.com/rustdesk/rustdesk/releases/download/${finalAttrs.version}/rustdesk-${finalAttrs.version}-${artifact.arch}.deb";

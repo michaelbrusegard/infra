@@ -1,10 +1,10 @@
 {
   "artcraft-launcher": {
     "repo": "storytold/craft-launcher",
-    "version": "0.20.7",
-    "hash": "sha256-/ZOhreK5Ofqyp1ObXsgXT8Rsj3BJDApZPE03vb08qaY=",
-    "dmgHash": "sha256-bgxQBY6m7opNKm7AQVlYKQ4RY2/LczyKvyXMdePNjxs=",
-    "aarch64Hash": "sha256-9W8l/+jq5L25a7bPL/inYt+ugp35A+UqFslc8O5hZOY="
+    "version": "0.20.9",
+    "hash": "sha256-/miKKxgDvYW/EFdMSYUkPd/KnaU+gAkA4h87hg5rIy0=",
+    "dmgHash": "sha256-IsoGijSEwEnyabFdVcXuuKPx6mgW71DjrLMY9JQbb4k=",
+    "aarch64Hash": "sha256-EF0hCMDzseEEnlNsDBR72w4/UoTDZVOYnohzkw1J7D8="
   },
   "deckcraft": {
     "hash": "sha256-O6J2y5lLWYqiDfw9MqqjmgJd7qxZrquixVwSCwfZIMg=",
@@ -28,11 +28,11 @@
     "aarch64Hash": "sha256-SpHPKKs5MXPl/uZdt9g7NcoL96wvqdEpQhdgPRKXP84="
   },
   "filmcraft": {
-    "hash": "sha256-QCP4yGTuK/m2YxnNW25xnmbF9JuJJyCueL9iJTr4050=",
+    "hash": "sha256-iZ6ILgsJ7Lt/OQOzurxh53T7nFFwdOPwxHr7G5G5oXI=",
     "repo": "storytold/filmcraft",
-    "version": "0.21.0",
-    "cliHash": "sha256-7auynC4v8xDjT95lByg9L1a9p4QjGsSHcZwvdVv+AIU=",
-    "aarch64Hash": "sha256-TsrJXPaRYrzx1uG0dC/5cXVCVaK06td1TqwiKN8g2n4="
+    "version": "0.21.1",
+    "cliHash": "sha256-l1gMFqnsX0XKJ0j9XVnWiTF/lHpHdrF6fiNkAduHe3U=",
+    "aarch64Hash": "sha256-HUkEE2Jg3FZtxzNafX8sEBulL0Vayh5D9FwmUdwpZDI="
   },
   "gridcraft": {
     "hash": "sha256-yZC7gRaNUDgqxRlLCcuT20zTeiHM1RfBkPVVf1cjMWU=",
@@ -49,25 +49,25 @@
     "aarch64Hash": "sha256-Qahx8E8nTrBsIV+RrwHvyTtiRrA89432vVYX1zUlA2g="
   },
   "pdfcraft": {
-    "hash": "sha256-Tt49vJZct8elE5KoOM7wVR8XN7HYpLkY5tG72IN05Lw=",
+    "hash": "sha256-gihdRb2cpFCsRTEyjUW7JfGmBjzpqO8+gMp2V46khX4=",
     "repo": "storytold/pdfcraft",
-    "version": "0.23.0",
-    "cliHash": "sha256-HlICl81J3X8FD/2nzgE+6GJ73ISas09tNEdSSwdy4z4=",
-    "aarch64Hash": "sha256-6LbEj+nSZR21qjF9cykgZ7TwXuxOImF3PoFOLKWTq+Y="
+    "version": "0.23.2",
+    "cliHash": "sha256-8HGDC/4dtlEXhylhMau6CKa6RQoYcdosEP57Y3cUG/Q=",
+    "aarch64Hash": "sha256-d6feDgc4kbYLR/EUrKKSdi/NmOeLTNtOsG+nQihO9fM="
   },
   "photocraft": {
-    "hash": "sha256-Q4Ou9noHzDcK0lCm7WABUgXT5sRj+vP/Sw9nuBeMz8g=",
+    "hash": "sha256-/MrB2ksEp+hRsgWo2rPAt+X/htvqLZqU82H+7biMWXM=",
     "repo": "storytold/photocraft",
-    "version": "0.23.1",
-    "cliHash": "sha256-puzcbUrdAogWQr2goLGRtJdBGGUfLsVkHccbLD/0t1I=",
-    "aarch64Hash": "sha256-/MgcOK5ixy+p9P0ew9GDlkk7omFmJ5LWmVzDWQXOcdI="
+    "version": "0.24.4",
+    "cliHash": "sha256-HZCWxD7fheKwOdxP76Iuvjji6C6rTpcT9+oeLUt+d1E=",
+    "aarch64Hash": "sha256-htK77ervmt86yRRZuvKgCLP+DIKknDdu9rjWWoN9zcs="
   },
   "solidcraft": {
-    "hash": "sha256-bkdfcXeHCalUYJFG7WrWQEXHfKiRJKHl8o/wGB0R9JU=",
+    "hash": "sha256-F7HAq9Up+HAehmvOVKwZNRceffDmN2Np7xFN9++IbE4=",
     "repo": "tangency-labs/solidcraft",
-    "version": "0.52.0",
-    "cliHash": "sha256-AHLIfIfWNY0kbHMa0RSGDRUpGZySXjEmjzsNpnCaJa0=",
-    "aarch64Hash": "sha256-jRfQAWLlOXrKq+Id5pF7XMboy8sQXTOyQCqq/xeNJ/M="
+    "version": "0.59.0",
+    "cliHash": "",
+    "aarch64Hash": "sha256-FwLS9/hDfY4IcEheEYCkIMmVoVj6zgW7KhZD+zrh0Fk="
   },
   "soundcraft": {
     "hash": "sha256-hlwAQwX4cE/FVouUoo229s5cKAmgo840oC9iwH/az5g=",
@@ -77,17 +77,17 @@
     "aarch64Hash": "sha256-gpWczIEt63joQdNiBH8YzWcxilSzmEx662ZQjlK2qeU="
   },
   "vectorcraft": {
-    "hash": "sha256-oJBRQlL94UVJWsb8Zdb/ExHWmJmOV7pDTV0IlsPR+/o=",
+    "hash": "sha256-58MxsmYnN5KEMUS7vaWJrZXNvLecIQ/zPV4Q/zU5lfE=",
     "repo": "storytold/vectorcraft",
-    "version": "0.24.1",
-    "cliHash": "sha256-fwyCYeXIMdloHkgnL5unO/hwLb9s64T5gXfHwAf63fI=",
-    "aarch64Hash": "sha256-S5c1SJeJ0zbBykNEaJ60odSj8Lbo23+MBlnCTRBlNFU="
+    "version": "0.25.3",
+    "cliHash": "sha256-ta3liRsksnrtik+FTYoG/pXCTCAx0zSm5Xn4K9D8NjE=",
+    "aarch64Hash": "sha256-Gmhw5AxG2LoIqp+zqb9boOeugm3EMmm4pyoBP6MpKyI="
   },
   "wordcraft": {
-    "hash": "sha256-7I2MwrkgSsA9E4DOyRDe/fLohQ2T6bh9YYTq/vYZaLQ=",
+    "hash": "sha256-kAUsM7GL7fu7HHZ7GiqWIb4hCu+hOATyyliVkbZZM5o=",
     "repo": "storytold/wordcraft",
-    "version": "0.19.1",
-    "cliHash": "sha256-8Ajbfh3T+BpPm6ZdNDWO1NqOMOv5GRJYvvP3vizDLFM=",
-    "aarch64Hash": "sha256-Y9iy4CDSQQALVls4bNBbuiLQuXxIS18RwJzGMeUXSco="
+    "version": "0.20.2",
+    "cliHash": "sha256-/h6wuZehKl0hucWx2PZyVO8mNFAmyneNbxWygnk2iXc=",
+    "aarch64Hash": "sha256-zA4wRXbPxdp2q/aQc2QB8abYntzKAV/HBppKlaOCKBs="
   }
 }
