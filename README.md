@@ -173,7 +173,10 @@ Prepare these files in the repo folder (they are gitignored):
 
 - The LUKS passphrase in `./secret.key`.
 - The host SSH key in `./keys/persistent/etc/ssh/ssh_host_ed25519_key` and
-  `./keys/persistent/etc/ssh/ssh_host_ed25519_key.pub`.
+  `./keys/persistent/etc/ssh/ssh_host_ed25519_key.pub`. `--extra-files` copies
+  the folders' modes, so `keys`, `persistent`, `etc` and `ssh` must be `0755`.
+  A `0700` `/persistent` keeps D-Bus from reading the machine ID, and the
+  machine boots without a network or a login screen.
 
 Then install. If prompted for a password, it is the temporary one from above:
 
