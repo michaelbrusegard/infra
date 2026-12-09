@@ -90,10 +90,6 @@
           # see it through the firmware on a device-tree boot, so the disk
           # unlock waits for it rather than asking for the passphrase.
           "systemd.tpm2_wait=1"
-          # The RTL8159 USB Ethernet adapter on the USB-C ports hits Tx status
-          # -71 and resets until its link stops passing traffic. Keep USB 3 link
-          # power management off for it.
-          "usbcore.quirks=0bda:815a:k"
           # In passthrough the keyboard, touchpad and touchscreen read back
           # empty descriptors and never appear.
           "iommu.passthrough=0"
@@ -110,6 +106,12 @@
           "systemd.tty.term.console=dumb"
         ];
         consoleLogLevel = 3;
+
+        # Realtek's driver switches the RTL8159 USB Ethernet adapter to its
+        # vendor mode, where the link resets and stops passing traffic within
+        # minutes on the USB-C ports. Its standard CDC-NCM mode needs no driver
+        # of Realtek's.
+        blacklistedKernelModules = [ "r8152" ];
 
         initrd = {
           # The disk, keyboard and panel have to work before the disk unlocks.
