@@ -66,19 +66,14 @@
       '';
     in
     {
-      # The firmware hands Linux no device tree, so systemd-boot passes this one.
+      # The firmware hands Linux no device tree, so each boot image carries this
+      # one (secure-boot.nix).
       hardware.deviceTree.name = "qcom/x1e80100-lenovo-yoga-slim7x.dtb";
 
       boot = {
-        # Secure Boot works on this laptop under Omarchy, but nothing here has
-        # tried lanzaboote with a device tree, so it boots unsigned for now.
-        lanzaboote.enable = lib.mkForce false;
-        loader = {
-          systemd-boot.enable = lib.mkForce true;
-          # Linux reaches the EFI variables through QSEECOM, which the installer
-          # may lack. The firmware starts the fallback loader instead.
-          efi.canTouchEfiVariables = lib.mkForce false;
-        };
+        # Linux reaches the EFI variables through QSEECOM, which the installer
+        # may lack. The firmware starts the fallback loader instead.
+        loader.efi.canTouchEfiVariables = lib.mkForce false;
 
         kernelParams = [
           "quiet"
