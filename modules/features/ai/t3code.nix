@@ -211,6 +211,17 @@ in
         '';
       };
 
+      serveAtBoot = pkgs.writeShellApplication {
+        name = "t3code-serve";
+        text = ''
+          launch=$HOME/.t3/ssh-launch/boot
+          mkdir -p "$launch"
+          echo managed >"$launch/managed"
+          echo $$ >"$launch/pid"
+          exec ${t3} serve --host 127.0.0.1 --port ${toString port} "$HOME"
+        '';
+      };
+
       # T3 links to another machine only over https, loopback or Tailscale, not
       # plain http on a NetBird address (pingdotgg/t3code#26840). So each peer
       # gets an ssh forward over NetBird to its loopback port, and the link
@@ -317,6 +328,8 @@ in
 
     in
     {
+      options.local.t3code.serveAtBoot = lib.mkEnableOption "T3 Code's server from boot, for a machine used from the others";
+
       options.local.t3code.policy = lib.mkOption {
         inherit (jsonFormat) type;
         default = { };
@@ -578,6 +591,20 @@ in
                     Type = "oneshot";
                     ExecStart = lib.getExe links;
                   };
+                };
+              }
+              // lib.optionalAttrs config.local.t3code.serveAtBoot {
+                # Started as another machine's app starts it over SSH, marked
+                # managed, so the desktop app here stops it and takes over the
+                # T3 home when opened. Once the app quits it serves again.
+                t3code-serve = {
+                  Unit.Description = "Serve T3 Code until the desktop app takes over";
+                  Service = {
+                    ExecStart = lib.getExe serveAtBoot;
+                    Restart = "always";
+                    RestartSec = 30;
+                  };
+                  Install.WantedBy = [ "default.target" ];
                 };
               }
               // lib.mapAttrs' (
