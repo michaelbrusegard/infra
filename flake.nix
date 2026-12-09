@@ -98,11 +98,9 @@
       url = "github:asus-linux-drivers/asus-dialpad-driver";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    # Piccolo's kernel is built from Omarchy's recipe at this revision:
-    # 7.3.6-29 with dtbs 7.3-107, what Omarchy ran on the laptop, held until
-    # NixOS has booted on it once.
+    # Piccolo's kernel is built from Omarchy's recipe at this revision.
     omarchy-pkgs = {
-      url = "github:omacom/omarchy-pkgs/580751831018ca6f1efc0695803b2566a743d888";
+      url = "github:omacom/omarchy-pkgs";
       flake = false;
     };
     secrets = {
