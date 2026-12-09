@@ -90,6 +90,10 @@
           # see it through the firmware on a device-tree boot, so the disk
           # unlock waits for it rather than asking for the passphrase.
           "systemd.tpm2_wait=1"
+          # The RTL8159 USB Ethernet adapter on the USB-C ports hits Tx status
+          # -71 and resets until its link stops passing traffic. Keep USB 3 link
+          # power management off for it.
+          "usbcore.quirks=0bda:815a:k"
           # In passthrough the keyboard, touchpad and touchscreen read back
           # empty descriptors and never appear.
           "iommu.passthrough=0"
