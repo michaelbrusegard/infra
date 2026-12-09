@@ -35,11 +35,15 @@ Singleton {
 
     // Sync chatter from the OpenCloud client, which has no setting to turn
     // it off. It sends as "OpenCloud Desktop"; its conflicts and errors still
-    // come through.
+    // come through, except under Ardia Sync: Ardia churns those files every
+    // few seconds and keeps its own sync state, so per-file errors there are
+    // noise.
     function quiet(notification) {
         const app = notification.appName + " " + notification.desktopEntry;
         if (notification.urgency === NotificationUrgency.Critical || !/opencloud/i.test(app))
             return false;
+        if (notification.body.startsWith("»Ardia Sync/"))
+            return true;
         const text = notification.summary + " " + notification.body;
         if (/conflict|could not|error|failed|clash|\blow\b/i.test(text))
             return false;
