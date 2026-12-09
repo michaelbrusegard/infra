@@ -33,15 +33,22 @@
           }
           export -f evaluate_host
 
+          # The VM tests boot about a dozen VMs between them, which together
+          # starve the machine until the router tests' boots time out. Their
+          # VMs are built with the other checks, and the tests then run one at
+          # a time.
           build_checks() {
-            local checks
-            checks=$(nix eval "''${nix_arguments[@]}" --json ".#checks.${system}" --apply builtins.attrNames |
-              jq -r '.[] | ".#checks.${system}.\(.)"')
-            if [[ -z $checks ]]; then
+            local checks test
+            checks=$(nix eval "''${nix_arguments[@]}" --json ".#checks.${system}" --apply 'cs: builtins.mapAttrs (_: c: c ? driver) cs')
+            if [[ $checks == '{}' ]]; then
               echo "No flake checks are defined for ${system}." >"$logs/checks"
               return 1
             fi
-            xargs nix build "''${nix_arguments[@]}" --no-link --print-build-logs <<<"$checks" >"$logs/checks" 2>&1
+            jq -r 'to_entries[] | ".#checks.${system}.\(.key)\(if .value then ".driver" else "" end)"' <<<"$checks" |
+              xargs nix build "''${nix_arguments[@]}" --no-link --print-build-logs >"$logs/checks" 2>&1 || return 1
+            for test in $(jq -r 'to_entries[] | select(.value) | ".#checks.${system}.\(.key)"' <<<"$checks"); do
+              nix build "''${nix_arguments[@]}" --no-link --print-build-logs "$test" >>"$logs/checks" 2>&1 || return 1
+            done
           }
 
           build_checks &
@@ -57,7 +64,7 @@
           else
             echo "FAIL  flake checks"
             {
-              grep -m 20 -E 'ERROR|error: (Cannot build|builder)' "$logs/checks" || true
+              grep -v -E '^\S+> ' "$logs/checks" | grep -m 20 -E 'ERROR|error: (Cannot build|builder)' || true
               echo "..."
               tail -n 40 "$logs/checks"
             } | sed 's/^/      /'

@@ -24,6 +24,7 @@ from pathlib import Path
 
 LOCK = Path("flake.lock")
 ERROR_LINES = 4
+STREAMED = re.compile(r"^[\w.+-]+> ")
 HELD_BACK = 2
 
 
@@ -58,11 +59,13 @@ def root_cause(output):
     """Pick the lines of a failed build or check that say what went wrong.
 
     A builder's own ERROR line names the cause; nix's "Cannot build" lines
-    only repeat it for every derivation downstream.
+    only repeat it for every derivation downstream. Lines a build streams as
+    "name> ..." are left out: a VM test logs its guests' errors whether it
+    passes or not.
     """
     lines = [line.strip() for line in output.splitlines() if line.strip()]
     lines = [line for line in lines if "(ignored)" not in line]
-    stated = [line for line in lines if "ERROR" in line]
+    stated = [line for line in lines if "ERROR" in line and not STREAMED.match(line)]
     if stated:
         return " | ".join(stated[:ERROR_LINES])
     unbuildable = [line for line in lines if line.startswith("error: Cannot build")]
@@ -71,7 +74,9 @@ def root_cause(output):
         name = derivation.group(1) if derivation else "a derivation"
         log = [line.lstrip("> ") for line in lines if line.startswith(">")]
         errors = [line for line in log if "error" in line.lower()]
-        return " | ".join([f"{name} does not build", *dict.fromkeys(errors[-2:])])
+        return " | ".join(
+            [f"{name} does not build", *dict.fromkeys(errors[-2:] + log[-1:])]
+        )
     for marker in ("FAIL", "error:"):
         matching = [line for line in lines if marker in line]
         if matching:

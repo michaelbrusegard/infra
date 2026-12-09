@@ -232,6 +232,22 @@ class MessageTest(unittest.TestCase):
             "error: could not compile `whiskers` (lib)",
         )
 
+    def test_root_cause_ignores_errors_a_build_streams(self):
+        output = (
+            "vm-test-run-cortado-network> cortado # blocky: ERROR bootstrap: resolve error\n"
+            "error: Cannot build '/nix/store/abc-keyboard-tests.drv'.\n"
+            "       Reason: builder failed with exit code 1.\n"
+            "       Last 25 log lines:\n"
+            "       > BrokenPipeError: [Errno 32] Broken pipe\n"
+            "       > keyboard.json has to enable the nkro feature\n"
+        )
+        self.assertEqual(
+            update_inputs.root_cause(output),
+            "keyboard-tests does not build | "
+            "BrokenPipeError: [Errno 32] Broken pipe | "
+            "keyboard.json has to enable the nkro feature",
+        )
+
     def test_root_cause_skips_ignored_errors(self):
         output = "error (ignored): cache miss\nerror: attribute 'x' missing\n"
         self.assertEqual(
