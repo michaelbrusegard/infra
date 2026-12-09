@@ -75,6 +75,12 @@
         # Accept router advertisements on WAN even with forwarding enabled
         # (normally forwarding disables RA acceptance; value 2 overrides that)
         "net.ipv6.conf.${wanInterface}.accept_ra" = 2;
+        # Every k3s node announces the service VIPs, so the router spreads
+        # connections across them. The default IPv6 hash includes the flow
+        # label, which a client's TCP stack changes after a retransmit
+        # timeout; the connection then lands on another node and is reset.
+        # Hash on addresses and ports so a connection stays on one node.
+        "net.ipv6.fib_multipath_hash_policy" = 1;
       };
 
       networking = {
