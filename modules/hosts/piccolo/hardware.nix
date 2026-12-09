@@ -254,6 +254,12 @@
           AllowSuspendThenHibernate = false;
         };
 
+        # After the initrd unlocks the disk with the TPM, the SRK setup's first
+        # command, sent as the audio DSP boots, never completes: the SPSS driver
+        # waits out its 120 s and leaves the TPM unusable until reboot. Nothing
+        # here needs the SRK; the initrd keeps its TPM for the unlock.
+        tpm2.enable = false;
+
         # The Snapdragon watchdog counts to 32 seconds at most, so systemd's
         # ten minutes at shutdown are refused and the watchdog stays off anyway.
         settings.Manager.RebootWatchdogSec = "off";
