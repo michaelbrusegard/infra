@@ -164,18 +164,19 @@ in
     }:
     let
       hyprland = config.programs.hyprland.package;
+      systemdCat = lib.getExe' config.systemd.package "systemd-cat";
+
+      # greetd puts tty1 in text mode and hands it to the greeter and to the
+      # session as their output, so the console shows until the compositor
+      # draws. Their output goes to the journal to keep it empty.
+      session = pkgs.writeShellScript "hyprland-session" ''
+        exec ${systemdCat} --identifier=uwsm ${lib.getExe config.programs.uwsm.package} start -e -D Hyprland hyprland.desktop
+      '';
       shellDir = mkShellDir {
         inherit pkgs lib;
         user = builtins.head users;
         host = config.networking.hostName;
-        session = [
-          (lib.getExe config.programs.uwsm.package)
-          "start"
-          "-e"
-          "-D"
-          "Hyprland"
-          "hyprland.desktop"
-        ];
+        session = [ (toString session) ];
       };
       cacheDir = "/var/cache/desktop-shell-greeter";
 
@@ -204,10 +205,12 @@ in
           hl.exec_cmd([[${lib.getExe pkgs.quickshell} -p ${shellDir}/greeter.qml; ${hyprland}/bin/hyprctl dispatch 'hl.dsp.exit()']])
         end)
       '';
+      # The cursor stays hidden on tty1 for the session that follows as well.
       greeter = pkgs.writeShellScript "desktop-shell-greeter" ''
+        printf '\e[?25l'
         export XDG_CACHE_HOME=${cacheDir}
         export XDG_STATE_HOME=${cacheDir}/state
-        exec ${hyprland}/bin/Hyprland --config ${greeterConfig}
+        exec ${systemdCat} --identifier=desktop-shell-greeter ${hyprland}/bin/Hyprland --config ${greeterConfig}
       '';
     in
     {
@@ -227,6 +230,9 @@ in
           enable = true;
           settings.default_session.command = toString greeter;
         };
+        # Type=idle holds the greeter back until the boot jobs finish, up to
+        # five seconds after Plymouth has left the console on screen.
+        systemd.services.greetd.serviceConfig.Type = lib.mkForce "simple";
 
         systemd.tmpfiles.settings.desktop-shell-greeter.${cacheDir}.d = {
           user = "greeter";
