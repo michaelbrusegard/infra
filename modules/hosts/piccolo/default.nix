@@ -20,10 +20,15 @@
       home-manager.sharedModules = [
         {
           local.fleet.enable = true;
+          local.t3code.serveAtBoot = true;
           # The OpenCloud client stays installed but only syncs when opened.
           xdg.autostart.entries = lib.mkForce [ ];
         }
       ];
+
+      # Mostly used from the other machines, so T3 Code serves from boot
+      # without a login.
+      users.users.michaelbrusegard.linger = true;
 
       system.stateVersion = "26.05";
     };
