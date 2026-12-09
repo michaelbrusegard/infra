@@ -66,8 +66,9 @@
     "hash": "sha256-F7HAq9Up+HAehmvOVKwZNRceffDmN2Np7xFN9++IbE4=",
     "repo": "tangency-labs/solidcraft",
     "version": "0.59.0",
-    "cliHash": "",
-    "aarch64Hash": "sha256-FwLS9/hDfY4IcEheEYCkIMmVoVj6zgW7KhZD+zrh0Fk="
+    "cliHash": "sha256-tt5CqH222qPhsTQ7gyQkNh9zWuz3FjJ3h2UP7q2EiZA=",
+    "aarch64Hash": "sha256-FwLS9/hDfY4IcEheEYCkIMmVoVj6zgW7KhZD+zrh0Fk=",
+    "cliPlatform": "aarch64"
   },
   "soundcraft": {
     "hash": "sha256-hlwAQwX4cE/FVouUoo229s5cKAmgo840oC9iwH/az5g=",

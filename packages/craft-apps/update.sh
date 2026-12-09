@@ -33,13 +33,19 @@ for name in $(jq -r 'keys[]' sources.json); do
     macFile="$name-$version-macos-universal.dmg"
   else
     mac=cliHash
-    macFile="$name-cli-$version-macos-universal.zip"
+    # Some releases ship only per-architecture macOS CLIs; the Macs here are
+    # Apple Silicon.
+    platform=universal
+    grep -q " $name-cli-$version-macos-universal.zip$" <<<"$sums" || platform=aarch64
+    macFile="$name-cli-$version-macos-$platform.zip"
   fi
   jq --arg name "$name" --arg version "$version" --arg mac "$mac" \
     --arg hash "$(sri "$sums" "$name-$version-linux-x86_64.tar.gz")" \
     --arg aarch64Hash "$(sri "$sums" "$name-$version-linux-aarch64.tar.gz")" \
     --arg macHash "$(sri "$sums" "$macFile")" \
-    '.[$name] |= (.version = $version | .hash = $hash | .aarch64Hash = $aarch64Hash | .[$mac] = $macHash)' "$updated" >"$updated.next"
+    --arg platform "${platform:-}" \
+    '.[$name] |= (.version = $version | .hash = $hash | .aarch64Hash = $aarch64Hash | .[$mac] = $macHash
+      | if $mac == "cliHash" then .cliPlatform = $platform else . end)' "$updated" >"$updated.next"
   mv "$updated.next" "$updated"
 done
 

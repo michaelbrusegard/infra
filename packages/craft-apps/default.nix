@@ -86,6 +86,7 @@ let
       repo,
       version,
       cliHash,
+      cliPlatform ? "universal",
       ...
     }:
     lib.nameValuePair "${app}-cli" (
@@ -94,7 +95,7 @@ let
         inherit version;
 
         src = pkgs.fetchurl {
-          url = release repo version "${app}-cli-${version}-macos-universal.zip";
+          url = release repo version "${app}-cli-${version}-macos-${cliPlatform}.zip";
           hash = cliHash;
         };
 
