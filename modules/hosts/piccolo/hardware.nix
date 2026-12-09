@@ -206,6 +206,16 @@
       };
 
       services = {
+        # The built-in keyboard reports its bottom row by PC position: Ctrl, Fn,
+        # Win, Alt, AltGr and Copilot in place of the right Ctrl. Kanata expects
+        # Mac meaning, as the QMK boards send, so swap Win and Alt and make
+        # AltGr the right Cmd: Control, Option, Cmd. Fn never reaches Linux.
+        udev.extraHwdb = ''
+          evdev:input:b0018v048Dp8987*
+           KEYBOARD_KEY_700e2=leftmeta
+           KEYBOARD_KEY_700e3=leftalt
+           KEYBOARD_KEY_700e6=rightmeta
+        '';
         power-profiles-daemon.enable = true;
         upower = {
           enable = true;
