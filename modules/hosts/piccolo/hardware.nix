@@ -19,6 +19,10 @@
           adsp=0
           cdsp=0
           shopt -s nullglob
+          # The compute DSP cannot start without its device tree blob, which
+          # linux-firmware only ships from 20261124 on.
+          cdspBlob=(/run/current-system/firmware/qcom/x1e80100/LENOVO/83ED/cdsp_dtbs.elf*)
+          ((''${#cdspBlob[@]})) || cdsp=1
           for _ in $(seq 30); do
             for state in /sys/class/remoteproc/remoteproc*/state; do
               remoteproc=''${state%/state}
@@ -251,9 +255,10 @@
         services.piccolo-dsps = {
           description = "Start the audio and compute DSPs";
           wantedBy = [ "multi-user.target" ];
+          # Started rather than waited for: the retries ran 31 s, and the login
+          # sat on a black screen until multi-user.target was reached.
           serviceConfig = {
-            Type = "oneshot";
-            RemainAfterExit = true;
+            Type = "exec";
             ExecStart = lib.getExe startDsps;
           };
         };
