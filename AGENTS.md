@@ -55,6 +55,13 @@ the desktop without a login screen. When a change makes Home Manager manage a
 file a program also writes, build the home activation package and run its
 `activate` with `DRY_RUN=1` on a machine that has the real home folder.
 
+Nix evaluates the pushed `secrets` input, not the `../infra-secrets` checkout
+beside this one. To check an unpushed secrets change, pass
+`--override-input secrets ../infra-secrets` to any of these commands, such as
+`nix run .#verify -- --override-input secrets ../infra-secrets`. New secrets
+files must be staged first. Bump `flake.lock` only after the secrets change is
+pushed.
+
 `diff-hosts` prints values from host closures, which can include secrets. Pass
 `--names-only` anywhere the output is published.
 
