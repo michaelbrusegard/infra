@@ -19,8 +19,8 @@ stdenv.mkDerivation (finalAttrs: {
   pname = "folio";
   version = "0.8.6";
 
-  # The release tarball rather than fetchFromGitHub, so update-release.sh can
-  # pin it with a plain file hash.
+  # Bumped by hand rather than by the daily update: most releases move the
+  # code the Vim keys patch touches, and the patch has to be rebased with them.
   src = fetchurl {
     url = "https://github.com/omacom/folio/archive/refs/tags/v${finalAttrs.version}.tar.gz";
     hash = "sha256-SsANghJidP090OLl/n690BUVYQv8dtz8HB2909m+uOA=";

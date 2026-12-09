@@ -81,15 +81,13 @@ jobs:
             "arch = \"x86_64\";=$release/bulwarkmail/desktop/releases/download/v{version}/Bulwark-{version}-x86_64.AppImage" \
             "arch = \"arm64\";=$release/bulwarkmail/desktop/releases/download/v{version}/Bulwark-{version}-arm64.AppImage" \
             "universal.zip=$release/bulwarkmail/desktop/releases/download/v{version}/Bulwark-{version}-universal.zip"
-          packages/update-release.sh packages/folio/default.nix omacom/folio \
-            "omacom/folio/archive=$release/omacom/folio/archive/refs/tags/v{version}.tar.gz"
       - name: Build what moved
         if: env.LANE == 'daily'
         run: |
           git diff --quiet && exit 0
           {
             jq -r 'keys[] | select(. != "artcraft-launcher")' packages/craft-apps/sources.json
-            printf '%s\n' craft-ai-mcp vite-plus ardia rustdesk-flutter bulwark-desktop tasks-org folio
+            printf '%s\n' craft-ai-mcp vite-plus ardia rustdesk-flutter bulwark-desktop tasks-org
           } | sed 's|^|.#packages.x86_64-linux.|' | xargs nix build --no-link
           printf '%s\n' claude-code codex opencode pi-coding-agent antigravity-cli t3code |
             sed 's|^|.#nixosConfigurations.forte.pkgs.|' | xargs nix build --no-link
