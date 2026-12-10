@@ -25,6 +25,12 @@ Do not push, deploy, merge, close, delete, send messages, or create external
 artifacts unless Michael authorized that action. A `full-send` or `full-stop`
 request authorizes what those skills list, and nothing beyond it.
 
+In Slack, every write needs that authorization, not only sending: reacting,
+editing, deleting, scheduling, uploading, marking read, and `--broadcast`. A
+request to draft is not a request to send; give Michael the text. `@here`,
+`@channel`, `@everyone` and usergroup mentions need him to confirm that exact
+notification.
+
 ## Delegation and models
 
 Match ceremony to the task. Delegate for breadth or adversarial review, not for

@@ -13,6 +13,8 @@
       # which NixOS cannot resolve outside a dev shell.
       skillsDir = pkgs.runCommand "agent-skills" { buildInputs = [ pkgs.python3 ]; } ''
         cp -r ${./skills} "$out"
+        chmod u+w "$out"
+        cp -r ${pkgs.slack-cli}/share/slack-cli/skills/slack "$out/slack"
         chmod -R u+w "$out"
         patchShebangs "$out"
       '';
@@ -20,15 +22,21 @@
       # reads only its own directory. Link skills one by one to leave room for
       # unmanaged ones, and avoid the modules' skills options, which read the
       # store at eval time.
+      skillNames =
+        lib.attrNames (lib.filterAttrs (_: type: type == "directory") (builtins.readDir ./skills))
+        ++ [ "slack" ];
       skillFilesIn =
         directory: recursive:
-        lib.mapAttrs' (
-          name: _:
-          lib.nameValuePair "${directory}/${name}" {
-            source = "${skillsDir}/${name}";
-            inherit recursive;
-          }
-        ) (lib.filterAttrs (_: type: type == "directory") (builtins.readDir ./skills));
+        lib.listToAttrs (
+          map (
+            name:
+            lib.nameValuePair "${directory}/${name}" {
+              source = "${skillsDir}/${name}";
+              inherit recursive;
+            }
+          ) skillNames
+        );
+      # Not AGENTS.md: agents would also load that as rules for editing this folder.
       agentInstructions = ./instructions.md;
       cliproxy = {
         baseUrl = "https://ai.asgard.michaelbrusegard.com";
