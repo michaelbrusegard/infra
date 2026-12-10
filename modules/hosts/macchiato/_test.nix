@@ -331,7 +331,17 @@ pkgs.testers.runNixOSTest {
     native = "IPv6 egress is routed without NAT66"
 
     with subtest("br_clients"):
-        check(client, [
+        # networking.nat masquerades IPv4 to its forward targets from inside, so
+        # the target sees the router on the server network rather than the client.
+        hairpin = []
+        for rule, proto, port, target4, target6 in forwards:
+            if rule != "publicPortForwards":
+                continue
+            hairpin += [
+                allow(f"wan-hairpin to {target4}", proto, wan4, port, local=target4, peers=["10.0.187.1"]),
+                allow(f"wan-hairpin to {target6}", proto, wan6, port, local=target6, peers=addresses(client, "uplink", 6)),
+            ]
+        check(client, hairpin + [
             allow(masquerade, "tcp", "198.51.100.1", 7000, peers=[wan4]),
             allow(native, "tcp", internet6, 7000, peers=addresses(client, "uplink", 6)),
             allow('iifname "br_clients" oifname "br_servers" accept', "tcp", server4, 7000, peers=[client4]),
@@ -366,6 +376,8 @@ pkgs.testers.runNixOSTest {
                 deny(isolated, "tcp", server4, 7000),
                 deny(isolated, "tcp", vip4, 443),
                 deny(isolated, "tcp", vip6, 443),
+                deny(f"{zone}: the WAN hairpin is for br_clients only", "tcp", wan4, 443),
+                deny(f"{zone}: the WAN hairpin is for br_clients only", "tcp", wan6, 443),
                 deny(isolated, "tcp", other4, 7000),
                 allow(f"firewall.interfaces.{zone} allows DNS", "tcp", gateway, 53),
                 deny(f"firewall.interfaces.{zone} allows only DNS and DHCP", "tcp", gateway, 4000),

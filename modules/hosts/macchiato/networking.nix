@@ -66,8 +66,12 @@
         inherit (forward) proto;
         sourcePort = forward.port;
       };
-      mkIPv6Forward =
-        forward: "${forward.proto} . ${toString forward.port} : ${forward.ipv6} . ${toString forward.port}";
+      forwardMap =
+        family:
+        lib.concatMapStringsSep ", " (
+          forward:
+          "${forward.proto} . ${toString forward.port} : ${forward.${family}} . ${toString forward.port}"
+        ) publicPortForwards;
     in
     {
       boot.kernel.sysctl = {
@@ -237,13 +241,31 @@
             chain prerouting {
               type nat hook prerouting priority dstnat; policy accept;
 
-              iifname "${wanInterface}" meta l4proto { tcp, udp } dnat meta l4proto . th dport map { ${
-                lib.concatMapStringsSep ", " mkIPv6Forward publicPortForwards
-              } }
+              iifname "${wanInterface}" meta l4proto { tcp, udp } dnat meta l4proto . th dport map { ${forwardMap "ipv6"} }
 
               # Address-only DNAT preserves the original relay port. nftables does
               # not support mapping one anonymous port range to another.
               iifname "${wanInterface}" ${turnRelayForward.proto} dport ${turnRelayForward.ports} dnat to ${turnRelayForward.ipv6}
+            }
+          '';
+        };
+
+        # Clients that resolve a published name publicly reach the WAN addresses
+        # from inside. NetBird's bootstrap DNS does this for its control plane,
+        # and without a hairpin its Signal stream never reconnects. Replies from
+        # the cluster come back through the router, so IPv6 needs no source NAT;
+        # IPv4 is masqueraded by networking.nat's port forward loopback rule.
+        # The internal router addresses are excluded so the services listening
+        # on them keep their ports, and the relay range is left out because it
+        # covers the router's own NetBird port.
+        nftables.tables."wan-hairpin" = {
+          family = "inet";
+          content = ''
+            chain prerouting {
+              type nat hook prerouting priority dstnat; policy accept;
+
+              iifname "br_clients" fib daddr type local ip daddr != { 10.0.0.0/8, 100.64.0.0/10 } meta l4proto { tcp, udp } dnat ip to meta l4proto . th dport map { ${forwardMap "ipv4"} }
+              iifname "br_clients" fib daddr type local ip6 daddr != { fc00::/7, fe80::/10 } meta l4proto { tcp, udp } dnat ip6 to meta l4proto . th dport map { ${forwardMap "ipv6"} }
             }
           '';
         };
