@@ -7,6 +7,7 @@ in
   inherit (inputs.llm-agents.packages.${system}) antigravity-cli claude-code codex;
   opencode = inputs.llm-agents.packages.${system}.opencode2;
   pi-coding-agent = inputs.llm-agents.packages.${system}.pi;
+  slack-cli = inputs.slack-cli.packages.${system}.default;
   t3code = prev.callPackage ../packages/t3code {
     # The flake builds no ARM Linux package; ../packages/t3code/unwrapped.nix does.
     unwrapped =

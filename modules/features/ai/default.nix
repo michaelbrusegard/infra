@@ -338,7 +338,7 @@
       home = {
         packages = [
           (direnvWrapped pkgs.pi-coding-agent "pi")
-          pkgs.slack-cli
+          (pkgs.slack-cli.override { tokenFile = config.secrets.keys.slackTokenFile; })
         ];
 
         file = {

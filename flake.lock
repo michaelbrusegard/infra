@@ -1149,6 +1149,7 @@
         "nixpkgs-unstable": "nixpkgs-unstable",
         "omarchy-pkgs": "omarchy-pkgs",
         "secrets": "secrets",
+        "slack-cli": "slack-cli",
         "sops-nix": "sops-nix",
         "t3code": "t3code",
         "treefmt-nix": "treefmt-nix"
@@ -1193,6 +1194,29 @@
       "original": {
         "type": "git",
         "url": "ssh://git@github.com/michaelbrusegard/infra-secrets.git"
+      }
+    },
+    "slack-cli": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "treefmt-nix": [
+          "treefmt-nix"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796945972,
+        "narHash": "sha256-bjYpR9OoC/BBqg5UKabOaqguX/xLtMLkf6wbifDGY5Y=",
+        "owner": "michaelbrusegard",
+        "repo": "slack-cli",
+        "rev": "0190b7d229f2c63e336ae16a634b65619465740f",
+        "type": "github"
+      },
+      "original": {
+        "owner": "michaelbrusegard",
+        "repo": "slack-cli",
+        "type": "github"
       }
     },
     "sops-nix": {
