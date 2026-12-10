@@ -8,10 +8,10 @@
 }:
 let
   pname = "ardia";
-  version = "0.2.51-nightly.4";
+  version = "0.2.51-nightly.5";
   src = fetchurl {
     url = "https://github.com/ardia-browser/ardia/releases/download/v${version}/Ardia-${version}-linux-x64.AppImage";
-    hash = "sha256-0cdjzNBnC9gEazYQj9niP6lsg85cdq8prdltn/uFbuA=";
+    hash = "sha256-dpKlznhfvoKmXmUstOsBchvUJdfblm1ppM0Yk36U0Pk=";
   };
   contents = appimageTools.extract { inherit pname version src; };
   policyDir = writeTextDir "managed/nix.json" (builtins.toJSON policies);
