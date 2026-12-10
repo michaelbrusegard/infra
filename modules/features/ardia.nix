@@ -27,6 +27,10 @@ in
 
       # Chrome Web Store IDs.
       extensions = {
+        # Stands in for Ardia's built-in uBlock Origin, which 0.2.51-nightly.4
+        # no longer loads on Linux. The store stopped serving the full uBlock.
+        # TODO: https://github.com/ardia-browser/ardia/issues/8024
+        ublock-origin-lite = "ddkjiahejlhfcafbddmgiahcphecmpfh";
         bitwarden = "nngceckbapebfimnlniiiahkandclblb";
         vimium = "dbepggeogbaibhgnhhndojpepiihcmeb";
         sponsorblock = "mnjggcdmjocbbbhaepdhchncahnbgone";
