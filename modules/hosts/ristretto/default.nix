@@ -16,7 +16,16 @@
       gaming
     ];
 
-    home-manager.sharedModules = [ { local.fleet.enable = true; } ];
+    home-manager.sharedModules = [
+      {
+        local.fleet.enable = true;
+        local.t3code.serveAtBoot = true;
+      }
+    ];
+
+    # Mostly used from the other machines, so T3 Code serves from boot
+    # without a login.
+    users.users.michaelbrusegard.linger = true;
 
     time.timeZone = "Europe/Oslo";
 
