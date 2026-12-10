@@ -462,8 +462,11 @@ in
                   # The legacy setting would override the rules above.
                   worktreeCleanup = null;
                   workflowsEnabled = true;
+                  # A locked provider instance also locks its usage consent,
+                  # so the app's Allow cannot grant it.
                   "providerInstances.claudeAgent" = {
                     driver = "claudeAgent";
+                    usageAccess = "allowed";
                     config.customModels = claudeCustomModels;
                   };
                 }
@@ -474,6 +477,7 @@ in
                       lib.nameValuePair "providerInstances.${driver}" (locked {
                         inherit driver displayName;
                         enabled = true;
+                        usageAccess = "allowed";
                       })
                     )
                     {
