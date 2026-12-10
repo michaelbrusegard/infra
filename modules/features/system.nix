@@ -5,6 +5,9 @@
       users,
       ...
     }:
+    let
+      pictures = "${config.users.users.${config.system.primaryUser}.home}/Pictures";
+    in
     {
       system = {
         primaryUser = builtins.head users;
@@ -127,7 +130,7 @@
           screencapture = {
             disable-shadow = true;
             include-date = true;
-            location = "${config.users.users.${config.system.primaryUser}.home}/Pictures";
+            location = pictures;
             show-thumbnail = false;
             type = "png";
           };
@@ -179,6 +182,12 @@
           };
           CustomUserPreferences = {
             "com.android.Emulator"."set.alwaysOnTop" = true;
+            # The capture toolbar's own save location, which beats
+            # screencapture.location and outlives a change to it.
+            "com.apple.screencapture" = {
+              location-screenshot = pictures;
+              location-screenrecording = pictures;
+            };
             "com.apple.symbolichotkeys" = {
               AppleSymbolicHotKeys = {
                 "64" = {
