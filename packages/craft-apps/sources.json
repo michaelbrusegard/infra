@@ -56,19 +56,19 @@
     "aarch64Hash": "sha256-d6feDgc4kbYLR/EUrKKSdi/NmOeLTNtOsG+nQihO9fM="
   },
   "photocraft": {
-    "hash": "sha256-t2l/nto/1A6vg08y7qDiSaDQFh4OUHro177ka9fceBU=",
+    "hash": "sha256-tP4llN8UgaPCQ0js+qsmEehZT3Vzc7cJdfWAJjWieFk=",
     "repo": "storytold/photocraft",
-    "version": "0.24.5",
-    "cliHash": "sha256-Tr/HP9YL39tEvGhaHyViX/QZ70h52mIaLFuoAuri6ps=",
-    "aarch64Hash": "sha256-FHUIU1AhGxAuD/JTDTb8QA31gVgTBN1BrLk2ag3gdb8=",
+    "version": "0.24.6",
+    "cliHash": "sha256-VVDv7q5siZh0beZ4FqWtXTUKCsnbIEVvbadzgQ+/Uwo=",
+    "aarch64Hash": "sha256-MpCZze4gqLt5ONgOgM8dGcC3C+G6NZ1lOq61mLrUTn8=",
     "cliPlatform": "universal"
   },
   "solidcraft": {
-    "hash": "sha256-yxYcm014zJtlS8xqZOakD4DdaEBqaYBJKHOet/UAzoM=",
+    "hash": "sha256-+q2IYN6XvQKD+el4QzMON2RwyG1qeb7QlLB1F28RpPE=",
     "repo": "tangency-labs/solidcraft",
-    "version": "0.60.2",
-    "cliHash": "sha256-t4E9ZUdXxU8DqdTWn+cndRL8heFUvdaqtOBSQY4Mwvk=",
-    "aarch64Hash": "sha256-Q8LQHE9VFWYtmVJGdG4OEtHGG3Kl4Uj8PfVzjmFISBE=",
+    "version": "0.61.0",
+    "cliHash": "sha256-h9cA/P4RTOdrrqVEkZJKjqzXJCUaitmCIexc/o05Y+g=",
+    "aarch64Hash": "sha256-lvUWP8/PaqKMMjX+BoHtYr1mZDsKLnPE/QWgxmiSBbs=",
     "cliPlatform": "aarch64"
   },
   "soundcraft": {
