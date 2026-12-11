@@ -9,12 +9,13 @@
       ...
     }:
     let
+      slackCli = pkgs.slack-cli.override { tokenFile = config.secrets.keys.slackTokenFile; };
       # Skill scripts such as babysit-pr's pr-wait use `#!/usr/bin/env python3`,
       # which NixOS cannot resolve outside a dev shell.
       skillsDir = pkgs.runCommand "agent-skills" { buildInputs = [ pkgs.python3 ]; } ''
         cp -r ${./skills} "$out"
         chmod u+w "$out"
-        cp -r ${pkgs.slack-cli}/share/slack-cli/skills/slack "$out/slack"
+        cp -r ${slackCli}/share/slack-cli/skills/slack "$out/slack"
         chmod -R u+w "$out"
         patchShebangs "$out"
       '';
@@ -346,7 +347,7 @@
       home = {
         packages = [
           (direnvWrapped pkgs.pi-coding-agent "pi")
-          (pkgs.slack-cli.override { tokenFile = config.secrets.keys.slackTokenFile; })
+          slackCli
         ];
 
         file = {
