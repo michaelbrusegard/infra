@@ -47,9 +47,9 @@
         apiKey = "netbird";
       };
       # Pi 1.5.2's catalog predates GPT-6.2. These mirror its built-in OpenAI
-      # GPT-6.1 Sol entry with OpenAI's published 6.2 prices; drop them once Pi
+      # GPT-6.1 Sol entry with OpenAI's published prices; drop them once Pi
       # ships the models itself.
-      piOpenAIGpt62 =
+      piOpenAIGpt =
         {
           id,
           name,
@@ -99,7 +99,7 @@
           )
           {
             openai.models = [
-              (piOpenAIGpt62 {
+              (piOpenAIGpt {
                 id = "gpt-6.2-sol";
                 name = "GPT-6.2 Sol";
                 cost = {
@@ -118,7 +118,26 @@
                   ];
                 };
               })
-              (piOpenAIGpt62 {
+              (piOpenAIGpt {
+                id = "gpt-6.3-astra";
+                name = "GPT-6.3 Astra";
+                cost = {
+                  input = 8;
+                  output = 40;
+                  cacheRead = 0.4;
+                  cacheWrite = 10;
+                  tiers = [
+                    {
+                      inputTokensAbove = 272000;
+                      input = 16;
+                      output = 60;
+                      cacheRead = 0.8;
+                      cacheWrite = 20;
+                    }
+                  ];
+                };
+              })
+              (piOpenAIGpt {
                 id = "gpt-6.2-astra";
                 name = "GPT-6.2 Astra";
                 cost = {
@@ -153,6 +172,10 @@
         {
           model = "gpt-6-luna";
           label = "GPT-6 Luna";
+        }
+        {
+          model = "gpt-6.3-astra";
+          label = "GPT-6.3 Astra";
         }
         {
           model = "gpt-6.2-astra";
