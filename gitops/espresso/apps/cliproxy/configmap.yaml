@@ -19,16 +19,30 @@ data:
           - name: claude-mythos-5-1
             display-name: Claude Mythos 5.1
       # The personal org that receives the Max plan's monthly API credits.
-      # Ranks below the subscriptions, like the OpenAI key.
+      # Ranks below the subscriptions, like the OpenAI credits key.
       - api-key: __ANTHROPIC_API_KEY__
         priority: -1
-    # Paid per token, so it ranks below the subscriptions (priority 0) and
-    # only serves requests while every ChatGPT account is out of quota.
+    # Both keys rank below the subscriptions (priority 0) and only serve
+    # requests while every ChatGPT account is out of quota.
     codex-api-key:
-      - api-key: __OPENAI_API_KEY__
+      # The personal org that receives the Pro plan's monthly API credits.
+      # OpenAI refuses Codex requests on it, which it recognises by the
+      # originator header, so cloaking stays off to let other clients through
+      # and a refused Codex request moves on to the paid key.
+      - api-key: __OPENAI_CREDITS_API_KEY__
         # Without it the key is sent to the ChatGPT subscription endpoint.
         base-url: https://api.openai.com/v1
         priority: -1
+        disable-codex-cloaking: true
+        request-scoped-errors:
+          - status: 400
+            match:
+              - codex_byok_restricted_by_api_credit_promo
+            action: continue
+      # Quest's key, paid per token, so it goes last.
+      - api-key: __OPENAI_API_KEY__
+        base-url: https://api.openai.com/v1
+        priority: -2
     remote-management:
       allow-remote: true
       secret-key: __MANAGEMENT_KEY__
