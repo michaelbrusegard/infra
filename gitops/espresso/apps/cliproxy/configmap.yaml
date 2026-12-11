@@ -18,9 +18,11 @@ data:
             display-name: Claude Mythos 5.2
           - name: claude-mythos-5-1
             display-name: Claude Mythos 5.1
-      # The personal org that receives the Max plan's monthly API credits.
-      # Ranks below the subscriptions, like the OpenAI credits key.
+      # The personal orgs that receive each Max plan's monthly API credits.
+      # They rank below the subscriptions, like the OpenAI credits key.
       - api-key: __ANTHROPIC_API_KEY__
+        priority: -1
+      - api-key: __ANTHROPIC_API_KEY_2__
         priority: -1
     # Both keys rank below the subscriptions (priority 0) and only serve
     # requests while every ChatGPT account is out of quota.
