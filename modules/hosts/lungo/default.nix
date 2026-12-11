@@ -34,9 +34,10 @@
       inputs.self.modules.homeManager.local-llm
       inputs.self.modules.homeManager.music-lighting
       {
-        # The 37 GB 8-bit file fits in GPU memory with room for the context.
+        # The 8-bit Qwen4 fits in GPU memory but pushes the rest of the Mac into
+        # swap while loaded; 6-bit leaves it about 10 GB more.
         local.llm.models = {
-          "qwen3.6-35b-a3b" = "Q8_0";
+          "qwen4-35b-a3b" = "UD-Q6_K_XL";
           "qwen3.8-27b" = "UD-Q4_K_XL";
         };
       }

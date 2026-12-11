@@ -25,7 +25,7 @@
         local.fleet.enable = true;
         # 4-bit, so the experts that miss the 16 GB of VRAM fit in RAM. A dense
         # model like Qwen3.8 27B does not fit and is too slow split.
-        local.llm.models."qwen3.6-35b-a3b" = "UD-Q4_K_XL";
+        local.llm.models."qwen4-35b-a3b" = "UD-Q4_K_XL";
       }
     ];
 

@@ -16,6 +16,7 @@ in
     fluxcd
     kubectl
     kubernetes-helm
+    llama-cpp
     etcd
     opencloud-desktop
     signal-desktop
