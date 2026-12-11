@@ -27,12 +27,13 @@ data:
     codex-api-key:
       # The personal org that receives the Pro plan's monthly API credits.
       # OpenAI refuses Codex requests on it, recognised by the originator
-      # header, and cloaking sends every request as Codex, so a refused
-      # request moves on to the paid key.
+      # header. Cloaking is off so clients keep their own originator, such as
+      # T3 Code's, and a refused Codex request moves on to the paid key.
       - api-key: __OPENAI_CREDITS_API_KEY__
         # Without it the key is sent to the ChatGPT subscription endpoint.
         base-url: https://api.openai.com/v1
         priority: -1
+        disable-codex-cloaking: true
         request-scoped-errors:
           - status: 400
             match:
