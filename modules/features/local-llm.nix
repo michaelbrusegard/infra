@@ -216,6 +216,15 @@
           }) models;
         };
 
+        # T3 lists Pi's models on its own; this pins the local ones in the
+        # picker on the machines that serve them.
+        local.t3code.policy.settings.favorites.value = lib.mkAfter (
+          map (id: {
+            provider = "pi";
+            model = "local/${id}";
+          }) (lib.attrNames models)
+        );
+
         programs.opencode.settings = {
           enabled_providers = [ "local" ];
           providers.local = {

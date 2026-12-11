@@ -7,6 +7,7 @@
   jq,
   perl,
   unwrapped,
+  antigravity-cli,
   claude-code,
   codex,
   opencode,
@@ -66,6 +67,7 @@ symlinkJoin {
         --set T3CODE_TELEMETRY_ENABLED false \
         --prefix PATH : ${
           lib.makeBinPath [
+            antigravity-cli
             claude-code
             codex
             opencode

@@ -347,6 +347,7 @@
 
         t3code.package = pkgs.t3code.override {
           # Preserve project environments instead of using unwrapped providers.
+          antigravity-cli = config.programs.antigravity-cli.package;
           claude-code = config.programs.claude-code.finalPackage;
           codex = config.programs.codex.package;
           opencode = config.programs.opencode.package;

@@ -482,6 +482,7 @@ in
                     )
                     {
                       antigravity = "Antigravity";
+                      codex = "Codex";
                       opencode = "OpenCode";
                       pi = "Pi";
                     }
@@ -494,20 +495,16 @@ in
                         model = "claude-opus-5-5";
                       }
                       {
-                        provider = "opencode";
-                        model = "moonshotai/kimi-k3.1-pro";
-                      }
-                      {
                         provider = "claudeAgent";
                         model = "claude-fable-5-2";
                       }
                       {
-                        provider = "codex";
-                        model = "gpt-6.2-sol";
+                        provider = "opencode";
+                        model = "moonshotai/kimi-k3.1-pro";
                       }
                       {
                         provider = "codex";
-                        model = "gpt-6.2-astra";
+                        model = "gpt-6.3-astra";
                       }
                     ];
                   };
