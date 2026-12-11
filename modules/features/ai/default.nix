@@ -3,6 +3,7 @@
     {
       pkgs,
       config,
+      osConfig,
       lib,
       isWsl,
       homePersistenceRoot ? null,
@@ -214,9 +215,23 @@
         package: executable:
         (pkgs.writeShellApplication {
           name = executable;
-          runtimeInputs = [ pkgs.direnv ];
+          # T3 Code starts agents with only PATH from the login shell and a
+          # socket on stdin. Nix's bash takes the socket for an ssh session and
+          # reads /etc/bashrc, so the bash direnv runs for .envrc would load
+          # the system environment over the session's: no ~/.local/bin or the
+          # rest of home.sessionPath, and nano for EDITOR. Load both here in
+          # login-shell order, so their guards skip them from then on. The
+          # system one resets PATH, so direnv is called by its full path.
           text = ''
-            exec direnv exec "$PWD" ${lib.getExe package} "$@"
+            if [ -z "''${__NIX_DARWIN_SET_ENVIRONMENT_DONE-}''${__NIXOS_SET_ENVIRONMENT_DONE-}" ]; then
+              set +o nounset
+              # shellcheck source=/dev/null
+              . ${osConfig.system.build.setEnvironment}
+              # shellcheck source=/dev/null
+              . ${config.home.sessionVariablesPackage}/etc/profile.d/hm-session-vars.sh
+              set -o nounset
+            fi
+            exec ${lib.getExe pkgs.direnv} exec "$PWD" ${lib.getExe package} "$@"
           '';
         }).overrideAttrs
           (_: {
