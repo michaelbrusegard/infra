@@ -112,6 +112,18 @@
           '';
         };
 
+        # Peers dial the relay's QUIC at netbird.midgard:443, but TCP 443 is
+        # Caddy's, so the relay listens elsewhere and only WAN UDP is redirected.
+        nftables.tables.netbird-relay-quic = {
+          family = "inet";
+          content = ''
+            chain prerouting {
+              type nat hook prerouting priority dstnat; policy accept;
+              iifname "${wanInterface}" udp dport 443 redirect to :${toString relayPort}
+            }
+          '';
+        };
+
         # IPv4 only. Native IPv6 is routed without NAT66.
         nat = {
           enable = true;
@@ -132,6 +144,11 @@
             netbirdInterface
           ];
           filterForward = true;
+
+          # Only QUIC that the relay redirect below rewrote, never the port itself.
+          extraInputRules = ''
+            iifname "${wanInterface}" udp dport ${toString relayPort} ct status dnat accept
+          '';
 
           extraForwardRules = ''
             # Never permit unsolicited forwarding from the ISP.
@@ -183,6 +200,7 @@
           # Postfix serves this certificate for the secondary MX.
           reloadServices = [
             "caddy"
+            "netbird-relay"
             "postfix"
           ];
         };
@@ -309,8 +327,16 @@
             ${netbirdDomain} = {
               useACMEHost = baseDomain;
               extraConfig = ''
-                reverse_proxy /relay* 127.0.0.1:${toString relayPort}
-                reverse_proxy /ws-proxy* 127.0.0.1:${toString relayPort}
+                reverse_proxy /relay* https://127.0.0.1:${toString relayPort} {
+                  transport http {
+                    tls_server_name ${netbirdDomain}
+                  }
+                }
+                reverse_proxy /ws-proxy* https://127.0.0.1:${toString relayPort} {
+                  transport http {
+                    tls_server_name ${netbirdDomain}
+                  }
+                }
               '';
             };
             "valetudo.${baseDomain}" = {
@@ -348,8 +374,14 @@
       local.netbirdRelay = {
         enable = true;
         exposedAddress = "rels://${netbirdDomain}:443";
-        listenAddress = "127.0.0.1:${toString relayPort}";
+        # All addresses, so QUIC redirected from the WAN reaches it. The
+        # firewall still keeps TCP on this port off the WAN.
+        listenAddress = ":${toString relayPort}";
         inherit (config.secrets.netbird) environmentFile;
+        tls = {
+          certFile = "/var/lib/acme/${baseDomain}/fullchain.pem";
+          keyFile = "/var/lib/acme/${baseDomain}/key.pem";
+        };
       };
     };
 }

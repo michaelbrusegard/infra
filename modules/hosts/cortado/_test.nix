@@ -24,6 +24,11 @@ let
       "firewall.interfaces.enp7s0 for the NetBird relay"
     ]
     [
+      "udp"
+      443
+      "the netbird-relay-quic redirect to the relay's QUIC listener"
+    ]
+    [
       "tcp"
       25
       "smtp-backup opens SMTP on enp7s0"

@@ -30,6 +30,20 @@
         environmentFile = lib.mkOption {
           type = lib.types.path;
         };
+
+        # The relay starts QUIC only with TLS, and then serves its WebSocket
+        # listener over TLS too, so a fronting proxy must speak TLS to it.
+        tls = lib.mkOption {
+          type = lib.types.nullOr (
+            lib.types.submodule {
+              options = {
+                certFile = lib.mkOption { type = lib.types.str; };
+                keyFile = lib.mkOption { type = lib.types.str; };
+              };
+            }
+          );
+          default = null;
+        };
       };
 
       config = lib.mkIf cfg.enable {
@@ -46,11 +60,21 @@
             # TLS terminates in Caddy, so the peer address arrives in a header
             # that is only trustworthy coming from the local proxy.
             NB_TRUSTED_PROXIES = "127.0.0.1/32,::1/128";
+          }
+          // lib.optionalAttrs (cfg.tls != null) {
+            NB_TLS_CERT_FILE = "%d/tls.crt";
+            NB_TLS_KEY_FILE = "%d/tls.key";
           };
 
           serviceConfig = {
             ExecStart = lib.getExe pkgs.netbird-relay;
             EnvironmentFile = cfg.environmentFile;
+            # The ACME files belong to another group; credentials hand them to
+            # the dynamic user without widening that group.
+            LoadCredential = lib.optionals (cfg.tls != null) [
+              "tls.crt:${cfg.tls.certFile}"
+              "tls.key:${cfg.tls.keyFile}"
+            ];
             Restart = "always";
             RestartSec = 5;
 
