@@ -187,9 +187,11 @@ spec:
     matchLabels:
       app: netbird-coturn
   ingress:
+    # In-cluster NetBird peers such as the AI gateway resolve turn.asgard to
+    # this service. Without STUN and TURN their ICE gathering times out, so
+    # every client reaches them over the TCP relay.
     - fromEntities:
-        - host
-        - remote-node
+        - cluster
       toPorts:
         - ports:
             - port: "3478"
