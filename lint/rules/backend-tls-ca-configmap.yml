@@ -1,0 +1,12 @@
+id: backend-tls-well-known-ca
+language: yaml
+severity: error
+message: Reference the CA as a ConfigMap with a ca.crt key under caCertificateRefs instead. Cilium accepts wellKnownCACertificates, then keeps sending plain HTTP to the backend.
+note: Cilium 1.20 only originates backend TLS when the BackendTLSPolicy names a CA ConfigMap; see netbird-relay-ca in gitops/espresso/apps/netbird.
+files:
+  - gitops/**/*.yaml
+rule:
+  kind: block_mapping_pair
+  has:
+    field: key
+    regex: ^wellKnownCACertificates$
