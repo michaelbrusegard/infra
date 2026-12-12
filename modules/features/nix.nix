@@ -46,18 +46,28 @@ let
   };
 in
 {
-  flake.modules.nixos.nix = {
-    imports = [ common ];
-    nix = {
-      daemonCPUSchedPolicy = "idle";
-      daemonIOSchedClass = "idle";
-      settings = {
-        allowed-users = [ "@wheel" ];
-        trusted-users = [ "@wheel" ];
+  flake.modules.nixos.nix =
+    { config, lib, ... }:
+    {
+      imports = [ common ];
+      nix = {
+        daemonCPUSchedPolicy = "idle";
+        daemonIOSchedClass = "idle";
+        settings = lib.mkMerge [
+          {
+            allowed-users = [ "@wheel" ];
+            trusted-users = [ "@wheel" ];
+          }
+          # No other cache has CUDA builds, so without this forte compiles
+          # llama.cpp's kernels for every GPU generation, for over an hour.
+          (lib.mkIf config.hardware.nvidia.enabled {
+            substituters = [ "https://cache.nixos-cuda.org?priority=50" ];
+            trusted-public-keys = [ "cache.nixos-cuda.org:74DUi4Ye579gUqzH4ziL9IyiJBlDpMRn9MBN8oNan9M=" ];
+          })
+        ];
       };
+      users.mutableUsers = false;
     };
-    users.mutableUsers = false;
-  };
 
   flake.modules.darwin.nix = { ... }: {
     imports = [ common ];
