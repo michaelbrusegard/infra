@@ -65,27 +65,6 @@
             "2"
           ];
         };
-        "qwen3.8-27b" = {
-          name = "Qwen3.8 27B";
-          repo = "unsloth/Qwen3.8-27B-GGUF";
-          rev = "4af51b3542f775b0a8e4b310bfb3f17e01c306c9";
-          files = {
-            "UD-Q4_K_XL" = {
-              "Qwen3.8-27B-UD-Q4_K_XL.gguf" = "2a5f3565f39cf885103da591182c1266da64745737b42b452fd3e675369f1211";
-            };
-          };
-          # The model card's thinking settings.
-          args = [
-            "--temp"
-            "1.0"
-            "--top-p"
-            "0.95"
-            "--top-k"
-            "20"
-            "--min-p"
-            "0"
-          ];
-        };
       };
 
       models = lib.mapAttrs (

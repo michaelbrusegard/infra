@@ -36,10 +36,7 @@
       {
         # The 8-bit Qwen4 fits in GPU memory but pushes the rest of the Mac into
         # swap while loaded; 6-bit leaves it about 10 GB more.
-        local.llm.models = {
-          "qwen4-35b-a3b" = "UD-Q6_K_XL";
-          "qwen3.8-27b" = "UD-Q4_K_XL";
-        };
+        local.llm.models."qwen4-35b-a3b" = "UD-Q6_K_XL";
       }
     ];
 
