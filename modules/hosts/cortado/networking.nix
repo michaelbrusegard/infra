@@ -222,8 +222,11 @@
       services = {
         cloudflare-dyndns.domains = [ routerDomain ];
 
-        # Advertise the delegated prefix so LAN devices get public GUA addresses
-        # via SLAAC. The ULAs stay router-side stable service addresses.
+        # Only the ULAs are advertised: Monkeybrains' IPv6 has carried no
+        # traffic since at least 2026-12-12, and clients holding a public
+        # address from the delegated prefix tried it first and stalled, or
+        # failed outright where nothing falls back to IPv4, like NetBird's QUIC
+        # relay dialer. Advertise ::/64 again once their IPv6 works.
         # The ISP renumbers the delegated prefix without notice; radvd's default
         # lifetimes kept clients on the dead prefix for up to four hours. Short
         # lifetimes let them move to the new one within half an hour.
@@ -232,7 +235,7 @@
           config = ''
             interface ${lanBridge} {
               AdvSendAdvert on;
-              prefix ::/64 {
+              prefix fd7a:115c:a1e0:15::/64 {
                 AdvOnLink on;
                 AdvAutonomous on;
                 AdvPreferredLifetime 1800;
@@ -242,7 +245,7 @@
 
             interface ${iotInterface} {
               AdvSendAdvert on;
-              prefix ::/64 {
+              prefix fd7a:115c:a1e0:17::/64 {
                 AdvOnLink on;
                 AdvAutonomous on;
                 AdvPreferredLifetime 1800;
