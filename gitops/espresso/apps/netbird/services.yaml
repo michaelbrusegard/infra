@@ -78,12 +78,6 @@ spec:
     - name: relay
       port: 33080
       targetPort: relay
-    # Peers dial QUIC at the exposed address, netbird.asgard:443, which the
-    # router forwards here over UDP. TCP 443 stays with the gateway.
-    - name: relay-quic
-      port: 443
-      protocol: UDP
-      targetPort: relay-quic
 ---
 apiVersion: v1
 kind: Service
