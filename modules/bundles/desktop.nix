@@ -42,6 +42,7 @@
     plymouth
     rustdesk
     tailscale
+    tcp-bbr
     udisks2
     xdg-portal
     yubikey
