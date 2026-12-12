@@ -1,6 +1,6 @@
 FROM redroid/redroid:15.0.0-latest@sha256:81889852444606824d33eb0232fa5813bce3f0993afe871785120af0d7c991ad AS android-base
 
-FROM ubuntu:26.04@sha256:d66b366dac61b575bee2aef07e9c26e8070096fbe84a3d4d3eb0da069b5d76db AS tools
+FROM ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd AS tools
 # hadolint ignore=DL3008
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates e2fsprogs erofs-utils fdisk openjdk-17-jdk-headless patch python3 unzip util-linux zip && \
@@ -62,7 +62,7 @@ COPY hermes-android-image/device_profile.py /build/
 COPY --chmod=0644 hermes-android-image/container.rc /rootfs/system/etc/init/container.rc
 RUN python3 /build/device_profile.py /rootfs && rm /rootfs/system/xbin/su
 
-FROM ubuntu:26.04@sha256:d66b366dac61b575bee2aef07e9c26e8070096fbe84a3d4d3eb0da069b5d76db
+FROM ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
 # hadolint ignore=DL3008
 RUN apt-get update && apt-get install -y --no-install-recommends \
     adb ca-certificates crun iproute2 iptables socat tini && \

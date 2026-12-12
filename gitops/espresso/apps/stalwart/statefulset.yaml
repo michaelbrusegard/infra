@@ -31,7 +31,7 @@ spec:
         # Cilium converges after a node reboot) otherwise leaves every OIDC
         # login failing until the next restart.
         - name: wait-for-oidc
-          image: ghcr.io/michaelbrusegard/stalwart-native-scim:1.0.3@sha256:46d8d1b0817f4c6b27ebbfac446353b977b61efde0a5563a1dbbed3e930ddde8
+          image: ghcr.io/michaelbrusegard/stalwart-native-scim:1.0.3@sha256:7c857c6411b5a44ea2c0d28f84433365554465008fe85a89faf1a09f73489ac5
           command:
             - /bin/sh
             - -c
@@ -54,7 +54,7 @@ spec:
       containers:
         - name: stalwart
           # Same patched native-SCIM build as the manafishrov tenant.
-          image: ghcr.io/michaelbrusegard/stalwart-native-scim:1.0.3@sha256:46d8d1b0817f4c6b27ebbfac446353b977b61efde0a5563a1dbbed3e930ddde8
+          image: ghcr.io/michaelbrusegard/stalwart-native-scim:1.0.3@sha256:7c857c6411b5a44ea2c0d28f84433365554465008fe85a89faf1a09f73489ac5
           command:
             - /usr/local/bin/stalwart
             - --config
@@ -135,7 +135,7 @@ spec:
               name: temp
         # Recursive resolver for Stalwart's own lookups; see stalwart-resolver.
         - name: resolver
-          image: docker.io/klutchell/unbound:v1.26.2@sha256:de8e624f84337bdb2d16540c0b203d5df2a981180421cb50ab4212b67542d8b4
+          image: docker.io/klutchell/unbound:v1.26.2@sha256:8443262fa41fd22c18c6d98c25b350076fec05eb57bd1583f0f3bb7098419e47
           args:
             - -d
             - -c
