@@ -152,6 +152,16 @@ spec:
         - ports:
             - port: "33080"
               protocol: TCP
+            - port: "33080"
+              protocol: UDP
+    # QUIC from peers anywhere, forwarded by the router.
+    - fromCIDR:
+        - 0.0.0.0/0
+        - ::/0
+      toPorts:
+        - ports:
+            - port: "33080"
+              protocol: UDP
     - fromEntities:
         - ingress
       toPorts:

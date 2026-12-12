@@ -26,7 +26,7 @@ spec:
       labels:
         app: netbird-relay
       annotations:
-        secret.reloader.stakater.com/reload: netbird-relay-env
+        secret.reloader.stakater.com/reload: netbird-relay-env,netbird-relay-tls
     spec:
       securityContext:
         runAsNonRoot: true
@@ -42,6 +42,12 @@ spec:
               value: info
             - name: NB_LISTEN_ADDRESS
               value: ":33080"
+            # QUIC needs TLS, and the relay applies it to its WebSocket listener
+            # too, so the gateway reaches it over TLS through a BackendTLSPolicy.
+            - name: NB_TLS_CERT_FILE
+              value: /certs/tls.crt
+            - name: NB_TLS_KEY_FILE
+              value: /certs/tls.key
           envFrom:
             - secretRef:
                 name: netbird-relay-env
@@ -59,6 +65,9 @@ spec:
           ports:
             - containerPort: 33080
               name: relay
+            - containerPort: 33080
+              name: relay-quic
+              protocol: UDP
           # /health dials the relay's public address, which the gateway only
           # routes to ready pods, so an unready relay could never recover.
           readinessProbe:
@@ -69,3 +78,11 @@ spec:
             tcpSocket:
               port: relay
             periodSeconds: 30
+          volumeMounts:
+            - name: tls
+              mountPath: /certs
+              readOnly: true
+      volumes:
+        - name: tls
+          secret:
+            secretName: netbird-relay-tls
