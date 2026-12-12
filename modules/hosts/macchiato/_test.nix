@@ -27,6 +27,10 @@ let
       "10.0.188.12"
       "fd7a:115c:a1e0:188::12"
     ];
+    netbirdRelay = [
+      "10.0.188.33"
+      "fd7a:115c:a1e0:188::33"
+    ];
     netbirdCoturn = [
       "10.0.188.34"
       "fd7a:115c:a1e0:188::34"
@@ -76,6 +80,12 @@ let
       "tcp"
       2525
       vips.stalwartEdge
+    ]
+    [
+      "publicPortForwards"
+      "udp"
+      443
+      vips.netbirdRelay
     ]
     [
       "publicPortForwards"

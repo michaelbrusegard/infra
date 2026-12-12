@@ -25,6 +25,10 @@
         ipv4 = "10.0.188.12";
         ipv6 = "fd7a:115c:a1e0:188::12";
       };
+      netbirdRelay = {
+        ipv4 = "10.0.188.33";
+        ipv6 = "fd7a:115c:a1e0:188::33";
+      };
       netbirdCoturn = {
         ipv4 = "10.0.188.34";
         ipv6 = "fd7a:115c:a1e0:188::34";
@@ -51,6 +55,8 @@
         (forward stalwartEdge "tcp" 25)
         # Backup MX handoff requires the pinned cortado client certificate.
         (forward stalwartEdge "tcp" 2525)
+        # QUIC to the NetBird relay; TCP 443 stays with the gateway.
+        (forward netbirdRelay "udp" 443)
         (forward netbirdCoturn "udp" 3478)
         # mc-router fans out by handshake hostname (*.eldians.com).
         (forward minecraftRouter "tcp" 25565)
