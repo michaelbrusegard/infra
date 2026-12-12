@@ -366,7 +366,7 @@ in
             };
 
             # Locked settings override settings.json and show as managed in the
-            # app; the rest are defaults a machine keeps its own value for.
+            # app.
             local.t3code.policy = {
               schemaVersion = 1;
               organization = "infra";
@@ -414,6 +414,25 @@ in
                   enableDeviceSupport = true;
                   # Nix updates the providers.
                   enableProviderUpdateChecks = false;
+                  # Locked like the rest, or the app's own list would win.
+                  favorites = [
+                    {
+                      provider = "claudeAgent";
+                      model = "claude-opus-5-5";
+                    }
+                    {
+                      provider = "claudeAgent";
+                      model = "claude-fable-5-2";
+                    }
+                    {
+                      provider = "opencode";
+                      model = "moonshotai/kimi-k3.1-pro";
+                    }
+                    {
+                      provider = "codex";
+                      model = "gpt-6.3-astra";
+                    }
+                  ];
                   guestSharingEnabled = true;
                   idleCompaction = "onReturn";
                   linkedEnvironmentsEnabled = true;
@@ -485,30 +504,7 @@ in
                       codex = "Codex";
                       opencode = "OpenCode";
                       pi = "Pi";
-                    }
-                // {
-                  favorites = {
-                    locked = false;
-                    value = [
-                      {
-                        provider = "claudeAgent";
-                        model = "claude-opus-5-5";
-                      }
-                      {
-                        provider = "claudeAgent";
-                        model = "claude-fable-5-2";
-                      }
-                      {
-                        provider = "opencode";
-                        model = "moonshotai/kimi-k3.1-pro";
-                      }
-                      {
-                        provider = "codex";
-                        model = "gpt-6.3-astra";
-                      }
-                    ];
-                  };
-                };
+                    };
             };
 
             # T3 creates fresh worktrees for threads; trust their project
