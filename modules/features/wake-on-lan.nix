@@ -29,7 +29,9 @@
             done
           fi
 
-          exec nc ${ristrettoHost} ${ristrettoPort}
+          # GNU netcat outlives its stdin without -c, so a killed client
+          # left the connection open and filled sshd's socket on ristretto.
+          exec nc -c ${ristrettoHost} ${ristrettoPort}
         '';
       };
     in
