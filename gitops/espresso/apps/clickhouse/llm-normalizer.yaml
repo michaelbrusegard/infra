@@ -67,7 +67,7 @@ spec:
           containers:
             - name: normalizer
               # The server image, for clickhouse-client.
-              image: clickhouse/clickhouse-server:26.8.36.3@sha256:d426d2f612e1e189c90f9a3f8dcd85a03c6851273833817a296bb327e63aa7a7
+              image: clickhouse/clickhouse-server:26.11.14.9@sha256:87d1e66deb68b6a080a8e3821dae3e536dfe2b5c84cb0b8015c8a95f65c790d8
               command:
                 - /opt/normalizer/normalize.sh
                 - cron
