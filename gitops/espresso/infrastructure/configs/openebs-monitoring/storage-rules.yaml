@@ -43,6 +43,23 @@ spec:
           annotations:
             summary: "{{ $labels.claim_namespace }}/{{ $labels.claim }} is missing a replica"
             description: "It has fewer than {{ $value }} replicas. One more disk failure can lose it."
+        # A replica the nexus has faulted stays on its pool, so the count above
+        # misses it, but it stops getting the writes its siblings get. Only a
+        # volume that writes at least hourly can show this. After a node
+        # reboot, replicas wait up to 10h for a rebuild slot, hence the 12h.
+        - alert: MayastorReplicaStale
+          expr: |
+            (
+              max by (pv_name, name, node) (increase(replica_num_write_ops{pv_name!=""}[1h])) == 0
+                and on (pv_name) max by (pv_name) (increase(replica_num_write_ops{pv_name!=""}[1h])) > 0
+            )
+            * on (pv_name) group_left (claim_namespace, claim) (mayastor:volume_expected_replicas * 0 + 1)
+          for: 12h
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $labels.claim_namespace }}/{{ $labels.claim }} has a replica that gets no writes"
+            description: "Replica {{ $labels.name }} on {{ $labels.node }} has missed the volume's writes for 12 hours, so the volume has one copy fewer. If its nexus shows rebuilds 0, restart openebs-agent-core: Mayastor retries a failed nexus shutdown only on startup."
         # VolSync's restic caches are the only single-replica volumes. One goes
         # offline with its node on every reboot and is rebuilt from the
         # repository, so it loses no data.
