@@ -17,6 +17,11 @@ spec:
   values:
     crds:
       enabled: true
+    # Cluster DNS answers for asgard.michaelbrusegard.com itself, so DNS-01
+    # checks through it cannot find the Cloudflare nameservers.
+    extraArgs:
+      - --dns01-recursive-nameservers-only
+      - --dns01-recursive-nameservers=1.1.1.1:53,9.9.9.9:53
     resources:
       requests:
         cpu: 50m
