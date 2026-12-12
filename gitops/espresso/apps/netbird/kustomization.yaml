@@ -18,3 +18,11 @@ configMapGenerator:
       - agent-network/Caddyfile
       - agent-network/bootstrap.py
       - agent-network/config.json
+  # Let's Encrypt's roots, for the gateway to verify the relay. Cilium only
+  # originates backend TLS from a CA ConfigMap; it ignores System.
+  - name: netbird-relay-ca
+    namespace: netbird
+    files:
+      - ca.crt=relay/ca.crt
+    options:
+      disableNameSuffixHash: true

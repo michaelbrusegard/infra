@@ -168,3 +168,22 @@ spec:
     - backendRefs:
         - name: netbird-dashboard
           port: 80
+---
+# The relay serves TLS on its WebSocket port as well as QUIC.
+apiVersion: gateway.networking.k8s.io/v1
+kind: BackendTLSPolicy
+metadata:
+  name: netbird-relay
+  namespace: netbird
+spec:
+  targetRefs:
+    - group: ""
+      kind: Service
+      name: netbird-relay
+      sectionName: relay
+  validation:
+    caCertificateRefs:
+      - group: ""
+        kind: ConfigMap
+        name: netbird-relay-ca
+    hostname: netbird.asgard.michaelbrusegard.com
