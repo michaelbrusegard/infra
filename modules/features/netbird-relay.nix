@@ -47,6 +47,13 @@
       };
 
       config = lib.mkIf cfg.enable {
+        # quic-go asks for 7 MiB socket buffers and the kernel default cap is
+        # smaller, so bursts of QUIC datagrams were dropped on arrival.
+        boot.kernel.sysctl = lib.mkIf (cfg.tls != null) {
+          "net.core.rmem_max" = 7500000;
+          "net.core.wmem_max" = 7500000;
+        };
+
         systemd.services.netbird-relay = {
           description = "NetBird relay";
           wantedBy = [ "multi-user.target" ];
