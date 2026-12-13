@@ -76,7 +76,7 @@
                 run = "move-node-to-workspace 6";
               }
               {
-                "if".app-name-regex-substring = "^(Music|Photos|Feishin)$";
+                "if".app-name-regex-substring = "^(Photos|Feishin)$";
                 run = "move-node-to-workspace 7";
               }
             ];
