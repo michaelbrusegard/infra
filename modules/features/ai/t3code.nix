@@ -626,7 +626,12 @@ in
               # T3 Code caps its agents' memory but not their swap, so a build or
               # render that outgrows the cap fills every swap device instead of
               # being killed, and the kernel runs out of pages for the network.
-              slices.app-t3code-agents.Slice.MemorySwapMax = "4G";
+              slices.app-t3code-agents = {
+                # Restarting the slice kills every running agent, and a
+                # daemon-reload already applies a changed limit to it.
+                Unit.X-SwitchMethod = "keep-old";
+                Slice.MemorySwapMax = "4G";
+              };
               timers.t3code-links = {
                 Unit.Description = "Link T3 Code to its other machines";
                 Timer = {
