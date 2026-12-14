@@ -1,9 +1,9 @@
 {
-  "dockerConfigId": "sha256:2d6431b68ecc5c82d73353af1d371efcce1b5856b3a36db458fe4233f0c72555",
-  "registryManifestDigest": "sha256:069b2477b8c9e09f0e2c1d875b66293ad428ec9019fa301325d34e5faf616e2f",
-  "postfixVersion": "3.11.7",
+  "dockerConfigId": "sha256:e09584d55e10c49f677ba2b360e05bd4052393ba58fc745756636aaa2edbff08",
+  "registryManifestDigest": "sha256:55d2f58ef349d922e53f8b9bd0eb28a567010773157aba30cc287f5483625075",
+  "postfixVersion": "3.11.8",
   "curlVersion": "8.23.0",
-  "sourceRevision": "771f05da75b4ef0c3e498580ea8bb0f51d716a1a",
-  "qualifiedAt": "2026-11-26",
-  "evidence": "https://github.com/michaelbrusegard/infra/actions/runs/45791023328"
+  "sourceRevision": "fef13d2b685a534e516c3b3a58722ea2abc5d5d3",
+  "qualifiedAt": "2026-12-14",
+  "evidence": "https://github.com/michaelbrusegard/infra/actions/runs/49381427142"
 }
