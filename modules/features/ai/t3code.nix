@@ -532,6 +532,21 @@ in
               fi
             '';
 
+            # T3 Code caps its agents at nearly all the RAM and not their swap,
+            # which zram keeps in RAM too, so an agent that outgrows it leaves
+            # the kernel no pages for the network. A drop-in, not a unit file:
+            # Home Manager restarts a slice it gains or loses a unit file for,
+            # killing every agent, and a daemon-reload already applies this.
+            xdg.configFile."systemd/user/app-t3code.slice.d/memory.conf" =
+              lib.mkIf pkgs.stdenv.hostPlatform.isLinux
+                {
+                  text = ''
+                    [Slice]
+                    MemoryMax=65%
+                    MemorySwapMax=4G
+                  '';
+                };
+
             launchd.agents = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin (
               {
                 t3code-netbird-forward = {
@@ -623,15 +638,6 @@ in
                   Install.WantedBy = [ "default.target" ];
                 }
               ) peers;
-              # T3 Code caps its agents' memory but not their swap, so a build or
-              # render that outgrows the cap fills every swap device instead of
-              # being killed, and the kernel runs out of pages for the network.
-              slices.app-t3code-agents = {
-                # Restarting the slice kills every running agent, and a
-                # daemon-reload already applies a changed limit to it.
-                Unit.X-SwitchMethod = "keep-old";
-                Slice.MemorySwapMax = "4G";
-              };
               timers.t3code-links = {
                 Unit.Description = "Link T3 Code to its other machines";
                 Timer = {
