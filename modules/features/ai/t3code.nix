@@ -542,8 +542,8 @@ in
                 {
                   text = ''
                     [Slice]
-                    MemoryMax=65%
-                    MemorySwapMax=4G
+                    MemoryMax=75%
+                    MemorySwapMax=1G
                   '';
                 };
 
