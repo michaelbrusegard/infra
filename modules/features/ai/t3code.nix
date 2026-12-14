@@ -623,6 +623,10 @@ in
                   Install.WantedBy = [ "default.target" ];
                 }
               ) peers;
+              # T3 Code caps its agents' memory but not their swap, so a build or
+              # render that outgrows the cap fills every swap device instead of
+              # being killed, and the kernel runs out of pages for the network.
+              slices.app-t3code-agents.Slice.MemorySwapMax = "4G";
               timers.t3code-links = {
                 Unit.Description = "Link T3 Code to its other machines";
                 Timer = {
