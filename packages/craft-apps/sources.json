@@ -1,10 +1,10 @@
 {
   "artcraft-launcher": {
     "repo": "storytold/craft-launcher",
-    "version": "0.20.9",
-    "hash": "sha256-/miKKxgDvYW/EFdMSYUkPd/KnaU+gAkA4h87hg5rIy0=",
-    "dmgHash": "sha256-IsoGijSEwEnyabFdVcXuuKPx6mgW71DjrLMY9JQbb4k=",
-    "aarch64Hash": "sha256-EF0hCMDzseEEnlNsDBR72w4/UoTDZVOYnohzkw1J7D8="
+    "version": "0.21.0",
+    "hash": "sha256-2c72yTt3uvsC/zJqsi0l+1Fb8wiYPr8rs7PAOkGJ53Q=",
+    "dmgHash": "sha256-q6tYH7iTP48KuIJHXxDxh6JE+spOKDSBeiaCrVDD4xM=",
+    "aarch64Hash": "sha256-K0d3yHu0H2x4ePoHg/cSw4+mVZvXqwvWInjAxchoDGw="
   },
   "deckcraft": {
     "hash": "sha256-O6J2y5lLWYqiDfw9MqqjmgJd7qxZrquixVwSCwfZIMg=",
@@ -42,11 +42,12 @@
     "aarch64Hash": "sha256-NK/ajRFSIYXRPFTiyp1tfSjVS+XB4YlKuQ/ZKMNrz1M="
   },
   "lightcraft": {
-    "hash": "sha256-EDsxeAR752jSn4hhYwhgSjR0wwVXW9QvkiEDk58VJGw=",
+    "hash": "sha256-Io4UjZj478Of92K1Jm1ErqZaMCd4AY+HG2F8XOAX8Ws=",
     "repo": "storytold/lightcraft",
-    "version": "0.22.0",
-    "cliHash": "sha256-6+j3+PjlUtlctGpcaYxIQeYChDCIK1ww8u/tAepNb7A=",
-    "aarch64Hash": "sha256-Qahx8E8nTrBsIV+RrwHvyTtiRrA89432vVYX1zUlA2g="
+    "version": "0.23.0",
+    "cliHash": "sha256-v7xwiRMUofZIbSPB4vAmTTtrKUzQUxBBvkCX+tx2sLo=",
+    "aarch64Hash": "sha256-FqXwA/MgePHWJql5aJ3fA0bAnqL07jdyKNrFfR9vZdU=",
+    "cliPlatform": "universal"
   },
   "pdfcraft": {
     "hash": "sha256-gihdRb2cpFCsRTEyjUW7JfGmBjzpqO8+gMp2V46khX4=",
@@ -64,11 +65,11 @@
     "cliPlatform": "universal"
   },
   "solidcraft": {
-    "hash": "sha256-l81W1NoAiIjT5P5pZ6803P8AI/NYJFqNVAni4eb0rI8=",
+    "hash": "sha256-IX9heK4wShTsboAV5fPVAiKIk6D/iIEqUOOtnbAMxlE=",
     "repo": "tangency-labs/solidcraft",
-    "version": "0.63.0",
-    "cliHash": "sha256-GR4DVEuW/5vdEnBXx62PpuH+OVxPdsOV/k85L+n6U1Y=",
-    "aarch64Hash": "sha256-ftbkHNKsjpCzaTils7oefQ5Yh5VnqMJiBKuQ3ZLy61c=",
+    "version": "0.64.0",
+    "cliHash": "sha256-nFHjnFZhyq86oL+G4q+UxhT4mcFcyWgkh+o1TGMaPzE=",
+    "aarch64Hash": "sha256-TjkTv1TPLIDNXyIiFw5SUXXln6XTpyWKNbEp7EDN9So=",
     "cliPlatform": "aarch64"
   },
   "soundcraft": {
