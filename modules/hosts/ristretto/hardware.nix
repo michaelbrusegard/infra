@@ -100,6 +100,14 @@
 
       systemd.sleep.settings.Sleep.HibernateMode = "shutdown";
 
+      # Physical cores 4 and 5 (threads 4, 16 and 5, 17) raise uncorrected
+      # machine checks in instruction fetch and load/store at light load,
+      # which panics the kernel. Keep them offline until the BIOS Curve
+      # Optimizer offsets are reset or the CPU is replaced.
+      services.udev.extraRules = ''
+        ACTION=="add", SUBSYSTEM=="cpu", KERNEL=="cpu4|cpu5|cpu16|cpu17", ATTR{online}="0"
+      '';
+
       # btop reads the RX 6800 XT through ROCm SMI.
       home-manager.sharedModules = [
         { programs.btop.package = pkgs.btop.override { rocmSupport = true; }; }
