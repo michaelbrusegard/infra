@@ -72,11 +72,11 @@
     "brew-api": {
       "flake": false,
       "locked": {
-        "lastModified": 1797236939,
-        "narHash": "sha256-IDVoUXe7frplO9JCp1ot2BXmWTMZU6qGvBhBUh77SbY=",
+        "lastModified": 1797314738,
+        "narHash": "sha256-RkbcNagu96k/kH7slEARMOC08/a0oawpH2wPxtdIk/M=",
         "owner": "BatteredBunny",
         "repo": "brew-api",
-        "rev": "8e8dc41bf07a8b110f7d8e195b680c2b828ca308",
+        "rev": "8f7454aefb5223854d2dc1147cacb8516743aa47",
         "type": "github"
       },
       "original": {
@@ -358,11 +358,11 @@
     "homebrew-cask": {
       "flake": false,
       "locked": {
-        "lastModified": 1797280623,
-        "narHash": "sha256-u8jaFU5Z3zJIkVX913+SF1NxbKenV2BKEMzTFZv8bqY=",
+        "lastModified": 1797381811,
+        "narHash": "sha256-Xg5K5omdCAsl2QzA9Cm/j7xmYcFJMdfs4XfAEPYa7/A=",
         "owner": "homebrew",
         "repo": "homebrew-cask",
-        "rev": "953f1e130613edc478bee804061a9da359a9d086",
+        "rev": "388d321951e9e0a518c3565350745794f8d35dcd",
         "type": "github"
       },
       "original": {
@@ -374,11 +374,11 @@
     "homebrew-core": {
       "flake": false,
       "locked": {
-        "lastModified": 1797286887,
-        "narHash": "sha256-P1TnsM/v3yyiqDLTvIFc0RveoYyBYUiLH7zZHugAkVY=",
+        "lastModified": 1797383473,
+        "narHash": "sha256-l4SbBY6TQr3DyUak16P00C+9HCfP1BN2qcnpX0rL7Iw=",
         "owner": "homebrew",
         "repo": "homebrew-core",
-        "rev": "c5c8cf1cabaedac0ba3bad20b368d9206c4a995d",
+        "rev": "a98e8560a2ac8c63e6b2d562afe5e40dea45219a",
         "type": "github"
       },
       "original": {
@@ -868,11 +868,11 @@
         "systems": "systems_2"
       },
       "locked": {
-        "lastModified": 1797237067,
-        "narHash": "sha256-dmCAOMO3WN0O1I0+2/avADdnbEGOLUbAqL8GPfSUIRY=",
+        "lastModified": 1797382177,
+        "narHash": "sha256-mYD7MdNQqB2YaGvjJ7WY2efGOG5+AKs1egfDltBObw0=",
         "owner": "numtide",
         "repo": "llm-agents.nix",
-        "rev": "92ed3c3ffc6ce4331415c5167b7f84068b9a4d46",
+        "rev": "19214f9d8530791757f8e555f652ab83596627ff",
         "type": "github"
       },
       "original": {
@@ -1323,11 +1323,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797236261,
-        "narHash": "sha256-g5XrIUMB1Gfn4QFEjgGk04OdxtJg2kT/JQ5FGrLeQN4=",
+        "lastModified": 1797312879,
+        "narHash": "sha256-zKTBHhRgvXpLHJ3VHJmqNQ9+9VxJ85feApusy7RKnPc=",
         "owner": "omarcresp",
         "repo": "t3code-flake",
-        "rev": "92422480d43d097627f6e30167e8134926b747aa",
+        "rev": "4d710145e48f50d9cfcdffbe2d0cab817d423d03",
         "type": "github"
       },
       "original": {
