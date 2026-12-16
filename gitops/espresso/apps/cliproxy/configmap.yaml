@@ -24,8 +24,8 @@ data:
         priority: -1
       - api-key: __ANTHROPIC_API_KEY_2__
         priority: -1
-    # Both keys rank below the subscriptions (priority 0) and only serve
-    # requests while every ChatGPT account is out of quota.
+    # Both keys rank below the personal ChatGPT account (priority 0) and only
+    # serve requests while the accounts above them are out of quota.
     codex-api-key:
       # The personal org that receives the Pro plan's monthly API credits.
       # OpenAI refuses Codex requests on it, recognised by the originator
@@ -41,10 +41,11 @@ data:
             match:
               - codex_byok_restricted_by_api_credit_promo
             action: continue
-      # Quest's key, paid per token, so it goes last.
+      # Quest's key, paid per token, so it goes last. The agent@newquest.ai
+      # ChatGPT account sits at -2, after the credits key and before this one.
       - api-key: __OPENAI_API_KEY__
         base-url: https://api.openai.com/v1
-        priority: -2
+        priority: -3
     remote-management:
       allow-remote: true
       secret-key: __MANAGEMENT_KEY__
