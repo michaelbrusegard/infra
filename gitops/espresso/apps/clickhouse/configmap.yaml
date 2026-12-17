@@ -427,6 +427,7 @@ data:
     -- https://platform.claude.com/docs/en/about-claude/pricing
     -- https://platform.kimi.ai/docs/pricing/chat (verified 2026-11-15)
     -- https://aistudio.google.com/docs/pricing (verified 2026-11-15)
+    -- https://openrouter.ai/api/v1/models (verified 2026-12-18)
     -- Unknown models and cache writes with unknown TTL are explicitly unpriced.
     -- Speed/region/tool fees and subscription billing are outside this estimate.
     CREATE OR REPLACE VIEW llm.usage_metrics
@@ -462,6 +463,9 @@ data:
             -- Kimi through its own API or its Anthropic-compatible one.
             model = 'kimi-k3.1-pro', tuple(2., 0.2, 10., 2., 4.),
             model = 'kimi-k3', tuple(3., 0.3, 15., 3., 6.),
+            -- OpenRouter's listed price; the host it routes to may charge more.
+            model = 'deepseek/deepseek-v4.1-flash-1214', tuple(0.034, 0.009, 0.46, 0., 0.),
+            model = 'qwen/qwen4-max', tuple(1.425, 0.07125, 4.275, 0., 0.),
             -- Gemini's long prompts have other rates, which are left unpriced.
             provider = 'gemini' AND model = 'gemini-3.1-pro-preview' AND all_input_tokens <= 200000,
                 tuple(2., 0.2, 12., 0., 0.),

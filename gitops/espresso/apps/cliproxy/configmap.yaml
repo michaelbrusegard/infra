@@ -46,6 +46,18 @@ data:
       - api-key: __OPENAI_API_KEY__
         base-url: https://api.openai.com/v1
         priority: -3
+    # Paid per token. OpenRouter picks the host; its account settings decide
+    # which hosts may see the prompts.
+    openai-compatibility:
+      - name: openrouter
+        base-url: https://openrouter.ai/api/v1
+        api-key-entries:
+          - api-key: __OPENROUTER_API_KEY__
+        models:
+          - name: deepseek/deepseek-v4.1-flash-1214
+            display-name: DeepSeek V4.1 Flash
+          - name: qwen/qwen4-max
+            display-name: Qwen4 Max
     remote-management:
       allow-remote: true
       secret-key: __MANAGEMENT_KEY__
