@@ -95,7 +95,19 @@ in
         emailPageLocation = "⇧⌘I";
         jumpToSelection = "⌘J";
         clearBrowsingData = "";
-      };
+      }
+      // lib.listToAttrs (
+        lib.imap1 (n: id: lib.nameValuePair "switchProfile:${id}" "⌃${toString n}") spaces
+      );
+
+      # Linux switches spaces with Alt+1–9, which Hyprland takes for workspaces,
+      # so they get the Mac's ⌃1–9. Ardia keys them by a space ID each machine
+      # generates and skips IDs it doesn't have; these are forte's, in sidebar
+      # order. The Mac needs none, ⌃1–9 is already its default.
+      spaces = [
+        "default"
+        "p-mwyxr8pih9lu-1"
+      ];
 
       # The Keyboard Shortcuts command: the changed keys above, written out,
       # and the Chromium ones Ardia keeps.
@@ -150,7 +162,7 @@ in
         lib.concatStringsSep "+" (map (g: glyphs.${g}) mods ++ [ key ]);
       shortcutList =
         lib.mapAttrs' (action: combo: lib.nameValuePair (spell combo) shortcutNames.${action}) (
-          lib.filterAttrs (_: combo: combo != "") shortcuts
+          lib.filterAttrs (action: combo: combo != "" && shortcutNames ? ${action}) shortcuts
         )
         // {
           "Cmd+T" = "New tab";
@@ -165,6 +177,7 @@ in
           "Cmd+]" = "Forward";
           "Cmd+1–8" = "Go to tab 1 to 8";
           "Cmd+9" = "Last tab";
+          "Ctrl+1–9" = "Go to space 1 to 9";
           "Cmd+=" = "Zoom in";
           "Cmd+−" = "Zoom out";
           "Cmd+0" = "Actual size";
