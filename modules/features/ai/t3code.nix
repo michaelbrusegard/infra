@@ -542,18 +542,19 @@ in
 
             # T3 Code caps its agents at nearly all the RAM and not their swap,
             # which zram keeps in RAM too, so an agent that outgrows it leaves
-            # the kernel no pages for the network. A drop-in, not a unit file:
-            # Home Manager restarts a slice it gains or loses a unit file for,
-            # killing every agent, and a daemon-reload already applies this.
-            xdg.configFile."systemd/user/app-t3code.slice.d/memory.conf" =
-              lib.mkIf pkgs.stdenv.hostPlatform.isLinux
-                {
-                  text = ''
-                    [Slice]
-                    MemoryMax=75%
-                    MemorySwapMax=1G
-                  '';
-                };
+            # the kernel no pages for the network. The cap is on app.slice, not
+            # T3 Code's own slice, because agents start long builds with
+            # `systemd-run --user`, which puts them in app.slice beside it. A
+            # drop-in, not a unit file: Home Manager restarts a slice it gains
+            # or loses a unit file for, killing everything in it, and a
+            # daemon-reload already applies this.
+            xdg.configFile."systemd/user/app.slice.d/memory.conf" = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
+              text = ''
+                [Slice]
+                MemoryMax=75%
+                MemorySwapMax=1G
+              '';
+            };
 
             launchd.agents = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin (
               {
