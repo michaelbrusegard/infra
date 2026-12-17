@@ -310,6 +310,7 @@
               "openai"
               "anthropic"
               "moonshotai"
+              "asgard-openrouter"
             ];
             providers =
               lib.mapAttrs
@@ -333,6 +334,48 @@
                   };
                   moonshotai = {
                     name = "Asgard / Kimi";
+                  };
+                  # Not the built-in "openrouter", which would list OpenRouter's
+                  # whole catalog; the gateway serves only these.
+                  asgard-openrouter = {
+                    name = "Asgard / OpenRouter";
+                    package = "@opencode/ai/providers/openai-compatible";
+                    models = {
+                      deepseek-v4-1-flash = {
+                        name = "DeepSeek V4.1 Flash";
+                        modelID = "deepseek/deepseek-v4.1-flash-1214";
+                        limit = {
+                          context = 1048576;
+                          output = 393216;
+                        };
+                        capabilities = {
+                          tools = true;
+                          input = [
+                            "text"
+                            "image"
+                          ];
+                          output = [ "text" ];
+                          reasoning.supported = true;
+                        };
+                      };
+                      qwen4-max = {
+                        name = "Qwen4 Max";
+                        modelID = "qwen/qwen4-max";
+                        limit = {
+                          context = 1000000;
+                          output = 131072;
+                        };
+                        capabilities = {
+                          tools = true;
+                          input = [
+                            "text"
+                            "image"
+                          ];
+                          output = [ "text" ];
+                          reasoning.supported = true;
+                        };
+                      };
+                    };
                   };
                 };
           };

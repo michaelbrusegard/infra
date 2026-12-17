@@ -429,6 +429,14 @@ in
                       model = "moonshotai/kimi-k3.1-pro";
                     }
                     {
+                      provider = "opencode";
+                      model = "asgard-openrouter/deepseek-v4-1-flash";
+                    }
+                    {
+                      provider = "opencode";
+                      model = "asgard-openrouter/qwen4-max";
+                    }
+                    {
                       provider = "codex";
                       model = "gpt-6.3-astra";
                     }
