@@ -1,10 +1,12 @@
 (defcfg
   process-unmapped-keys yes
+  delegate-to-first-layer yes
 )
 
 (defsrc
   caps a s d f j k l ;
   102d
+  fn f1 f2 f7 f8 f9 f10 f11 f12
 )
 
 (defvar
@@ -20,9 +22,21 @@
   k (tap-hold-release $tapping_term $tapping_term k rsft)
   l (tap-hold-release $tapping_term $tapping_term l ralt)
   ; (tap-hold-release $tapping_term $tapping_term ; rctl)
+  fn (multi fn (layer-while-held fkeys))
 )
 
+;; macOS turns the F row into media keys only for an Apple keyboard, and kanata
+;; types through Karabiner's virtual one, so the F row sends them here. Held fn
+;; gives the F keys back, as on forte. Kanata on macOS cannot tell keyboards
+;; apart, so the external boards' F keys send media keys too.
 (deflayer base
   esc @a @s @d @f @j @k @l @;
   lsft
+  @fn brdn bru prev pp next mute vold volu
+)
+
+(deflayer fkeys
+  _ _ _ _ _ _ _ _ _
+  _
+  _ f1 f2 f7 f8 f9 f10 f11 f12
 )
