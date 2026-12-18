@@ -104,11 +104,6 @@
           # boot in ten black at "Starting Switch Root".
           "initramfs_async=0"
           "systemd.tty.term.console=dumb"
-          # Under load a core in PSCI power-down sometimes misses the interrupt
-          # that should wake it. Every CPU then waits on it forever, and with
-          # the network lock held the laptop drops off the network. WFI only,
-          # at the cost of idle and sleep power.
-          "cpuidle.off=1"
         ];
         consoleLogLevel = 3;
 
