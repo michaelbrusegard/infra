@@ -104,10 +104,6 @@
           # boot in ten black at "Starting Switch Root".
           "initramfs_async=0"
           "systemd.tty.term.console=dumb"
-          # The RTL8159 USB Ethernet adapter fails every U1 link power
-          # change on the second USB-C controller, and the kernel resets it
-          # each time, every 30 to 50 s. Two boots that ran like that froze.
-          "usbcore.quirks=0bda:815a:k"
         ];
         consoleLogLevel = 3;
 
