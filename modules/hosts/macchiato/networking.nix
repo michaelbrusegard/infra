@@ -63,9 +63,10 @@
         (forward nextcloudEturnal "udp" 5349)
         (forward nextcloudEturnal "tcp" 5349)
       ];
+      turnRelayFirstPort = 49152;
       turnRelayForward = nextcloudEturnal // {
         proto = "udp";
-        ports = "49152-65535";
+        ports = "${toString turnRelayFirstPort}-65535";
       };
       mkIPv4Forward = forward: {
         destination = "${forward.ipv4}:${toString forward.port}";
@@ -80,6 +81,17 @@
         ) publicPortForwards;
     in
     {
+      assertions =
+        let
+          netbirdPort = config.services.netbird.clients.default.port;
+        in
+        [
+          {
+            assertion = netbirdPort < turnRelayFirstPort;
+            message = "macchiato's NetBird port ${toString netbirdPort} is inside the TURN relay range forwarded to eturnal, so peers' first packets to it would go to eturnal. Pick a port below ${toString turnRelayFirstPort}.";
+          }
+        ];
+
       boot.kernel.sysctl = {
         "net.ipv6.conf.all.forwarding" = 1;
         # Accept router advertisements on WAN even with forwarding enabled
@@ -262,8 +274,7 @@
         # the cluster come back through the router, so IPv6 needs no source NAT;
         # IPv4 is masqueraded by networking.nat's port forward loopback rule.
         # The internal router addresses are excluded so the services listening
-        # on them keep their ports, and the relay range is left out because it
-        # covers the router's own NetBird port.
+        # on them keep their ports.
         nftables.tables."wan-hairpin" = {
           family = "inet";
           content = ''

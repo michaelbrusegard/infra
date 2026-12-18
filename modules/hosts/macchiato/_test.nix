@@ -133,7 +133,7 @@ let
     ]
     [
       "udp"
-      51820
+      31820
       "services.netbird.clients.default.port"
     ]
   ];

@@ -230,7 +230,12 @@
           useRoutingFeatures = "server";
           clients.default = {
             interface = "vpn_clients";
-            port = 51820;
+            # Not NetBird's default 51820. The cluster's own NetBird peers use
+            # that port and are masqueraded onto the WAN address keeping it, so
+            # a remote peer's packets to WAN:51820 can land on a pod instead of
+            # here. It also has to stay below the TURN relay range, which is
+            # forwarded to eturnal.
+            port = 31820;
             config = {
               DNSLabels = [ config.networking.hostName ];
               ManagementURL = {
