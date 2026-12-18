@@ -2,20 +2,20 @@
 let
   inherit (pkgs) lib stdenv;
 
-  version = "1.11.0";
+  version = "1.11.1";
 
   sources = {
     aarch64-darwin = {
       platform = "darwin-arm64";
-      hash = "sha256-NYEnppDf1ojuKNGEEej4s2IwMEQwYT/IqShNKzNXJCA=";
+      hash = "sha256-YC/6BpWMU/dhqjKkPFQb5prb3ntc8w0upf0+v2qlnt4=";
     };
     x86_64-linux = {
       platform = "linux-x64-gnu";
-      hash = "sha256-U3XxL7WL7j3SvDDp4up8Fmk7ypyRIbbq0O1C0gmyUhY=";
+      hash = "sha256-Hv8WdZcT5nzKhCBnYeNDOMagST3pfsz1iASHpBurWwY=";
     };
     aarch64-linux = {
       platform = "linux-arm64-gnu";
-      hash = "sha256-5EOjHs7FfvTc6DF4sAlEavv3+crhSKVB1AslfjqdxyA=";
+      hash = "sha256-5cBuCixagcw0U1hI6dBbXY9i/qR0BNhBsaJAKefqAbs=";
     };
   };
 
