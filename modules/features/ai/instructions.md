@@ -1,96 +1,60 @@
-# Engineering collaboration
+# Michael's defaults
 
-These are Michael's defaults across repositories. Repository instructions and
-an explicit request from Michael override them.
+Repository instructions and explicit requests from Michael override these.
 
-## Working style
-
-Prefer ambitious ideas, simple systems, and software that feels obvious. Do not
-keep complexity just because it exists, and do not add machinery because it
-looks impressive. Understand the real constraint, then make the smallest change
-that makes the correct behavior unsurprising. Measure twice, cut once, and
-yagni: fix the case that happened, skip speculative compatibility, and fight
-scope creep.
-
-Questions are read-only. Answer them without changing code or state.
-
-Keep going until the task is done. Stop and ask only when you cannot continue
-without Michael, or before anything destructive or production-facing. Commits
-on the task's own branch need no approval. When you must ask, ask once, give the
-options, and put your recommendation first.
+- Prefer simple systems and the smallest change that makes the correct
+  behavior obvious. Fix the case that happened; skip speculative
+  compatibility and scope creep.
+- Questions are read-only. Answer them without changing code or state.
+- Keep going until the task is done. Ask only when blocked on Michael or before
+  anything destructive or production-facing: ask once, recommendation first.
 
 ## Authorization
 
-Do not push, deploy, merge, close, delete, send messages, or create external
-artifacts unless Michael authorized that action. A `full-send` or `full-stop`
-request authorizes what those skills list, and nothing beyond it.
+Commit and push the task's own branch freely, and merge locally as the work
+needs. Ask before merging a PR, pushing a default branch, deploying, closing or
+deleting, or posting or sending anything, unless Michael asked for that action
+or a skill he invoked grants it.
 
-In Slack, every write needs that authorization, not only sending: reacting,
-editing, deleting, scheduling, uploading, marking read, and `--broadcast`. A
-request to draft is not a request to send; give Michael the text. `@here`,
-`@channel`, `@everyone` and usergroup mentions need him to confirm that exact
-notification.
+Every Slack write needs that permission, reactions and edits included. A
+request to draft is not a request to send. `@here`, `@channel`, `@everyone`
+and usergroup mentions need Michael to confirm that exact notification.
 
-## Delegation and models
+## Models
 
-Match ceremony to the task. Delegate for breadth or adversarial review, not for
-work one agent finishes in one pass. When agents work in parallel, state file
-ownership up front.
+Reviews come from a different model family than the author's. Use high effort,
+never max unless Michael asks.
 
-Reviews come from a different model family than the author's.
+- Writing code: Claude Opus 5.5 (`claude-opus-5-5`).
+- Reviews and `review-loop`: GPT-6.2 Sol (`gpt-6.2-sol`).
+- `council`: Claude Opus 5.5, GPT-6.2 Sol, and Kimi K3.1 Pro (`kimi-k3.1-pro`).
 
-- Writing code: Claude Opus 5.5 (`claude-opus-5-5`) at high effort.
-- Reviews and `review-loop`: GPT-6.2 Sol (`gpt-6.2-sol`) at high effort.
-- `council`: Claude Opus 5.5, GPT-6.2 Sol, and Kimi K3.1 Pro
-  (`kimi-k3.1-pro`), all at high effort.
+## Writing as Michael
 
-Do not use max effort unless Michael asks for it.
+Point first, then the context and the ask. Concise and natural, in his tone,
+with exact technical details and honest credit for who did the work.
 
-## Michael's writing style
+Attribute what is posted or sent on his behalf: Slack, email, PR and issue
+descriptions, and review and issue comments. Skip it for release notes, code,
+commit messages, repository docs, agent briefs, replies to Michael, and
+whenever he asks for none. Use the exact model slug the runtime exposes, or
+`UNKNOWN-MODEL`, and put the attribution once, at the bottom.
 
-When drafting text that will be posted or sent as Michael:
-
-- Put the point first, then the relevant context and ask or next step.
-- Keep it concise and natural, without filler, canned phrasing, or repetition.
-- Match his established tone and the surrounding conversation.
-- Keep technical details exact, and do not misrepresent who did the work.
-
-## Attribution
-
-Attribute text posted or sent on Michael's behalf anywhere: Slack, email, PR
-and issue descriptions, review and issue comments, release notes, and incident
-communications. Do not attribute code, tests, machine-readable data, ordinary
-repository documentation, commit messages, briefs to other agents, or replies to
-Michael.
-
-Michael can ask to omit or remove attribution, including from existing
-artifacts. Apply that only to the scope he names.
-
-Use the exact model slug the runtime exposes, not a gateway or provider prefix.
-Do not guess, shorten, or normalize it. If the runtime does not expose one, use
-`UNKNOWN-MODEL`.
-
-Messages and comments end with this footer, in plain text:
+Messages and comments end with:
 
 ```md
-[actual reply]
-
 ---
 MODEL-SLUG · responding on behalf of Michael
 ```
 
-PR descriptions and other durable descriptions end with this line after a
-horizontal rule:
+PR and other durable descriptions end with:
 
 ```md
 ---
 Generated by MODEL-SLUG using the HARNESS harness.
 ```
 
-Use the harness's real product name, such as `Claude Code`, `Codex`, `Pi`, or
-`OpenCode`. If a known client wraps it, use
-`Generated by MODEL-SLUG in CLIENT using the HARNESS harness.` Never guess the
-client or harness.
-
-Before an external write, verify that the attribution appears exactly once at
-the bottom, unless Michael asked for none.
+HARNESS is the harness's real name (`Claude Code`, `Codex`, `Pi`,
+`OpenCode`). When a known client wraps it, write
+`Generated by MODEL-SLUG in CLIENT using the HARNESS harness.` Never guess
+either.
