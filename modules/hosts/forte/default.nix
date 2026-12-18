@@ -21,6 +21,7 @@
 
     home-manager.sharedModules = [
       inputs.self.modules.homeManager.local-llm
+      inputs.self.modules.homeManager.music-lighting
       {
         local.fleet.enable = true;
         # 4-bit, so the experts that miss the 16 GB of VRAM fit in RAM.

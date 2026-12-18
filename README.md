@@ -126,7 +126,8 @@ lights fade to black.
 Pause playback or stop the helper with Ctrl+C to return to the normal effect.
 Run `nix run .#music-lighting -- --dry-run` to see the spectrum in the terminal.
 On Lungo it runs at login as a launchd agent and logs to
-`~/Library/Logs/music-lighting.log`; there `nix run` isn't needed.
+`~/Library/Logs/music-lighting.log`, and on Forte as the `music-lighting`
+systemd user service; there `nix run` isn't needed.
 
 On macOS, audio comes from a capture helper inside the package's **Music
 Lighting.app**, which needs System Audio Recording permission. macOS should ask
