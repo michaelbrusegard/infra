@@ -184,6 +184,11 @@ pkgs.testers.runNixOSTest {
             allow("trustedInterfaces br_lan reaches SSH on the router", "tcp", "10.0.15.1", ${toString sshPort}),
         ])
 
+    with subtest("private destinations are refused instead of sent to the ISP"):
+        private = [deny("", "tcp", "10.0.188.2", 443), deny("", "tcp", "fd7a:115c:a1e0:188::2", 443)]
+        for (_, host, _), (verdict, _) in run_probes(lan, private).items():
+            assert verdict == "refused", f'oifname "enp7s0" private daddr reject: tcp to {host} was {verdict}, expected a reset'
+
     with subtest("iot"):
         egress = dict.fromkeys(("tcp", "udp"), 'iifname "iot" oifname "enp7s0" accept')
         outside_dns = 'iifname "iot" oifname "enp7s0" th dport { 53, 853 } drop'

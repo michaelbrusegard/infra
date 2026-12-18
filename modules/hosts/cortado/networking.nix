@@ -154,6 +154,15 @@
             # Never permit unsolicited forwarding from the ISP.
             iifname "${wanInterface}" drop
 
+            # The ISP silently drops private destinations. Refuse them here so
+            # the sender gives up at once: NetBird peers advertise the private
+            # address they reach their relay at, and a client dialing it
+            # waits 30 seconds on silence before falling back to the name.
+            oifname "${wanInterface}" ip daddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 } meta l4proto tcp reject with tcp reset
+            oifname "${wanInterface}" ip daddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 } reject with icmpx admin-prohibited
+            oifname "${wanInterface}" ip6 daddr fc00::/7 meta l4proto tcp reject with tcp reset
+            oifname "${wanInterface}" ip6 daddr fc00::/7 reject with icmpx admin-prohibited
+
             iifname "${lanBridge}" oifname "${wanInterface}" accept
             iifname "${lanBridge}" oifname "${iotInterface}" accept
             iifname "${netbirdInterface}" oifname { "${lanBridge}", "${iotInterface}", "${wanInterface}" } accept
