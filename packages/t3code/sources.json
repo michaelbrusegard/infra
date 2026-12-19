@@ -1,7 +1,7 @@
 {
-  "version": "0.1.16",
+  "version": "0.1.17",
   "aarch64-linux": {
     "file": "T3-Code-arm64.AppImage",
-    "hash": "sha256-NZ+ZC/+MlWC6qtzIg8LFUk0sUBSzdnRARLTc4LPDx/k="
+    "hash": "sha256-H9r8Zk+NxHCJczw7RnXS/d0ZoLB0XXop/ajhxoHuoX0="
   }
 }

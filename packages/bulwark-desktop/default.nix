@@ -7,7 +7,7 @@
 }:
 let
   pname = "bulwark";
-  version = "0.1.0-beta.67";
+  version = "0.1.0-beta.68";
   releaseUrl = "https://github.com/bulwarkmail/desktop/releases/download/v${version}";
 
   meta = {
@@ -31,11 +31,11 @@ let
         {
           x86_64-linux = {
             arch = "x86_64";
-            hash = "sha256-0QqJTd3IAm1FwXUZFYs0vl+mNM/fCRnLmDp7rxDM4N4=";
+            hash = "sha256-oXTamTmxK15RsmaRlD6/jheiKN0wNc9AGEviXsluYK0=";
           };
           aarch64-linux = {
             arch = "arm64";
-            hash = "sha256-peOwGoK/LAZvOK71lRX3r2n9EqBPag1+lKpK35QF1zI=";
+            hash = "sha256-nDcKIJeSgTQe4ySjdQJ9f4EkctTlUXZdy1ADlpD22Zw=";
           };
         }
         .${stdenvNoCC.hostPlatform.system};
@@ -72,7 +72,7 @@ let
 
     src = fetchurl {
       url = "${releaseUrl}/Bulwark-${version}-universal.zip";
-      hash = "sha256-Ayi+uSGpxuq/VTlQUlGvlQzyBe2Txcw72yzBoUP9x38=";
+      hash = "sha256-0AX1opDAGyqQfnK0HaPdppGjL6V7koPtY0T2D6z9Qb0=";
     };
 
     nativeBuildInputs = [ unzip ];
