@@ -14,6 +14,7 @@
       desktop
       fleet
       gaming
+      yubikey-login
     ];
 
     home-manager.sharedModules = [

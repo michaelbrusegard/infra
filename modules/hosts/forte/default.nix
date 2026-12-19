@@ -15,6 +15,7 @@
       dialpad
       fleet
       gaming
+      yubikey-login
     ];
 
     local.battery.chargeLimit = 80;

@@ -15,6 +15,7 @@
         automatic-timezone
         desktop
         fleet
+        yubikey-login
       ];
 
       home-manager.sharedModules = [
