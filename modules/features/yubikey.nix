@@ -8,7 +8,12 @@
   # sudo, polkit and sshd keep their own methods: the key is not plugged into
   # a machine reached over SSH.
   flake.modules.nixos.yubikey-login =
-    { lib, pkgs, ... }:
+    {
+      config,
+      lib,
+      pkgs,
+      ...
+    }:
     let
       user = "michaelbrusegard";
       # A shared origin lets one registration work on every machine, instead
@@ -25,16 +30,17 @@
       ];
     in
     {
-      security.pam.u2f = {
-        control = "required";
-        settings = {
-          authfile = pkgs.writeText "u2f-keys" "${user}:${lib.concatStringsSep ":" credentials}\n";
-          inherit origin;
-          appid = origin;
-          cue = true;
-        };
+      security.pam.u2f.settings = {
+        authfile = pkgs.writeText "u2f-keys" "${user}:${lib.concatStringsSep ":" credentials}\n";
+        inherit origin;
+        appid = origin;
+        cue = true;
       };
 
+      # Password first, then the touch: the greeter and the lock screen take
+      # the password before PAM starts, and a TTY now asks in that order too.
+      # The password must not end the stack on its own, so it is required, and
+      # the key may only end it once the password has passed.
       security.pam.services =
         lib.genAttrs
           [
@@ -42,8 +48,15 @@
             "desktop-shell"
             "login"
           ]
-          (_: {
-            u2f.enable = true;
+          (name: {
+            u2f = {
+              enable = true;
+              control = "sufficient";
+            };
+            rules.auth = {
+              unix.control = lib.mkForce "required";
+              u2f.order = config.security.pam.services.${name}.rules.auth.unix.order + 10;
+            };
           });
     };
 
