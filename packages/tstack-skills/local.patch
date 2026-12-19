@@ -1,0 +1,63 @@
+--- a/catch-up/SKILL.md
++++ b/catch-up/SKILL.md
+@@ -8,10 +8,11 @@
+ Get the user back into flow on an old thread with minimal cognitive load, or
+ clear it out if the work is no longer needed.
+ 
+-A "catch up" request authorizes closing this thread's own PRs/issues, posting
+-the teammate handoff comment, rebasing with `--force-with-lease`, cleaning up
+-task-started resources, and settling on Drop. Never merge or close a teammate's
+-PR. Use `leaving-pr-comments` for every GitHub comment.
++A "catch up" request authorizes drafting or closing this thread's own PRs,
++closing its obsolete issues, posting the teammate handoff comment, rebasing
++with `--force-with-lease`, cleaning up task-started resources, and settling on
++Drop. Never merge or close a teammate's PR. Use `leaving-pr-comments` for
++every GitHub comment.
+ 
+ ## 1. Check if the work is still needed
+ 
+@@ -30,9 +31,11 @@
+ 
+ ## 2A. DROP — close, notify, clean up, settle
+ 
+-1. **Close:** Close this thread's open PR(s) and obsolete issues we opened,
+-   with a one-line reason. If closing in favor of a teammate's *open* PR, leave
+-   the shared bug/feature issue open for their PR to close.
++1. **Draft or close:** Close this thread's open PR(s) and obsolete issues we
++   opened, with a one-line reason, only when a merged or further-along PR
++   replaces ours. If closing in favor of a teammate's *open* PR, leave the
++   shared bug/feature issue open for their PR to close. Otherwise mark our open
++   PR(s) as draft and leave their issues open.
+ 2. **Notify:** If closed in favor of a teammate's open PR, comment on their PR
+    saying ours (link it) was closed in favor of theirs and asking them to let
+    the user know directly if theirs won't merge.
+--- a/file-pr/SKILL.md
++++ b/file-pr/SKILL.md
+@@ -38,14 +38,9 @@
+ before/after captures). When no permanent test cleared the repo's bar, write
+ `Tests kept: none` and show the proof instead.
+ 
+-End the description with the model name and harness that made the changes, for
+-example `Created with <model> in <harness>.` Include subagent models that wrote
+-part of the change. Use the human-readable model name reported by the harness,
+-runtime info, or model catalog rather than a raw slug. Treat models reported by
+-the harness as public by default; do not omit or replace a known model name
+-because it is newer than your training cutoff or unfamiliar. Use the harness
+-name alone only when the harness does not expose a model identity, and never
+-substitute another model's name.
++End the description with the provenance line from the global agent
++instructions, after a horizontal rule. Name subagent models that wrote part of
++the change. Omit it only when the user asked for no attribution.
+ 
+ Before submission, check the title, description, quotes, and attachments for
+ secrets and private details.
+--- a/sol-loop/SKILL.md
++++ b/sol-loop/SKILL.md
+@@ -1,6 +1,6 @@
+ ---
+ name: sol-loop
+-description: Use when the user says "sol loop".
++description: Use when the user says "sol loop" or "review loop".
+ ---
+ 
+ # sol-loop

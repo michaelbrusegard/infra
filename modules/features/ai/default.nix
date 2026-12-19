@@ -1,3 +1,4 @@
+{ inputs, ... }:
 {
   flake.modules.homeManager.ai =
     {
@@ -14,8 +15,9 @@
       # Skill scripts such as babysit-pr's pr-wait use `#!/usr/bin/env python3`,
       # which NixOS cannot resolve outside a dev shell.
       skillsDir = pkgs.runCommand "agent-skills" { buildInputs = [ pkgs.python3 ]; } ''
-        cp -r ${./skills} "$out"
-        chmod u+w "$out"
+        cp -r ${pkgs.tstack-skills} "$out"
+        chmod -R u+w "$out"
+        cp -r ${./skills}/. "$out"
         cp -r ${slackCli}/share/slack-cli/skills/slack "$out/slack"
         chmod -R u+w "$out"
         patchShebangs "$out"
@@ -24,9 +26,9 @@
       # reads only its own directory. Link skills one by one to leave room for
       # unmanaged ones, and avoid the modules' skills options, which read the
       # store at eval time.
-      skillNames =
-        lib.attrNames (lib.filterAttrs (_: type: type == "directory") (builtins.readDir ./skills))
-        ++ [ "slack" ];
+      skillsIn =
+        dir: lib.attrNames (lib.filterAttrs (_: type: type == "directory") (builtins.readDir dir));
+      skillNames = skillsIn "${inputs.tstack}/skills" ++ skillsIn ./skills ++ [ "slack" ];
       skillFilesIn =
         directory: recursive:
         lib.listToAttrs (

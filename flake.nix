@@ -98,6 +98,10 @@
       url = "github:asus-linux-drivers/asus-dialpad-driver";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    tstack = {
+      url = "github:t3dotgg/tstack";
+      flake = false;
+    };
     slack-cli = {
       url = "github:michaelbrusegard/slack-cli";
       inputs = {

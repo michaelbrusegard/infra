@@ -1199,7 +1199,8 @@
         "slack-cli": "slack-cli",
         "sops-nix": "sops-nix",
         "t3code": "t3code",
-        "treefmt-nix": "treefmt-nix"
+        "treefmt-nix": "treefmt-nix",
+        "tstack": "tstack"
       }
     },
     "rust-overlay": {
@@ -1353,6 +1354,22 @@
       "original": {
         "owner": "numtide",
         "repo": "treefmt-nix",
+        "type": "github"
+      }
+    },
+    "tstack": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797225307,
+        "narHash": "sha256-blRWDuVEZqPaUfKtJ8UyccS62Sg5TQK5dg1cA+7g3GA=",
+        "owner": "t3dotgg",
+        "repo": "tstack",
+        "rev": "b4260d887cf22bd26617cdf86847138577d46414",
+        "type": "github"
+      },
+      "original": {
+        "owner": "t3dotgg",
+        "repo": "tstack",
         "type": "github"
       }
     },

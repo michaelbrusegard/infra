@@ -12,6 +12,7 @@
     {
       checks = {
         inherit (config.packages) music-lighting;
+        tstack-skills = pkgs.callPackage ../../packages/tstack-skills { src = inputs.tstack; };
       }
       // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
         inherit (config.packages) images keyboard-tests;

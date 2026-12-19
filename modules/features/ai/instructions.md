@@ -26,7 +26,7 @@ Reviews come from a different model family than the author's. Use high effort,
 never max unless Michael asks.
 
 - Writing code: Claude Opus 5.5 (`claude-opus-5-5`).
-- Reviews and `review-loop`: GPT-6.2 Sol (`gpt-6.2-sol`).
+- Reviews and `sol-loop`: GPT-6.2 Sol (`gpt-6.2-sol`).
 - `council`: Claude Opus 5.5, GPT-6.2 Sol, and Kimi K3.1 Pro (`kimi-k3.1-pro`).
 
 ## Writing as Michael
@@ -37,10 +37,11 @@ with exact technical details and honest credit for who did the work.
 Attribute what is posted or sent on his behalf: Slack, email, PR and issue
 descriptions, and review and issue comments. Skip it for release notes, code,
 commit messages, repository docs, agent briefs, replies to Michael, and
-whenever he asks for none. Use the exact model slug the runtime exposes, or
-`UNKNOWN-MODEL`, and put the attribution once, at the bottom.
+whenever he asks for none. GitHub comments follow `leaving-pr-comments`. For
+the rest, use the exact model slug the runtime exposes, or `UNKNOWN-MODEL`, and
+put the attribution once, at the bottom.
 
-Messages and comments end with:
+Slack messages and emails end with:
 
 ```md
 ---
