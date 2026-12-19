@@ -1253,11 +1253,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797552550,
-        "narHash": "sha256-jg0e3JMrJh7NMETryC4Oa7MwWgTYZ9gkBt62Q/4+nkg=",
+        "lastModified": 1797679920,
+        "narHash": "sha256-yctqfFOjoamg5UTePW2iB4M+XQMoTPdbxVNULzV5ztE=",
         "owner": "michaelbrusegard",
         "repo": "slack-cli",
-        "rev": "1c9829b545c88566e6d5bd16e4239a4e3d1a7539",
+        "rev": "6d7e0a2f36b9334a07ceecdcb74e742aa7a14339",
         "type": "github"
       },
       "original": {
