@@ -14,11 +14,12 @@
     "aarch64Hash": "sha256-8KZslkkEhNmc3NHCB57jeFUeRRcfEuHlS+s7g4e4/qQ="
   },
   "designcraft": {
-    "hash": "sha256-zvOVbLvU3xCHvIRSAOWeXEeGZqQLGCnUuWWS4Af9m6Y=",
+    "hash": "sha256-Vx+6rEd8q6+PTWWpoD4A0U/TVdusy9VBB8nFbe1PXBQ=",
     "repo": "storytold/designcraft",
-    "version": "0.22.0",
-    "cliHash": "sha256-+WAVG/q6yHtqpBOn6+knIhJ9s8nOLQKytjU2J+8OVoA=",
-    "aarch64Hash": "sha256-pWDUGX4VPbzMwu1prESNt/VKL2Faox7wrkpbLOmwOgQ="
+    "version": "0.23.0",
+    "cliHash": "sha256-yOvYpRUU0y9ZRzWcm3rNnQCDJSXXRIt+zt3at9AJyr8=",
+    "aarch64Hash": "sha256-Odemvbj5g1uO2p6MH6JxZ8RiLvyBBCZa2fO/nUH9xtU=",
+    "cliPlatform": "universal"
   },
   "effectcraft": {
     "hash": "sha256-0XYDXv1auwqLVeOHUEqpz3HQC0+9Vi0g9o+t9v7HN1c=",
