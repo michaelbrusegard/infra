@@ -92,7 +92,7 @@ spec:
               mountPath: /plugins
       containers:
         - name: cliproxy
-          image: docker.io/eceasy/cli-proxy-api:v8.1.15@sha256:8646253688f309d310008f5e8f259e1d2920fcbd27e55c9e3de1f5fcc98b9127
+          image: docker.io/eceasy/cli-proxy-api:v8.1.31@sha256:27cdb192e540f4886da2835cdb13c308f64e2f5b01e5b168a7c0cfbd4482c8aa
           command:
             - /CLIProxyAPI/CLIProxyAPI
           args:
