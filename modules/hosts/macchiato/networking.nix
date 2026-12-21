@@ -105,6 +105,25 @@
         "net.ipv6.fib_multipath_hash_policy" = 1;
       };
 
+      # igc reserves two Tx descriptors too few for a TSO packet, and when the
+      # ring fills it can stop without telling the NIC about queued packets.
+      # The ring to espresso-0 fills whenever 10G traffic heads to its 2.5G
+      # port, so the queue hangs every few days and the reset drops the link.
+      # With TSO off, the kernel splits packets before igc sees them.
+      # TODO: drop once nixpkgs' kernel has https://lists.osuosl.org/pipermail/intel-wired-lan/Week-of-Mon-20260928/057362.html
+      systemd.network.links."10-igc" = {
+        matchConfig.Driver = "igc";
+        # Only the first matching .link file applies, so this repeats the
+        # naming from systemd's 99-default.link.
+        linkConfig = {
+          NamePolicy = "keep kernel database onboard slot path";
+          AlternativeNamesPolicy = "database onboard slot path mac";
+          MACAddressPolicy = "persistent";
+          TCPSegmentationOffload = false;
+          TCP6SegmentationOffload = false;
+        };
+      };
+
       networking = {
         useDHCP = false;
         nftables.enable = true;
