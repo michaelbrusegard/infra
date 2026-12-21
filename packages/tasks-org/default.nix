@@ -24,7 +24,7 @@
 }:
 let
   pname = "tasks-org";
-  version = "15.14.2";
+  version = "15.15";
   # A release tagged 15.14 names its files 15.14.0.
   fileVersion = if lib.length (lib.splitString "." version) == 2 then "${version}.0" else version;
   # update.tasks.org keeps only the newest files; the release keeps them all.
@@ -49,19 +49,19 @@ let
     {
       x86_64-linux = {
         name = "linux-amd64.tar.gz";
-        hash = "sha256-LebX75/bnlQhwuMABK2fosf/u7svBX/V7zGQopg678w=";
+        hash = "sha256-tVYGJycaDd1M5ytVUSkWnSbWCiUCM6bc3h4PnukNQck=";
       };
       aarch64-linux = {
         name = "linux-aarch64.tar.gz";
-        hash = "sha256-kghj/NN2Z3tPEbfq4/ZEYzfOZfuCX1EuS+dmd14BmEo=";
+        hash = "sha256-EqODvagBbSM/t2aizwMYY8pIYQOEDCUe7VRPmWmypkI=";
       };
       x86_64-darwin = {
         name = "mac-amd64.zip";
-        hash = "sha256-Nq/yyPF5bFpy5N+oEr4H4pbpTO02Jq56dgVsIeAA0po=";
+        hash = "sha256-jRZr7pfCgIXUXil8yQfGt4ygbJyq7wpSGMKotOI8aG4=";
       };
       aarch64-darwin = {
         name = "mac-aarch64.zip";
-        hash = "sha256-Y2Ra5fqh2sYRnnOjapC1QFrX6Y/K+Y6idCI/3GTxsRQ=";
+        hash = "sha256-pu1v+O+Z7lHqG6JGYMlgg9DIqqrXoXytAW6GLTUWLx0=";
       };
     }
     .${stdenvNoCC.hostPlatform.system};

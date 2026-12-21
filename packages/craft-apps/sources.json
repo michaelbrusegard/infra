@@ -22,11 +22,12 @@
     "cliPlatform": "universal"
   },
   "effectcraft": {
-    "hash": "sha256-0XYDXv1auwqLVeOHUEqpz3HQC0+9Vi0g9o+t9v7HN1c=",
+    "hash": "sha256-3JN0pwzBUaSgDO6i2/oOkBgcb6iddNERiQeUpiwMsoU=",
     "repo": "storytold/effectcraft",
-    "version": "0.26.0",
-    "cliHash": "sha256-B7q1aCSto4Ac7+45a+uQGydRlvy+nagNyWd0TcFwOpA=",
-    "aarch64Hash": "sha256-SpHPKKs5MXPl/uZdt9g7NcoL96wvqdEpQhdgPRKXP84="
+    "version": "0.27.0",
+    "cliHash": "sha256-sJEj9sfi4qH8xDzge0Pqk7KnmUjlMbYfD1MdWHocSdY=",
+    "aarch64Hash": "sha256-aNkeIIIGgCINjUqQ29H31U++Oitzh+RXtKp7IrrsQtQ=",
+    "cliPlatform": "universal"
   },
   "filmcraft": {
     "hash": "sha256-iZ6ILgsJ7Lt/OQOzurxh53T7nFFwdOPwxHr7G5G5oXI=",
