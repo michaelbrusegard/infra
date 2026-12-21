@@ -22,7 +22,7 @@ ARG POSTGRESQL_18_PGROUTING_VERSION=4.0.3-1.pgdg12+1
 # renovate: suite=bookworm-pgdg depName=postgresql-18-pgrouting-scripts
 ARG POSTGRESQL_18_PGROUTING_SCRIPTS_VERSION=4.0.3-1.pgdg12+1
 # renovate: suite=bookworm-pgdg depName=postgresql-18-pgvector
-ARG POSTGRESQL_18_PGVECTOR_VERSION=0.8.7-2.pgdg12+1
+ARG POSTGRESQL_18_PGVECTOR_VERSION=1.0.0-1.pgdg12+1
 # renovate: suite=bookworm-pgdg depName=postgresql-18-postgis-3
 ARG POSTGRESQL_18_POSTGIS_3_VERSION=3.7.0+dfsg-3.pgdg12+1
 # renovate: suite=bookworm-pgdg depName=postgresql-18-postgis-3-scripts
