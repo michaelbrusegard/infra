@@ -17,5 +17,5 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
       -o /out/netbird-proxy ./proxy/cmd/proxy
 
 # Preserve upstream's CA certificates, UID, shell and filesystem layout.
-FROM docker.io/netbirdio/reverse-proxy:0.84.1@sha256:7479216e4e2be04c8b8f03689d72bf913e1e24e5f2416cf89e52dc406fcbafc4
+FROM docker.io/netbirdio/reverse-proxy:0.85.2@sha256:18c335ee67f6bb986efaf0f5d7a11352e58ea01c2af76e5b44ef6936d7a9a8a1
 COPY --from=build /out/netbird-proxy /go/bin/netbird-proxy
