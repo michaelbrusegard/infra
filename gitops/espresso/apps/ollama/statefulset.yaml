@@ -16,7 +16,7 @@ spec:
     spec:
       initContainers:
         - name: model-pull
-          image: ollama/ollama:0.40.21@sha256:0d86bde2e2f8bb0fd4798d233811601dead1f662d72164283f77e73ba1530fae
+          image: ollama/ollama:0.40.23@sha256:c7ac3df24a7e3ff8a3c96a9c6cfd421767883abd3a6425138b694d921d55bc13
           command:
             - sh
             - -c
@@ -40,7 +40,7 @@ spec:
               mountPath: /root/.ollama
       containers:
         - name: ollama
-          image: ollama/ollama:0.40.21@sha256:0d86bde2e2f8bb0fd4798d233811601dead1f662d72164283f77e73ba1530fae
+          image: ollama/ollama:0.40.23@sha256:c7ac3df24a7e3ff8a3c96a9c6cfd421767883abd3a6425138b694d921d55bc13
           env:
             - name: OLLAMA_HOST
               value: 0.0.0.0:11434

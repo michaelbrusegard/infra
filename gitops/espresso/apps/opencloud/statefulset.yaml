@@ -47,7 +47,7 @@ spec:
               mountPath: /apps
       containers:
         - name: opencloud
-          image: opencloudeu/opencloud:9.1.1@sha256:d7d5b547f9e41db24f030d6a6857c4184752b2c875c936952ee0601b6531cd51
+          image: opencloudeu/opencloud:9.1.2@sha256:f0ca354de614f4196ce67e9a2bd896baf3b08e77fe5794ba3c7905b056cf0d66
           # init writes opencloud.yaml with generated secrets on first start;
           # it lives on the data volume so it is backed up with the files.
           command:
@@ -179,7 +179,7 @@ spec:
         # purge-expired asks the running server to delete trash older than
         # 30 days; the upload cleanup reads the data volume directly.
         - name: maintenance
-          image: opencloudeu/opencloud:9.1.1@sha256:d7d5b547f9e41db24f030d6a6857c4184752b2c875c936952ee0601b6531cd51
+          image: opencloudeu/opencloud:9.1.2@sha256:f0ca354de614f4196ce67e9a2bd896baf3b08e77fe5794ba3c7905b056cf0d66
           command:
             - /bin/sh
             - -c
