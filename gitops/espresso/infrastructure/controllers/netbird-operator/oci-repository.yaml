@@ -7,5 +7,5 @@ spec:
   interval: 1h0m0s
   url: oci://ghcr.io/netbirdio/helm-charts/netbird-operator
   ref:
-    tag: "0.8.0"
-    digest: sha256:d836ce83f06e7749f826a2ebe680bbec17a9545c7ed4645c4d6217a472d94b8d
+    tag: "0.10.0"
+    digest: sha256:90a7ff49dd3556b12e409895fd9ac9bd63d6b3a93790fc92cb2fce383fb81834
