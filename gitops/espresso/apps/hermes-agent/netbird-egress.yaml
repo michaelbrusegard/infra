@@ -23,7 +23,7 @@ spec:
       app: hermes-agent
   injectionMode: Sidecar
   containerOverride:
-    image: netbirdio/netbird:0.84.1@sha256:930fdb6e8ed56612538c88cb3c2079d7bd9b17f944c4754fb0a8f2a86f01e867
+    image: netbirdio/netbird:0.85.2@sha256:51e03e12652d24976bdb6655fc5acb9434700d8db109a54d6cdd3c7d7ae217c2
     env:
       - name: NB_SETUP_KEY
         valueFrom:
