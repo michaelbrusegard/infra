@@ -528,6 +528,10 @@ Invoke-Section "Configuring Input Devices (Keyboard & Mouse)" {
 }
 
 Invoke-Section "Configuring System & UI Behavior" {
+  # NixOS on the same machine keeps the hardware clock in UTC. Windows would
+  # read it as local time and start with the wrong hour.
+  Write-Host "Reading the hardware clock as UTC."
+  Set-RegistryValue -Path "HKLM:\SYSTEM\CurrentControlSet\Control\TimeZoneInformation" -Name "RealTimeIsUniversal" -Value 1
   Write-Host "Disabling verbose status messages during startup/shutdown."
   Set-RegistryValue -Path "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System" -Name "VerboseStatus" -Value 0
   Write-Host "Disabling parameter display on blue screen."
