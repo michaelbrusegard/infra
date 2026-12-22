@@ -15,6 +15,7 @@
         automatic-timezone
         desktop
         fleet
+        watchdog
         yubikey-login
       ];
 

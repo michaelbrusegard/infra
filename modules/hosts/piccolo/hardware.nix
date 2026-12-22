@@ -260,9 +260,9 @@
         # here needs the SRK; the initrd keeps its TPM for the unlock.
         tpm2.enable = false;
 
-        # The Snapdragon watchdog counts to 32 seconds at most, so systemd's
-        # ten minutes at shutdown are refused and the watchdog stays off anyway.
-        settings.Manager.RebootWatchdogSec = "off";
+        # The laptop has frozen solid with nothing in the log. No storage rebuilds
+        # stall it as they do the servers, so it need not wait their ten minutes.
+        settings.Manager.RuntimeWatchdogSec = lib.mkForce "1min";
 
         services.piccolo-dsps = {
           description = "Start the audio and compute DSPs";
@@ -275,6 +275,10 @@
           };
         };
       };
+
+      # The kernel has no NMI watchdog on this chip and refuses the write, which
+      # would fail systemd-sysctl.
+      boot.kernel.sysctl."kernel.nmi_watchdog" = lib.mkForce null;
 
       environment.etc."systemd/system-sleep/piccolo-lid-wake".source = lidWake;
 
