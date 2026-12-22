@@ -20,7 +20,8 @@ function Invoke-Section {
   try {
     & $Body
   } catch {
-    Write-Error "Section '$Name' failed: $_"
+    # Write-Error would end the script here, because errors are set to stop it.
+    Write-Warning "Section '$Name' failed: $_"
     $failures.Add($Name)
   }
 }
