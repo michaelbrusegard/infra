@@ -25,9 +25,9 @@ and usergroup mentions need Michael to confirm that exact notification.
 Reviews come from a different model family than the author's. Use high effort,
 never max unless Michael asks.
 
-- Writing code: Claude Opus 5.5 (`claude-opus-5-5`).
+- Writing code: Claude Opus 5.6 (`claude-opus-5-6`).
 - Reviews and `sol-loop`: GPT-6.2 Sol (`gpt-6.2-sol`).
-- `council`: Claude Opus 5.5, GPT-6.2 Sol, and Kimi K3.1 Pro (`kimi-k3.1-pro`).
+- `council`: Claude Opus 5.6, GPT-6.2 Sol, and Kimi K3.1 Pro (`kimi-k3.1-pro`).
 
 ## Writing as Michael
 

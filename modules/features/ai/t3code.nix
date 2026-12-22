@@ -418,7 +418,7 @@ in
                   favorites = [
                     {
                       provider = "claudeAgent";
-                      model = "claude-opus-5-5";
+                      model = "claude-opus-5-6";
                     }
                     {
                       provider = "claudeAgent";

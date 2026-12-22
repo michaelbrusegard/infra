@@ -406,7 +406,7 @@
           package = direnvWrapped claudeWithGateway "claude";
           context = agentInstructions;
           settings = {
-            model = "claude-opus-5-5";
+            model = "claude-opus-5-6";
             effortLevel = "high";
             env = claudeEnv;
             modelPicker.options = claudeGatewayModels;
@@ -465,7 +465,7 @@
                 | test("^(npm:)?@router-for-me/pi-cliproxyapi-provider(@.*)?$|^/nix/store/[^/]+-pi-cliproxyapi-provider-[^/]+$");
               .npmCommand = [$npm]
               | .defaultProvider = "anthropic"
-              | .defaultModel = "claude-opus-5-5"
+              | .defaultModel = "claude-opus-5-6"
               | .defaultThinkingLevel = "high"
               # Agent apps start Pi without a UI in fresh worktrees, where the
               # trust prompt cannot appear and repo skills would be skipped.
@@ -481,7 +481,7 @@
               --arg npm ${lib.escapeShellArg (lib.getExe' pkgs.nodejs "npm")} '{
                 npmCommand: [$npm],
                 defaultProvider: "anthropic",
-                defaultModel: "claude-opus-5-5",
+                defaultModel: "claude-opus-5-6",
                 defaultThinkingLevel: "high",
                 defaultProjectTrust: "always",
                 retry: {maxRetries: 6},
