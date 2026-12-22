@@ -169,37 +169,11 @@
           };
         };
 
-        # Pi's llama.cpp extension expects llama.cpp's own router.
-        local.pi.providers.local = {
-          name = "Local";
-          baseUrl = "${url}/v1";
-          api = "openai-completions";
-          # llama-server takes no key, but Pi hides a provider without one.
-          apiKey = "local";
-          compat = {
-            thinkingFormat = "qwen-chat-template";
-            maxTokensField = "max_tokens";
-          };
-          models = lib.mapAttrsToList (id: model: {
-            inherit id;
-            inherit (model) name;
-            reasoning = true;
-            contextWindow = contextSize;
-            maxTokens = maxOutput;
-            cost = {
-              input = 0;
-              output = 0;
-              cacheRead = 0;
-              cacheWrite = 0;
-            };
-          }) models;
-        };
-
-        # T3 lists Pi's models on its own; this pins the local ones in the
+        # T3 lists OpenCode's models on its own; this pins the local ones in the
         # picker on the machines that serve them.
         local.t3code.policy.settings.favorites.value = lib.mkAfter (
           map (id: {
-            provider = "pi";
+            provider = "opencode";
             model = "local/${id}";
           }) (lib.attrNames models)
         );

@@ -22,7 +22,7 @@
         chmod -R u+w "$out"
         patchShebangs "$out"
       '';
-      # Codex, Pi, OpenCode, and Antigravity read ~/.agents/skills; Claude Code
+      # Codex, OpenCode, and Antigravity read ~/.agents/skills; Claude Code
       # reads only its own directory. Link skills one by one to leave room for
       # unmanaged ones, and avoid the modules' skills options, which read the
       # store at eval time.
@@ -48,118 +48,6 @@
         # the upstream credential. GUI apps must not depend on shell exports.
         apiKey = "netbird";
       };
-      # Pi 1.5.2's catalog predates GPT-6.2. These mirror its built-in OpenAI
-      # GPT-6.1 Sol entry with OpenAI's published prices; drop them once Pi
-      # ships the models itself.
-      piOpenAIGpt =
-        {
-          id,
-          name,
-          cost,
-        }:
-        {
-          inherit id name cost;
-          reasoning = true;
-          input = [
-            "text"
-            "image"
-          ];
-          contextWindow = 272000;
-          maxTokens = 128000;
-          thinkingLevelMap = {
-            off = null;
-            minimal = null;
-            low = "low";
-            medium = "medium";
-            high = "high";
-            xhigh = "xhigh";
-            max = "max";
-          };
-          compat = {
-            supportsStrictMode = true;
-            supportsOpenAIGrammarTools = true;
-            supportsAdditionalTools = true;
-            supportsToolSearch = true;
-            supportsMidConvoSystemMessages = true;
-            supportsExplicitPromptCacheMode = true;
-            supportsMidConvoEffort = true;
-          };
-        };
-      # Route Pi's built-in providers through the gateway, keeping their catalogs.
-      piModels.providers =
-        lib.recursiveUpdate
-          (lib.mapAttrs
-            (_: baseUrl: {
-              inherit baseUrl;
-              inherit (cliproxy) apiKey;
-            })
-            {
-              anthropic = cliproxy.baseUrl;
-              openai = "${cliproxy.baseUrl}/v1";
-              moonshotai = "${cliproxy.baseUrl}/v1";
-            }
-          )
-          {
-            openai.models = [
-              (piOpenAIGpt {
-                id = "gpt-6.2-sol";
-                name = "GPT-6.2 Sol";
-                cost = {
-                  input = 2;
-                  output = 10;
-                  cacheRead = 0.1;
-                  cacheWrite = 2.5;
-                  tiers = [
-                    {
-                      inputTokensAbove = 272000;
-                      input = 4;
-                      output = 15;
-                      cacheRead = 0.2;
-                      cacheWrite = 5;
-                    }
-                  ];
-                };
-              })
-              (piOpenAIGpt {
-                id = "gpt-6.3-astra";
-                name = "GPT-6.3 Astra";
-                cost = {
-                  input = 8;
-                  output = 40;
-                  cacheRead = 0.4;
-                  cacheWrite = 10;
-                  tiers = [
-                    {
-                      inputTokensAbove = 272000;
-                      input = 16;
-                      output = 60;
-                      cacheRead = 0.8;
-                      cacheWrite = 20;
-                    }
-                  ];
-                };
-              })
-              (piOpenAIGpt {
-                id = "gpt-6.2-astra";
-                name = "GPT-6.2 Astra";
-                cost = {
-                  input = 8;
-                  output = 40;
-                  cacheRead = 0.4;
-                  cacheWrite = 10;
-                  tiers = [
-                    {
-                      inputTokensAbove = 272000;
-                      input = 16;
-                      output = 60;
-                      cacheRead = 0.8;
-                      cacheWrite = 20;
-                    }
-                  ];
-                };
-              })
-            ];
-          };
       # The gateway translates Anthropic Messages for its other models, but
       # Claude Code's discovery keeps only IDs containing "claude".
       claudeGatewayModels = [
@@ -264,16 +152,6 @@
           });
     in
     {
-      imports = [
-        {
-          options.local.pi.providers = lib.mkOption {
-            type = lib.types.attrsOf lib.types.anything;
-            default = { };
-            description = "More providers for Pi's models.json, by ID, such as local models.";
-          };
-        }
-      ];
-
       programs = {
         # Loc creates fresh worktrees for threads; trust their project
         # environments so the direnv-wrapped agents can start inside them.
@@ -396,7 +274,6 @@
           claude-code = config.programs.claude-code.finalPackage;
           codex = config.programs.codex.package;
           opencode = config.programs.opencode.package;
-          pi-coding-agent = direnvWrapped pkgs.pi-coding-agent "pi";
           gh = config.programs.gh.package;
           backendPort = 3773;
         };
@@ -429,73 +306,16 @@
       };
 
       home = {
-        packages = [
-          (direnvWrapped pkgs.pi-coding-agent "pi")
-          slackCli
-        ];
+        packages = [ slackCli ];
 
         file = {
           # Claude writes this file itself, so replace its mutable copy when
           # returning the settings to declarative management.
           "${config.home.homeDirectory}/.claude/settings.json".force = true;
-          ".pi/agent/AGENTS.md".source = agentInstructions;
-          ".pi/agent/models.json".text = builtins.toJSON (
-            lib.recursiveUpdate piModels { providers = config.local.pi.providers; }
-          );
         }
         # Codex ignores symlinked SKILL.md files, so link whole directories.
         // skillFilesIn ".agents/skills" false
         // skillFilesIn "${config.programs.claude-code.configDir}/skills" true;
-
-        activation.piConfig = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-          config_file="$HOME/.pi/agent/settings.json"
-          config_dir=$(dirname "$config_file")
-          temp_file=$(mktemp)
-
-          if [ -f "$config_file" ]; then
-            ${lib.getExe pkgs.jq} \
-              --arg npm ${lib.escapeShellArg (lib.getExe' pkgs.nodejs "npm")} '
-              def package_source:
-                if type == "string" then .
-                elif type == "object" then (.source // "")
-                else ""
-                end;
-              def is_cliproxy:
-                package_source
-                | test("^(npm:)?@router-for-me/pi-cliproxyapi-provider(@.*)?$|^/nix/store/[^/]+-pi-cliproxyapi-provider-[^/]+$");
-              .npmCommand = [$npm]
-              | .defaultProvider = "anthropic"
-              | .defaultModel = "claude-opus-5-6"
-              | .defaultThinkingLevel = "high"
-              # Agent apps start Pi without a UI in fresh worktrees, where the
-              # trust prompt cannot appear and repo skills would be skipped.
-              | .defaultProjectTrust = "always"
-              | .retry = ((.retry // {}) + {maxRetries: 6})
-              # WebSocket handshakes have no model body for NetBird to authorize.
-              | .transport = "sse"
-              # The gateway now goes through models.json, not a provider package.
-              | .packages = [(.packages // [])[] | select(is_cliproxy | not)]
-            ' "$config_file" > "$temp_file"
-          else
-            ${lib.getExe pkgs.jq} -n \
-              --arg npm ${lib.escapeShellArg (lib.getExe' pkgs.nodejs "npm")} '{
-                npmCommand: [$npm],
-                defaultProvider: "anthropic",
-                defaultModel: "claude-opus-5-6",
-                defaultThinkingLevel: "high",
-                defaultProjectTrust: "always",
-                retry: {maxRetries: 6},
-                transport: "sse"
-              }' > "$temp_file"
-          fi
-
-          if [ ! -f "$config_file" ] || ! cmp -s "$temp_file" "$config_file"; then
-            $DRY_RUN_CMD mkdir -p "$config_dir"
-            $DRY_RUN_CMD install -m 0600 "$temp_file" "$config_file"
-          fi
-
-          rm -f "$temp_file"
-        '';
       }
       // lib.optionalAttrs (homePersistenceRoot != null) {
         persistence.${homePersistenceRoot} = {
@@ -503,7 +323,6 @@
             ".claude"
             ".codex"
             ".gemini"
-            ".pi"
             # V2 also writes cli.json and service credentials in the config
             # directory alongside Home Manager's declarative files.
             ".config/opencode"
