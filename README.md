@@ -356,6 +356,8 @@ powershell -ExecutionPolicy Bypass -File \
 
 The script:
 
+- Turns on the Windows SSH server, keys only and from the local subnet, with
+  the keys the WSL host trusts. Reach it with `ssh ristretto-windows`.
 - Installs winget packages (browsers, terminals, dev tools, games launchers).
 - Symlinks the PowerShell 7 profile and FanControl config from WSL.
 - Extracts `windows/keyboard.zip` and runs the MSKLC `setup.exe` to install
