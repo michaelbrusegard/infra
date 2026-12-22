@@ -357,7 +357,9 @@ powershell -ExecutionPolicy Bypass -File \
 The script:
 
 - Turns on the Windows SSH server, keys only and from the local subnet, with
-  the keys the WSL host trusts. Reach it with `ssh ristretto-windows`.
+  the same key as NixOS. Reach it with `ssh ristretto-windows`. To do only
+  this, before WSL is set up, run
+  `irm https://github.com/michaelbrusegard/infra/raw/main/windows/ssh.ps1 | iex`.
 - Installs winget packages (browsers, terminals, dev tools, games launchers).
 - Symlinks the PowerShell 7 profile and FanControl config from WSL.
 - Extracts `windows/keyboard.zip` and runs the MSKLC `setup.exe` to install
