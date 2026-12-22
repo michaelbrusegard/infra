@@ -46,6 +46,11 @@ let
         mcp_oauth_credentials_store = "file";
         features.api_key_model_discovery = true;
         features.memories = false;
+        # Codex's built-in browser and desktop automation, which T3 lists as
+        # tools too. Retired along with open-browser-use and open-computer-use.
+        features.browser_use = false;
+        features.browser_use_external = false;
+        features.computer_use = false;
         mcp_servers = lib.mapAttrs (_: server: removeAttrs server [ "codex" ] // server.codex) mcpServers;
         memories = {
           generate_memories = false;
