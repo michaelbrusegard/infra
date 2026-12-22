@@ -486,7 +486,7 @@ Invoke-Section "Configuring File Explorer" {
 
 Invoke-Section "Configuring Input Devices (Keyboard & Mouse)" {
   Write-Host "Disabling NumLock on startup for current user."
-  Set-RegistryValue -Path "HKCU:\Control Panel\Keyboard" -Name "InitialKeyboardIndicators" -Value 0
+  Set-RegistryValue -Path "HKCU:\Control Panel\Keyboard" -Name "InitialKeyboardIndicators" -Value "0" -Type "String"
 
   Write-Host "Disabling NumLock on startup for the login screen (.DEFAULT user)."
   $hiveLoaded = $false
@@ -513,11 +513,11 @@ Invoke-Section "Configuring Input Devices (Keyboard & Mouse)" {
   Set-RegistryValue -Path "HKCU:\Control Panel\Keyboard" -Name "KeyboardDelay" -Value "0" -Type "String"
   Set-RegistryValue -Path "HKCU:\Control Panel\Keyboard" -Name "KeyboardSpeed" -Value "31" -Type "String"
   Write-Host "Disabling mouse acceleration."
-  Set-RegistryValue -Path "HKCU:\Control Panel\Mouse" -Name "MouseSpeed" -Value 0
-  Set-RegistryValue -Path "HKCU:\Control Panel\Mouse" -Name "MouseThreshold1" -Value 0
-  Set-RegistryValue -Path "HKCU:\Control Panel\Mouse" -Name "MouseThreshold2" -Value 0
+  Set-RegistryValue -Path "HKCU:\Control Panel\Mouse" -Name "MouseSpeed" -Value "0" -Type "String"
+  Set-RegistryValue -Path "HKCU:\Control Panel\Mouse" -Name "MouseThreshold1" -Value "0" -Type "String"
+  Set-RegistryValue -Path "HKCU:\Control Panel\Mouse" -Name "MouseThreshold2" -Value "0" -Type "String"
   Write-Host "Disabling Sticky Keys prompt."
-  Set-RegistryValue -Path "HKCU:\Control Panel\Accessibility\StickyKeys" -Name "Flags" -Value 58
+  Set-RegistryValue -Path "HKCU:\Control Panel\Accessibility\StickyKeys" -Name "Flags" -Value "58" -Type "String"
 }
 
 Invoke-Section "Configuring System & UI Behavior" {
