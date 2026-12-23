@@ -361,7 +361,10 @@ The script:
   this, before WSL is set up, run
   `irm https://github.com/michaelbrusegard/infra/raw/main/windows/ssh.ps1 | iex`.
 - Installs winget packages (browsers, terminals, dev tools, games launchers).
-- Symlinks the PowerShell 7 profile and FanControl config from WSL.
+- Symlinks the PowerShell 7 profile and Windows Terminal settings from WSL.
+- Copies in the FanControl config. After changing the fans in FanControl, copy
+  `C:\Program Files (x86)\FanControl\Configurations\userConfig.json` back to
+  `windows/programs/fancontrol/`, or the next run undoes it.
 - Extracts `windows/keyboard.zip` and runs the MSKLC `setup.exe` to install
   the custom AltGr-on-US keyboard layout (edit `keyboard.klc` in MSKLC to
   modify).

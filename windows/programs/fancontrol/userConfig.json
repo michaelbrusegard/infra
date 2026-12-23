@@ -1,5 +1,5 @@
 {
-  "__VERSION__": "268",
+  "__VERSION__": "289",
   "FanControl": {
     "Controls": [
       {
@@ -12,11 +12,13 @@
         },
         "SelectedOffset": 0,
         "PairedFanSensor": {
-          "Identifier": "/lpc/nct6798d/fan/0"
+          "Identifier": "/lpc/nct6798d/fan/0",
+          "Mode": 1
         },
         "SelectedStart": 18,
         "SelectedStop": 6,
         "MinimumPercent": 0,
+        "MaximumPercent": 100,
         "SelectedCommandStepUp": 8,
         "SelectedCommandStepDown": 8,
         "ManualControlValue": 50,
@@ -90,11 +92,13 @@
         },
         "SelectedOffset": 0,
         "PairedFanSensor": {
-          "Identifier": "/lpc/nct6798d/fan/1"
+          "Identifier": "/lpc/nct6798d/fan/1",
+          "Mode": 1
         },
         "SelectedStart": 19,
         "SelectedStop": 16,
         "MinimumPercent": 0,
+        "MaximumPercent": 100,
         "SelectedCommandStepUp": 8,
         "SelectedCommandStepDown": 8,
         "ManualControlValue": 50,
@@ -163,11 +167,13 @@
         },
         "SelectedOffset": 0,
         "PairedFanSensor": {
-          "Identifier": "/lpc/nct6798d/fan/2"
+          "Identifier": "/lpc/nct6798d/fan/2",
+          "Mode": 1
         },
         "SelectedStart": 18,
         "SelectedStop": 6,
         "MinimumPercent": 0,
+        "MaximumPercent": 100,
         "SelectedCommandStepUp": 8,
         "SelectedCommandStepDown": 8,
         "ManualControlValue": 50,
@@ -238,10 +244,14 @@
         "Enable": false,
         "SelectedFanCurve": null,
         "SelectedOffset": 0,
-        "PairedFanSensor": null,
+        "PairedFanSensor": {
+          "Identifier": null,
+          "Mode": 0
+        },
         "SelectedStart": 0,
         "SelectedStop": 0,
         "MinimumPercent": 0,
+        "MaximumPercent": 100,
         "SelectedCommandStepUp": 8,
         "SelectedCommandStepDown": 8,
         "ManualControlValue": 50,
@@ -256,10 +266,14 @@
         "Enable": false,
         "SelectedFanCurve": null,
         "SelectedOffset": 0,
-        "PairedFanSensor": null,
+        "PairedFanSensor": {
+          "Identifier": null,
+          "Mode": 0
+        },
         "SelectedStart": 0,
         "SelectedStop": 0,
         "MinimumPercent": 0,
+        "MaximumPercent": 100,
         "SelectedCommandStepUp": 8,
         "SelectedCommandStepDown": 8,
         "ManualControlValue": 50,
@@ -274,10 +288,14 @@
         "Enable": false,
         "SelectedFanCurve": null,
         "SelectedOffset": 0,
-        "PairedFanSensor": null,
+        "PairedFanSensor": {
+          "Identifier": null,
+          "Mode": 0
+        },
         "SelectedStart": 0,
         "SelectedStop": 0,
         "MinimumPercent": 0,
+        "MaximumPercent": 100,
         "SelectedCommandStepUp": 8,
         "SelectedCommandStepDown": 8,
         "ManualControlValue": 50,
@@ -292,10 +310,14 @@
         "Enable": false,
         "SelectedFanCurve": null,
         "SelectedOffset": 0,
-        "PairedFanSensor": null,
+        "PairedFanSensor": {
+          "Identifier": null,
+          "Mode": 0
+        },
         "SelectedStart": 0,
         "SelectedStop": 0,
         "MinimumPercent": 0,
+        "MaximumPercent": 100,
         "SelectedCommandStepUp": 8,
         "SelectedCommandStepDown": 8,
         "ManualControlValue": 50,
@@ -310,10 +332,14 @@
         "Enable": false,
         "SelectedFanCurve": null,
         "SelectedOffset": 0,
-        "PairedFanSensor": null,
+        "PairedFanSensor": {
+          "Identifier": null,
+          "Mode": 0
+        },
         "SelectedStart": 0,
         "SelectedStop": 0,
         "MinimumPercent": 0,
+        "MaximumPercent": 100,
         "SelectedCommandStepUp": 8,
         "SelectedCommandStepDown": 8,
         "ManualControlValue": 50,
@@ -379,7 +405,7 @@
         "IsHidden": false,
         "CommandMode": 0,
         "SelectedTempSource": {
-          "Identifier": "/amdcpu/0/temperature/7"
+          "Identifier": "/amdcpu/0/temperature/19"
         },
         "Points": [
           "40,20",
@@ -451,6 +477,7 @@
       "Controller": false,
       "CPU": true,
       "EmbeddedEC": false,
+      "ExcludeUsbStorage": false,
       "GPU": true,
       "Memory": false,
       "Motherboard": true,
@@ -468,7 +495,6 @@
   "MainWindow": {
     "Fahrenheit": false,
     "HideCalibration": false,
-    "HideFanSpeedCards": true,
     "HorizontalUIOrientation": false,
     "PrimaryColor": "#FF618698",
     "SecondaryColor": "#FFC6FF00",

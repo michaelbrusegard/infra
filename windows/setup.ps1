@@ -200,6 +200,7 @@ Invoke-Section "Installing Applications with Winget" {
     "Microsoft.PowerShell",
     "7zip.7zip",
     "Rufus.Rufus",
+    "namazso.PawnIO", # the driver FanControl reads its sensors through
     "Rem0o.FanControl",
     "Notepad++.Notepad++",
     "VB-Audio.Voicemeeter.Banana",
@@ -378,7 +379,7 @@ Invoke-Section "Installing GeistMono Nerd Font" {
 }
 
 # =============================================================================
-# CONFIG SYMLINKS (PowerShell profile, FanControl)
+# CONFIG SYMLINKS (PowerShell profile, Windows Terminal)
 # =============================================================================
 Invoke-Section "Linking config files from WSL" {
   $documentsFolder = [Environment]::GetFolderPath('MyDocuments')
@@ -387,11 +388,6 @@ Invoke-Section "Linking config files from WSL" {
   Set-Symlink `
     -LinkPath   (Join-Path $documentsFolder "PowerShell\profile.ps1") `
     -TargetPath (Join-Path $wslRepoUnc "windows\programs\powershell\profile.ps1")
-
-  # FanControl config
-  Set-Symlink `
-    -LinkPath   (Join-Path $env:APPDATA "FanControl\Configurations\userConfig.json") `
-    -TargetPath (Join-Path $wslRepoUnc "windows\programs\fancontrol\userConfig.json")
 
   # Windows Terminal settings
   $wtLocalState = Join-Path $env:LOCALAPPDATA "Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState"
@@ -402,6 +398,28 @@ Invoke-Section "Linking config files from WSL" {
   } else {
     Write-Warning "Windows Terminal LocalState not found at $wtLocalState. Launch Windows Terminal once, then re-run to link settings."
   }
+}
+
+# =============================================================================
+# FANCONTROL CONFIG
+# =============================================================================
+Invoke-Section "Installing FanControl config" {
+  $source = Join-Path $wslRepoUnc "windows\programs\fancontrol\userConfig.json"
+  $fanDir = Join-Path ${env:ProgramFiles(x86)} "FanControl"
+  $fanExe = Join-Path $fanDir "FanControl.exe"
+  if (-not (Test-Path $source) -or -not (Test-Path $fanExe)) {
+    Write-Warning "FanControl or its config at $source is missing. Skipping."
+    return
+  }
+
+  # A copy, because a link would leave the fans waiting for WSL at every boot.
+  # FanControl saves its settings when it closes, so close it first.
+  Get-Process FanControl -ErrorAction SilentlyContinue | Stop-Process -Force -PassThru | Wait-Process
+  $configDir = Join-Path $fanDir "Configurations"
+  New-Item -Path $configDir -ItemType Directory -Force | Out-Null
+  Copy-Item -Path $source -Destination $configDir -Force
+  Start-Process -FilePath $fanExe -WorkingDirectory $fanDir
+  Write-Host "Installed the FanControl config and restarted FanControl."
 }
 
 # =============================================================================
