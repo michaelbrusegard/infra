@@ -56,6 +56,11 @@ ShellRoot {
         onTriggered: Greetd.launch(Config.session, ["XDG_SESSION_TYPE=wayland", "XDG_CURRENT_DESKTOP=Hyprland", "XDG_SESSION_DESKTOP=Hyprland"], true)
     }
 
+    IdleMonitor {
+        timeout: 60
+        onIsIdleChanged: Hyprland.dispatch(isIdle ? 'hl.dsp.dpms({ action = "off" })' : 'hl.dsp.dpms({ action = "on" })')
+    }
+
     Variants {
         model: Quickshell.screens
 
