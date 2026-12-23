@@ -340,7 +340,8 @@ First run the WinUtil tool for runtime tweaks not handled by `setup.ps1`:
 irm "https://christitus.com/win" | iex
 ```
 
-Under Tweaks click "Ultimate Performance Profile - Enable".
+Leave its "Ultimate Performance Profile" off: it keeps every core awake, which
+costs about 100 W at idle and lowers the boost clock.
 
 In the Updates tab select "Security Settings" to prevent Windows Updates
 from automatically installing updates at the worst times.
