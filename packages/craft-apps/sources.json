@@ -1,10 +1,10 @@
 {
   "artcraft-launcher": {
     "repo": "storytold/craft-launcher",
-    "version": "0.21.0",
-    "hash": "sha256-2c72yTt3uvsC/zJqsi0l+1Fb8wiYPr8rs7PAOkGJ53Q=",
-    "dmgHash": "sha256-q6tYH7iTP48KuIJHXxDxh6JE+spOKDSBeiaCrVDD4xM=",
-    "aarch64Hash": "sha256-K0d3yHu0H2x4ePoHg/cSw4+mVZvXqwvWInjAxchoDGw="
+    "version": "0.21.1",
+    "hash": "sha256-qBPFpsUtYz5FOCf+OW540RhbxwYTRQ3kd2GYjMg2tSc=",
+    "dmgHash": "sha256-MKXEHPmSJWJ3gk8UbaDvotmFNbAF1l9vd9bWoWe/Eeo=",
+    "aarch64Hash": "sha256-UCA4Spxe6D3MVukH5YuCMzWJ9XG/Fasi7yU6imtNadU="
   },
   "deckcraft": {
     "hash": "sha256-O6J2y5lLWYqiDfw9MqqjmgJd7qxZrquixVwSCwfZIMg=",
@@ -67,11 +67,11 @@
     "cliPlatform": "universal"
   },
   "solidcraft": {
-    "hash": "sha256-wDKrYA6N0HgMfhkObr1RPTCss/DCt9NTi2BFooNXsnE=",
+    "hash": "sha256-Ve0qBZ9T2Erg6EyLlXKHi25tn5xuQ8iKJ6AIkIWTuno=",
     "repo": "tangency-labs/solidcraft",
-    "version": "0.69.1",
-    "cliHash": "sha256-2AmcNcBLPNpU+/Ge2Pplfcs1BHyztXe7mRO9eE+QWEk=",
-    "aarch64Hash": "sha256-k+MyR44nxh5wMcVHS9adosjwb+GHuJBGH17aURpqOoY=",
+    "version": "0.70.0",
+    "cliHash": "sha256-9JbYpo6Qa1geLaT6AmuBh0zd/WApERkfEL3KXCDhsgI=",
+    "aarch64Hash": "sha256-e0NJEqIA9mHDAzslHIfpRPatP3OZnWkSX43Ks2p/bH0=",
     "cliPlatform": "aarch64"
   },
   "soundcraft": {
