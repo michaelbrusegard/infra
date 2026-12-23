@@ -348,7 +348,44 @@
         "Calibration": null
       }
     ],
-    "CustomSensors": [],
+    "CustomSensors": [
+      {
+        "AllowMissingSensor": false,
+        "SelectedMixFunction": 0,
+        "SelectedSensors": [
+          {
+            "Identifier": "Time/Time Average CPU"
+          },
+          {
+            "Identifier": "Time/Time Average GPU"
+          }
+        ],
+        "Type": 0,
+        "NickName": "Mix",
+        "Identifier": "Mix/Mix",
+        "IsHidden": false
+      },
+      {
+        "SelectedTime": 10,
+        "SelectedTempSource": {
+          "Identifier": "/amdcpu/0/temperature/2"
+        },
+        "Type": 1,
+        "NickName": "Time Average CPU",
+        "Identifier": "Time/Time Average CPU",
+        "IsHidden": false
+      },
+      {
+        "SelectedTime": 10,
+        "SelectedTempSource": {
+          "Identifier": "ADLX/AMD Radeon RX 6800 XT/3072/temp/Hotspot"
+        },
+        "Type": 1,
+        "NickName": "Time Average GPU",
+        "Identifier": "Time/Time Average GPU",
+        "IsHidden": false
+      }
+    ],
     "FanCurves": [
       {
         "Name": "Flat",
@@ -405,7 +442,7 @@
         "IsHidden": false,
         "CommandMode": 0,
         "SelectedTempSource": {
-          "Identifier": "/amdcpu/0/temperature/19"
+          "Identifier": "Mix/Mix"
         },
         "Points": [
           "40,20",
