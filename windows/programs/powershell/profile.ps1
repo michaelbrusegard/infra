@@ -1,3 +1,6 @@
+# Commands over SSH have no prompt to set up, and PSReadLine fails there.
+if ([Console]::IsInputRedirected -or [Console]::IsOutputRedirected) { return }
+
 Import-Module pure-pwsh
 Set-PSReadLineOption -EditMode Vi
 Set-PSReadLineOption -PredictionSource History

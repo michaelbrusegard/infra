@@ -301,6 +301,8 @@ Invoke-Section "Installing PowerShell 7 Modules" {
     $command = "Install-Module -Name pure-pwsh -Scope AllUsers -Force -ErrorAction Stop"
     Start-Process -FilePath $pwshExePath -ArgumentList "-Command", $command -Wait -NoNewWindow -ErrorAction Stop
     Write-Host "Successfully installed 'pure-pwsh' module for PowerShell 7."
+    # sshd refuses logins when this shell is missing, so ssh.ps1 cannot set it.
+    Set-RegistryValue -Path "HKLM:\SOFTWARE\OpenSSH" -Name "DefaultShell" -Value $pwshExePath -Type "String"
   } else {
     Write-Warning "PowerShell 7 executable not found in any known location. It may have been installed in this same run but is not yet visible; re-run setup.ps1 (or open a new shell first) to install the 'pure-pwsh' module."
   }
@@ -379,15 +381,23 @@ Invoke-Section "Installing GeistMono Nerd Font" {
 }
 
 # =============================================================================
-# CONFIG SYMLINKS (PowerShell profile, Windows Terminal)
+# CONFIG FILES (PowerShell profile, Windows Terminal)
 # =============================================================================
-Invoke-Section "Linking config files from WSL" {
+Invoke-Section "Installing config files from WSL" {
   $documentsFolder = [Environment]::GetFolderPath('MyDocuments')
 
-  # PowerShell 7 profile
-  Set-Symlink `
-    -LinkPath   (Join-Path $documentsFolder "PowerShell\profile.ps1") `
-    -TargetPath (Join-Path $wslRepoUnc "windows\programs\powershell\profile.ps1")
+  # PowerShell 7 profile. A copy, because SSH sessions cannot read files in WSL.
+  $profileSource = Join-Path $wslRepoUnc "windows\programs\powershell\profile.ps1"
+  $profilePath   = Join-Path $documentsFolder "PowerShell\profile.ps1"
+  if (Test-Path $profileSource) {
+    New-Item -Path (Split-Path -Parent $profilePath) -ItemType Directory -Force | Out-Null
+    # Copying onto an old link would write into WSL instead of replacing it.
+    Remove-Item -LiteralPath $profilePath -Force -ErrorAction SilentlyContinue
+    Copy-Item -Path $profileSource -Destination $profilePath -Force
+    Write-Host "Copied the PowerShell profile to $profilePath"
+  } else {
+    Write-Warning "PowerShell profile missing at $profileSource. Skipping."
+  }
 
   # Windows Terminal settings
   $wtLocalState = Join-Path $env:LOCALAPPDATA "Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState"

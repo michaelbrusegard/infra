@@ -346,6 +346,9 @@ costs about 100 W at idle and lowers the boost clock.
 In the Updates tab select "Security Settings" to prevent Windows Updates
 from automatically installing updates at the worst times.
 
+Turn off Smart App Control under Windows Security > App & browser control. It
+blocks the Ardia and Supersonic installers, which are not signed.
+
 Then run the `setup.ps1` script from an **elevated PowerShell** (the script
 checks for admin itself and exits otherwise). It requires the NixOS WSL
 distro to be running so it can reach files via `\\wsl.localhost\NixOS\...`:
@@ -358,11 +361,13 @@ powershell -ExecutionPolicy Bypass -File \
 The script:
 
 - Turns on the Windows SSH server, keys only and from the local subnet, with
-  the same key as NixOS. Reach it with `ssh ristretto-windows`. To do only
-  this, before WSL is set up, run
+  the same key as NixOS. `ssh ristretto-windows` opens PowerShell and
+  `ssh ristretto-wsl` opens the WSL host. To do only this, before WSL is set
+  up, run
   `irm https://github.com/michaelbrusegard/infra/raw/main/windows/ssh.ps1 | iex`.
 - Installs winget packages (browsers, terminals, dev tools, games launchers).
-- Symlinks the PowerShell 7 profile and Windows Terminal settings from WSL.
+- Symlinks the Windows Terminal settings from WSL.
+- Copies in the PowerShell 7 profile.
 - Copies in the FanControl config. After changing the fans in FanControl, copy
   `C:\Program Files (x86)\FanControl\Configurations\userConfig.json` back to
   `windows/programs/fancontrol/`, or the next run undoes it.
@@ -373,7 +378,8 @@ The script:
 - Applies registry tweaks (dark mode, taskbar, NumLock off,
   fast key repeat, no mouse acceleration, etc.).
 
-After running, load Voicemeeter Banana's saved layout manually. The
+After running, make Ardia the default browser in Settings, which Windows does
+not let a script do, and load Voicemeeter Banana's saved layout manually. The
 `desktop.xml` lives at
 `\\wsl.localhost\NixOS\home\michaelbrusegard\Projects\infra\windows\programs\voicemeeter\desktop.xml`.
 In Voicemeeter use **Menu → Load Settings** and point at that file.
