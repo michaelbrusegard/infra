@@ -13,7 +13,7 @@
       # and writes in the slots they have on this boot.
       chips = {
         board = "devices/platform/nct6775.656";
-        ec = "devices/platform/asus-ec-sensors";
+        cpu = "devices/pci0000:00/0000:00:18.3";
         gpu = "devices/pci0000:00/0000:00:03.1/0000:0a:00.0/0000:0b:00.0/0000:0c:00.0";
       };
       # With no display connected the GPU runtime-suspends, and its sensors
@@ -33,6 +33,13 @@
           fi
         done
         exit 1
+      '';
+      # The case holds the heat of both, and the board's own sensor lags behind.
+      chassisTemp = pkgs.writeShellScript "chassis-temp" ''
+        set -eu
+        gpu=$(${gpuTemp})
+        cpu=$(cat /sys/${chips.cpu}/hwmon/hwmon*/temp1_input)
+        echo $(((cpu + gpu) / 2))
       '';
       template = pkgs.writeText "fancontrol.conf" config.hardware.fancontrol.config;
       fancontrol = pkgs.writeShellScript "fancontrol" ''
@@ -120,16 +127,18 @@
           # Fan 1 is all chassis fans. That includes the fan underneath the power supply, the fan at the back of the case and the two fans on top of the case.
           # Fan 2 is the two CPU fans behind the radiator.
           # Fan 3 is the two GPU fans at the bottom of the case.
+          # The curves match Windows (windows/programs/fancontrol): 20% at 40 °C,
+          # rising to 100% at 80 °C, or 80% for the chassis.
           config = ''
             INTERVAL=10
-            FCTEMPS=board/pwm1=ec/temp3_input board/pwm2=ec/temp2_input board/pwm3=!${gpuTemp}
+            FCTEMPS=board/pwm1=!${chassisTemp} board/pwm2=cpu/temp1_input board/pwm3=!${gpuTemp}
             FCFANS=board/pwm1=board/fan1_input board/pwm2=board/fan2_input board/pwm3=board/fan3_input
-            MINTEMP=board/pwm1=30 board/pwm2=40 board/pwm3=40
-            MAXTEMP=board/pwm1=75 board/pwm2=85 board/pwm3=85
+            MINTEMP=board/pwm1=40 board/pwm2=40 board/pwm3=40
+            MAXTEMP=board/pwm1=80 board/pwm2=80 board/pwm3=80
             MINSTART=board/pwm1=100 board/pwm2=100 board/pwm3=100
-            MINSTOP=board/pwm1=77 board/pwm2=30 board/pwm3=30
-            MINPWM=board/pwm1=77 board/pwm2=30 board/pwm3=30
-            MAXPWM=board/pwm1=255 board/pwm2=255 board/pwm3=255
+            MINSTOP=board/pwm1=51 board/pwm2=51 board/pwm3=51
+            MINPWM=board/pwm1=51 board/pwm2=51 board/pwm3=51
+            MAXPWM=board/pwm1=204 board/pwm2=255 board/pwm3=255
             AVERAGE=board/pwm1=1 board/pwm2=1 board/pwm3=1
           '';
         };
