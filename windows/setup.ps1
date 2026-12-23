@@ -208,7 +208,7 @@ Invoke-Section "Installing Applications with Winget" {
     "Microsoft.PowerToys",
     "Microsoft.WindowsTerminal",
     "Discord.Discord",
-    "Dweymouth.Supersonic",
+    "jeffvli.Feishin",
     "OBSProject.OBSStudio",
     "RiotGames.Valorant.EU",
     "RiotGames.LeagueOfLegends.EUW",

@@ -347,7 +347,8 @@ In the Updates tab select "Security Settings" to prevent Windows Updates
 from automatically installing updates at the worst times.
 
 Turn off Smart App Control under Windows Security > App & browser control. It
-blocks the Ardia and Supersonic installers, which are not signed.
+blocks Ardia and Feishin, which are not signed, and has no exceptions for
+single apps.
 
 Then run the `setup.ps1` script from an **elevated PowerShell** (the script
 checks for admin itself and exits otherwise). It requires the NixOS WSL
