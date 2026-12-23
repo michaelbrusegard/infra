@@ -209,6 +209,7 @@ Invoke-Section "Installing Applications with Winget" {
     "Microsoft.WindowsTerminal",
     "Discord.Discord",
     "jeffvli.Feishin",
+    "Moonfin.Moonfin",
     "OBSProject.OBSStudio",
     "RiotGames.Valorant.EU",
     "RiotGames.LeagueOfLegends.EUW",

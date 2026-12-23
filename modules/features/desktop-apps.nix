@@ -86,6 +86,7 @@
             rustdesk-flutter
             imv
             feishin
+            moonfin
 
             transmission_4-gtk
             bitwarden-desktop
@@ -108,6 +109,7 @@
             blenderDarwin
             brewCasks.betaflight-configurator
             feishin
+            brewCasks.moonfin
             brewCasks.opencloud
           ];
 
@@ -139,6 +141,7 @@
             ".config/blender"
             ".config/transmission"
             ".config/feishin"
+            ".local/share/org.moonfin.linux"
             ".config/rustdesk"
             ".config/io.github.CyberTimon.RapidRAW"
             ".local/share/io.github.CyberTimon.RapidRAW"

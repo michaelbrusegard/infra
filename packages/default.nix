@@ -9,6 +9,7 @@ pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
   chromium-seccomp-profile = pkgs.callPackage ./chromium-seccomp-profile { };
   folio = pkgs.callPackage ./folio { };
   geist-mono-console = pkgs.callPackage ./geist-mono-console { };
+  moonfin = pkgs.callPackage ./moonfin { };
   plymouth-nixos-connect = pkgs.callPackage ./plymouth-nixos-connect { };
   rustdesk-flutter = pkgs.callPackage ./rustdesk { };
   stalwart-native-scim = pkgs.callPackage ./stalwart-oss { };
