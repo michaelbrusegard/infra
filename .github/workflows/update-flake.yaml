@@ -66,7 +66,7 @@ jobs:
           # halves move in this lane too. Only their evaluation can be checked
           # here; a Linux runner cannot build them.
           nix flake update llm-agents t3code brew-api homebrew-core homebrew-cask \
-            homebrew-extras homebrew-netbird homebrew-steipete homebrew-anomaly \
+            homebrew-extras homebrew-netbird homebrew-anomaly \
             homebrew-ardia
           packages/vite-plus/update.sh
           packages/craft-apps/update.sh

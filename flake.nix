@@ -75,10 +75,6 @@
       url = "github:netbirdio/homebrew-tap";
       flake = false;
     };
-    homebrew-steipete = {
-      url = "github:steipete/homebrew-tap";
-      flake = false;
-    };
     homebrew-ardia = {
       url = "github:ardia-browser/homebrew-tap";
       flake = false;

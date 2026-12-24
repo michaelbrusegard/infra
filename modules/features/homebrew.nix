@@ -12,7 +12,6 @@
         "homebrew/homebrew-cask" = inputs.homebrew-cask;
         "michaelbrusegard/homebrew-extras" = inputs.homebrew-extras;
         "netbirdio/homebrew-tap" = inputs.homebrew-netbird;
-        "steipete/homebrew-tap" = inputs.homebrew-steipete;
         "ardia-browser/homebrew-tap" = inputs.homebrew-ardia;
       };
       mutableTaps = false;
@@ -56,8 +55,6 @@
         tap "netbirdio/tap", trusted: { formulae: ["netbird"], casks: ["netbird-ui"] }
         brew "netbirdio/tap/netbird"
         cask "netbirdio/tap/netbird-ui"
-        tap "steipete/tap", trusted: { formulae: ["peekaboo"] }
-        brew "steipete/tap/peekaboo"
         tap "ardia-browser/tap", trusted: { casks: ["ardia"] }
         cask "ardia-browser/tap/ardia"
       '';

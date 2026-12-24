@@ -419,22 +419,6 @@
         "type": "github"
       }
     },
-    "homebrew-steipete": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1798106130,
-        "narHash": "sha256-Wv5XPG3DSLkD1gMiTZsd/8WiST5wyrt9ygLsoBOePKk=",
-        "owner": "steipete",
-        "repo": "homebrew-tap",
-        "rev": "645a3cbd62e4633253ecbcb3b8c0865dde27417d",
-        "type": "github"
-      },
-      "original": {
-        "owner": "steipete",
-        "repo": "homebrew-tap",
-        "type": "github"
-      }
-    },
     "hyprcursor": {
       "inputs": {
         "hyprlang": [
@@ -1180,7 +1164,6 @@
         "homebrew-core": "homebrew-core",
         "homebrew-extras": "homebrew-extras",
         "homebrew-netbird": "homebrew-netbird",
-        "homebrew-steipete": "homebrew-steipete",
         "hyprland": "hyprland",
         "impermanence": "impermanence",
         "import-tree": "import-tree",
