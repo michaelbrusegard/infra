@@ -1,6 +1,6 @@
 # Build on the same Debian release as eceasy/cli-proxy-api, so the shared
 # libraries link against the glibc they are loaded into.
-FROM golang:1.27-bookworm@sha256:ce59b41415e2524ae99926fe1f37ce48ba8c194dcbd2a56a65436cdcefa2bd34 AS build
+FROM golang:1.27-bookworm@sha256:d545147393d9f53226bb60624f0f53a6173493c9d3eb456ec800e15b9152036e AS build
 WORKDIR /src
 COPY . .
 # Each directory with a main package is one plugin, named after it.
@@ -14,6 +14,6 @@ RUN for plugin in clickhouse-archive soonest-reset; do \
 
 # CLIProxyAPI's init container copies the plugins into its plugin directory,
 # and the LLM normalizer's copies /normalizer next to clickhouse-client.
-FROM busybox:1.38.0@sha256:f97baa533a26513c453a362be331a43eb60214302f449c16571b23cea141dce4
+FROM busybox:1.38.0@sha256:60b3536cdae28c42a469bc8291dbedbf721fee7507b4ddb0f6e1b8a79e88e339
 COPY --from=build /out/*.so /plugin/
 COPY --from=build /out/normalizer /normalizer/

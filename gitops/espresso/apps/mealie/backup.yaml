@@ -47,7 +47,7 @@ spec:
               type: RuntimeDefault
           initContainers:
             - name: dump-postgres
-              image: postgres:18-bookworm@sha256:194e55feb2597b1465dbee81cc9fd8d204566cd2eb42c8d22fd6c931a38781b1
+              image: postgres:18-bookworm@sha256:d010eedf02d9fddccef1645e12d6ea4154b2b412606e130bc2149740613fcbc0
               command:
                 - sh
                 - -c

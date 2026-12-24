@@ -35,7 +35,7 @@ spec:
             kubernetes.io/hostname: espresso-1
           containers:
             - name: tagger
-              image: lscr.io/linuxserver/beets:2.15.0@sha256:cd5d3933956205d43a565f5751f0484d556311cecf4710b7531deadc070f37c7
+              image: lscr.io/linuxserver/beets:2.15.0@sha256:8209313a68f1d2e5e647cac68d74cf2cb96746b4343344bd154f79d8f3f213b8
               command:
                 - python3
                 - /scripts/tagger.py
@@ -103,7 +103,7 @@ spec:
             kubernetes.io/hostname: espresso-1
           containers:
             - name: tagger
-              image: lscr.io/linuxserver/beets:2.15.0@sha256:cd5d3933956205d43a565f5751f0484d556311cecf4710b7531deadc070f37c7
+              image: lscr.io/linuxserver/beets:2.15.0@sha256:8209313a68f1d2e5e647cac68d74cf2cb96746b4343344bd154f79d8f3f213b8
               command:
                 - python3
                 - /scripts/tagger.py
@@ -171,7 +171,7 @@ spec:
             kubernetes.io/hostname: espresso-1
           containers:
             - name: tagger
-              image: lscr.io/linuxserver/beets:2.15.0@sha256:cd5d3933956205d43a565f5751f0484d556311cecf4710b7531deadc070f37c7
+              image: lscr.io/linuxserver/beets:2.15.0@sha256:8209313a68f1d2e5e647cac68d74cf2cb96746b4343344bd154f79d8f3f213b8
               command:
                 - python3
                 - /scripts/tagger.py
@@ -236,7 +236,7 @@ spec:
             kubernetes.io/hostname: espresso-1
           containers:
             - name: tagger
-              image: lscr.io/linuxserver/beets:2.15.0@sha256:cd5d3933956205d43a565f5751f0484d556311cecf4710b7531deadc070f37c7
+              image: lscr.io/linuxserver/beets:2.15.0@sha256:8209313a68f1d2e5e647cac68d74cf2cb96746b4343344bd154f79d8f3f213b8
               command:
                 - python3
                 - /scripts/tagger.py

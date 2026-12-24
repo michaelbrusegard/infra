@@ -18,7 +18,7 @@ spec:
         kubernetes.io/hostname: espresso-1
       initContainers:
         - name: init-dirs
-          image: busybox:1.38.0@sha256:f97baa533a26513c453a362be331a43eb60214302f449c16571b23cea141dce4
+          image: busybox:1.38.0@sha256:60b3536cdae28c42a469bc8291dbedbf721fee7507b4ddb0f6e1b8a79e88e339
           command:
             - sh
             - -c
@@ -40,7 +40,7 @@ spec:
               name: config
       containers:
         - name: musicgrabber
-          image: g33kphr33k/musicgrabber:latest@sha256:af3449263a10d6203f4fbb294f76c814a7f140c2f21211c74c1d4b08885465a3
+          image: g33kphr33k/musicgrabber:latest@sha256:bc8af5178677f37eb885186efe4202d5121d6c9caed25537d2da8a1aa50a595b
           ports:
             - containerPort: 8080
               name: http
