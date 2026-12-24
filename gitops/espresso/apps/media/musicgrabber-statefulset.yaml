@@ -40,7 +40,7 @@ spec:
               name: config
       containers:
         - name: musicgrabber
-          image: g33kphr33k/musicgrabber:latest@sha256:bc8af5178677f37eb885186efe4202d5121d6c9caed25537d2da8a1aa50a595b
+          image: g33kphr33k/musicgrabber:latest@sha256:15727c371a674d06c8565a8e3535ed8b4a099bfdc6f564956dce1bd95e4cca60
           ports:
             - containerPort: 8080
               name: http
