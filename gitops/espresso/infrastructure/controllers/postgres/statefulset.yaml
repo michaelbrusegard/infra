@@ -16,7 +16,7 @@ spec:
     spec:
       containers:
         - name: postgres
-          image: ghcr.io/michaelbrusegard/postgres:sha-7b40fa17d5e3842a044ed4ebb526b985e367dfb6@sha256:e5548692f6145e565b7966aec344ca4294f36f3082cbe14bc5a95392a203485e
+          image: ghcr.io/michaelbrusegard/postgres:sha-34d50ac61743dee3fbfab8d1424a98af6d848d2c@sha256:eb39febe38dc199ec7e4e7aece6edf13f18d22ab4fd0e4c52297abe617491469
           args:
             - -c
             - shared_preload_libraries=pg_cron,pgaudit,pg_stat_statements,pg_stat_kcache,pg_wait_sampling,pglogical,timescaledb,vchord
