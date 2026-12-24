@@ -239,6 +239,26 @@
       "automerge": false
     },
     {
+      "description": "The lock files of the Stalwart stacks here and in manafishrov/infra pin the binary in this image, so its digest is bumped by hand together with both.",
+      "enabled": false,
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "ghcr.io/michaelbrusegard/terraform-provider-stalwart"
+      ]
+    },
+    {
+      "description": "Immich supports pgvector below 1.0.",
+      "matchDatasources": [
+        "deb"
+      ],
+      "matchPackageNames": [
+        "postgresql-18-pgvector"
+      ],
+      "allowedVersions": "/^0\\./"
+    },
+    {
       "description": "The Stalwart provider is built in this repository and is not on a registry Renovate can query.",
       "enabled": false,
       "matchDatasources": [
