@@ -207,6 +207,7 @@ Invoke-Section "Installing Applications with Winget" {
     "FocusriteAudioEngineeringLtd.FocusriteControl",
     "Microsoft.PowerToys",
     "Microsoft.WindowsTerminal",
+    "Bitwarden.Bitwarden",
     "Discord.Discord",
     "jeffvli.Feishin",
     "Moonfin.Moonfin",
