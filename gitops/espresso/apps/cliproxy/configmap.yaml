@@ -46,6 +46,14 @@ data:
       - api-key: __OPENAI_API_KEY__
         base-url: https://api.openai.com/v1
         priority: -3
+    # The API sends "no credits" inside a stream it has already started, after
+    # 1 to 6 seconds, so the error would reach the client and end the turn.
+    # Holding the stream until output starts lets the request move on to the
+    # next credential instead. The timeout releases a slow first token before
+    # a client idle timeout can fire.
+    codex:
+      stream-bootstrap-buffering: true
+      stream-bootstrap-timeout: 30s
     # Paid per token. OpenRouter picks the host; its account settings decide
     # which hosts may see the prompts.
     openai-compatibility:
