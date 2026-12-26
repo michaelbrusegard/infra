@@ -209,6 +209,7 @@ Invoke-Section "Installing Applications with Winget" {
     "Microsoft.WindowsTerminal",
     "Bitwarden.Bitwarden",
     "Discord.Discord",
+    "LocalSend.LocalSend",
     "jeffvli.Feishin",
     "Moonfin.Moonfin",
     "OBSProject.OBSStudio",
