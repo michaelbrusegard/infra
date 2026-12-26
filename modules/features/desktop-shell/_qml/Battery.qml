@@ -60,10 +60,10 @@ Singleton {
         id: notify
     }
 
-    // On battery an idle machine sleeps after 20 minutes, as DMS did.
+    // Only on battery: on the charger an idle machine stays up.
     IdleMonitor {
         enabled: UPower.onBattery
-        timeout: 1200
+        timeout: 900
         respectInhibitors: true
         onIsIdleChanged: if (isIdle)
             Session.sleep()

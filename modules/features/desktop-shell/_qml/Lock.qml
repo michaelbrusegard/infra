@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
 import Quickshell.Services.Pam
+import Quickshell.Services.UPower
 import Quickshell.Wayland
 
 Scope {
@@ -231,7 +232,9 @@ Scope {
         onError: loginState.fail("Could not check the password")
     }
 
+    // Two monitors, as one whose timeout changes can stop reporting idle.
     IdleMonitor {
+        enabled: UPower.onBattery
         timeout: 300
         respectInhibitors: true
         onIsIdleChanged: if (isIdle)
@@ -239,7 +242,17 @@ Scope {
     }
 
     IdleMonitor {
-        timeout: 330
+        enabled: !UPower.onBattery
+        timeout: 600
+        respectInhibitors: true
+        onIsIdleChanged: if (isIdle)
+            root.requestLock()
+    }
+
+    // Counts from the lock coming up, however it was asked for.
+    IdleMonitor {
+        enabled: root.locked
+        timeout: 30
         respectInhibitors: true
         onIsIdleChanged: Hyprland.dispatch(isIdle ? 'hl.dsp.dpms({ action = "off" })' : 'hl.dsp.dpms({ action = "on" })')
     }
