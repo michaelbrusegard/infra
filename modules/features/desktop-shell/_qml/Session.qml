@@ -14,6 +14,10 @@ Singleton {
 
     property bool keepAwake: false
     property bool gaming: false
+    property bool lidShut: false
+
+    // A closed lid only sleeps on battery with no other screen to work on.
+    readonly property bool lidMaySleep: UPower.onBattery && !Hyprland.monitors.values.some(m => m.name !== Config.lidOutput)
 
     readonly property alias polkit: agent
 
@@ -34,10 +38,6 @@ Singleton {
         root.sleepRequested(fromLid === true);
     }
 
-    function lidMaySleep() {
-        return UPower.onBattery && !Hyprland.monitors.values.some(m => m.name !== Config.lidOutput);
-    }
-
     function restart() {
         power.exec([Config.systemctl, "reboot"]);
     }
@@ -52,9 +52,9 @@ Singleton {
         power.exec([Config.systemctl, "--user", "stop", "--no-block", "wayland-wm@*.service"]);
     }
 
-    // A closed lid only sleeps on battery with no other screen to work on.
     function lidClosed() {
-        if (root.lidMaySleep())
+        root.lidShut = true;
+        if (root.lidMaySleep)
             root.sleep(true);
         else
             root.lock();
@@ -63,6 +63,10 @@ Singleton {
     Process {
         id: power
     }
+
+    // The charger or the last other screen can go after the lid has closed.
+    onLidMaySleepChanged: if (root.lidShut && root.lidMaySleep)
+        root.sleep(true)
 
     onKeepAwakeChanged: inhibitor.running = root.keepAwake
 
@@ -101,6 +105,10 @@ Singleton {
 
         function lidClosed(): void {
             root.lidClosed();
+        }
+
+        function lidOpened(): void {
+            root.lidShut = false;
         }
 
         function setGaming(on: bool): void {

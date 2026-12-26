@@ -133,6 +133,9 @@
         (bindLocked "Lock, and sleep on battery, when the lid closes" "switch:on:${lidSwitch.name}" (
           exec "qs ipc call session lidClosed"
         ))
+        (bindLocked "Note that the lid is open" "switch:off:${lidSwitch.name}" (
+          exec "qs ipc call session lidOpened"
+        ))
       ];
 
       workspaceRules = [

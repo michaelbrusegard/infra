@@ -65,7 +65,7 @@ Scope {
             return;
         root.sleepPending = false;
         sleepWait.stop();
-        if (Session.keepAwake || root.sleepFromLid && !Session.lidMaySleep())
+        if (Session.keepAwake || root.sleepFromLid && !Session.lidMaySleep)
             return;
         sleeper.exec([Config.systemctl, Config.sleep]);
     }
