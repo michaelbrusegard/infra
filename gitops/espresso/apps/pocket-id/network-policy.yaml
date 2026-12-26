@@ -109,6 +109,14 @@ spec:
           rules:
             dns:
               - matchPattern: "*"
+    # The first v3 start downloads the tool that upgrades the v2 database.
+    - toFQDNs:
+        - matchName: github.com
+        - matchName: release-assets.githubusercontent.com
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
     # SCIM provisions personal mailboxes on the Stalwart backend.
     - toEndpoints:
         - matchLabels:

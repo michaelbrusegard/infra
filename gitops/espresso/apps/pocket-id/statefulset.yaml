@@ -26,7 +26,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: pocket-id
-          image: ghcr.io/pocket-id/pocket-id:v2.13.0@sha256:c9c1d7b70006968d673a1073df048a3fdec73ccb54e182320b56bb911340f6f1
+          image: ghcr.io/pocket-id/pocket-id:v3.4.0@sha256:a8ea109244b62dec1384f70715ba6a9b1a3a155f86c6bcf8792a08915f85611d
           envFrom:
             - secretRef:
                 name: pocket-id-env
@@ -63,6 +63,11 @@ spec:
           volumeMounts:
             - mountPath: /app/data
               name: data
+            - mountPath: /app/cache
+              name: cache
+      volumes:
+        - name: cache
+          emptyDir: {}
   volumeClaimTemplates:
     - metadata:
         name: data

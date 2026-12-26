@@ -3,8 +3,8 @@ terraform {
 
   required_providers {
     pocketid = {
-      source  = "trozz/pocketid"
-      version = "2.5.0"
+      source  = "pocket-id/pocketid"
+      version = "3.2.0"
     }
   }
 }

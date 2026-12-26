@@ -53,7 +53,6 @@
 
           mirrored_provider() {
             case $1 in
-              */pocket-id | */hermes-auth) echo registry.opentofu.org/trozz/pocketid ;;
               */stalwart) echo registry.opentofu.org/michaelbrusegard/stalwart ;;
             esac
           }

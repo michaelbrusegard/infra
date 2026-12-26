@@ -11,6 +11,25 @@ spec:
   hostnames:
     - id.asgard.michaelbrusegard.com
   rules:
+    # NetBird still calls the v2 admin paths, which v3 moved under /api/admin.
+    # Browsers never send an API key, so their /api/users paths are untouched.
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /api/users
+          headers:
+            - type: RegularExpression
+              name: X-API-KEY
+              value: .+
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplacePrefixMatch
+              replacePrefixMatch: /api/admin/users
+      backendRefs:
+        - name: pocket-id
+          port: 80
     - backendRefs:
         - name: pocket-id
           port: 80
@@ -28,6 +47,25 @@ spec:
   hostnames:
     - id.asgard.michaelbrusegard.com
   rules:
+    # NetBird still calls the v2 admin paths, which v3 moved under /api/admin.
+    # Browsers never send an API key, so their /api/users paths are untouched.
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /api/users
+          headers:
+            - type: RegularExpression
+              name: X-API-KEY
+              value: .+
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplacePrefixMatch
+              replacePrefixMatch: /api/admin/users
+      backendRefs:
+        - name: pocket-id
+          port: 80
     - backendRefs:
         - name: pocket-id
           port: 80
