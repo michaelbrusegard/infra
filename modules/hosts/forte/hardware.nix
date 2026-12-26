@@ -42,6 +42,17 @@
         fi
       '';
 
+      hibernateDelay = 3 * 60 * 60;
+
+      suspendThenHibernate = pkgs.writeShellApplication {
+        name = "forte-suspend-then-hibernate";
+        runtimeInputs = [
+          pkgs.coreutils
+          config.systemd.package
+        ];
+        text = builtins.readFile ./suspend-then-hibernate.sh;
+      };
+
       sleepStats = pkgs.writeShellApplication {
         name = "sleep-stats";
         runtimeInputs = [
@@ -207,11 +218,9 @@
       };
 
       systemd = {
-        # Plain suspend only for now: the EC check runs when a sleep starts,
-        # and suspend-then-hibernate would hibernate an hour later without it.
         sleep.settings.Sleep = {
           HibernateMode = "shutdown";
-          AllowSuspendThenHibernate = false;
+          HibernateDelaySec = hibernateDelay;
         };
 
         # The kernel logs the GPIO or IRQ that woke the machine.
@@ -260,6 +269,13 @@
 
         services.systemd-hibernate.serviceConfig.ExecStartPre = "${ecHealthCheck}";
         services.systemd-hybrid-sleep.serviceConfig.ExecStartPre = "${ecHealthCheck}";
+        services.systemd-suspend-then-hibernate.serviceConfig = {
+          ExecStart = [
+            ""
+            "${lib.getExe suspendThenHibernate} ${toString hibernateDelay} ${config.systemd.package}/lib/systemd/systemd-sleep ${ecHealthCheck}"
+          ];
+          ExecStopPost = "${lib.getExe' config.systemd.package "systemctl"} thaw user.slice";
+        };
       };
 
       environment = {
