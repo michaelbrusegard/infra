@@ -62,6 +62,17 @@
         )
       );
 
+      # Omarchy's kernel locks itself down under Secure Boot, which rules out
+      # hibernation. nixpkgs' kernels on the other machines have no lockdown.
+      configfile =
+        let
+          lockdown = "CONFIG_LOCK_DOWN_IN_EFI_SECURE_BOOT";
+          original = builtins.readFile "${kernelRecipe}/config.aarch64";
+          unlocked = lib.replaceStrings [ "\n${lockdown}=y\n" ] [ "\n# ${lockdown} is not set\n" ] original;
+        in
+        assert lib.assertMsg (unlocked != original) "the recipe no longer sets ${lockdown}";
+        builtins.toFile "config.aarch64" unlocked;
+
       kernel =
         (pkgs.linuxManualConfig {
           inherit version;
@@ -72,7 +83,7 @@
               builtins.match ".*'([0-9a-f]{64})'.*" (lib.head (array kernelRecipe "sha256sums"))
             );
           };
-          configfile = "${kernelRecipe}/config.aarch64";
+          inherit configfile;
           # The config is read from the copied recipe, not from a build.
           allowImportFromDerivation = true;
           # What nixpkgs' own kernels declare and the boot loader checks for;
