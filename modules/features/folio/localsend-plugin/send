@@ -1,0 +1,3 @@
+#!/bin/sh
+# Opens the bar's sharing card, which asks for the device to send these to.
+quickshell ipc call share send "$(jq -cn '{paths: $ARGS.positional}' --args -- "$@")"

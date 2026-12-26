@@ -9,42 +9,6 @@ BarItem {
     readonly property var request: Pairing.request
     readonly property bool question: request !== null && request.kind !== "type"
 
-    component Choice: Rectangle {
-        id: choice
-
-        property string text
-        property bool strong: false
-
-        signal clicked
-
-        width: (parent.width - 8) / 2
-        height: 34
-        radius: 17
-        color: hover.hovered || activeFocus ? Theme.hover : Theme.raised
-        border.width: 1
-        border.color: activeFocus ? Theme.focusRing : Theme.line
-        activeFocusOnTab: true
-        Keys.onSpacePressed: choice.clicked()
-        Keys.onReturnPressed: choice.clicked()
-        Keys.onEnterPressed: choice.clicked()
-
-        Label {
-            anchors.centerIn: parent
-            color: choice.strong ? Theme.accent : Theme.subtext
-            text: choice.text
-        }
-
-        HoverHandler {
-            id: hover
-
-            cursorShape: Qt.PointingHandCursor
-        }
-
-        TapHandler {
-            onTapped: choice.clicked()
-        }
-    }
-
     name: "pairing"
     shown: false
     demanding: island.bar.focused && request !== null

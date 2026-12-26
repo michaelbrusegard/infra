@@ -64,10 +64,12 @@ in
         mimeApps.defaultApplications."inode/directory" = [ "folio.desktop" ];
 
         # A plugin here replaces the packaged one of the same id: the Tailnet
-        # section goes, and NetBird's machines take its place.
+        # section goes, and NetBird's machines take its place. LocalSend's Share
+        # entry goes through the bar, which holds the port the app would need.
         dataFile = {
           "folio/plugins/tailscale/manifest.json".text = builtins.toJSON { folio = 1; };
           "folio/plugins/netbird".source = ./netbird-plugin;
+          "folio/plugins/localsend".source = ./localsend-plugin;
         };
 
         # Folio takes its colours from the current Omarchy theme. Only the keys

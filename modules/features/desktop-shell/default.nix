@@ -75,6 +75,26 @@ let
       ];
     } (builtins.readFile ./bluetooth-agent.py);
 
+  mkPickFiles =
+    pkgs:
+    pkgs.writers.writePython3 "pick-files" {
+      libraries = [ pkgs.python3Packages.dbus-fast ];
+      flakeIgnore = [ "E501" ];
+    } (builtins.readFile ./pick-files.py);
+
+  mkShareClipboard =
+    pkgs:
+    pkgs.writeShellApplication {
+      name = "share-clipboard";
+      runtimeInputs = with pkgs; [
+        coreutils
+        gnugrep
+        jq
+        wl-clipboard
+      ];
+      text = builtins.readFile ./share-clipboard.sh;
+    };
+
   # The QML reads palette colours, tool paths and the session through a
   # generated Config singleton, so the same files serve the shell and greeter.
   mkShellDir =
@@ -87,6 +107,8 @@ let
       capture ? "",
       agenda ? "",
       bluetoothAgent ? "",
+      share ? "",
+      shareState ? "",
       fleet ? "",
       nvidiaSmi ? "",
       worldClocks ? [ ],
@@ -153,6 +175,11 @@ let
             readonly property string capture: ${str capture}
             readonly property string agenda: ${str agenda}
             readonly property string bluetoothAgent: ${str bluetoothAgent}
+            readonly property string share: ${str share}
+            readonly property string shareState: ${str shareState}
+            readonly property string shareFiles: ${str (mkPickFiles pkgs)}
+            readonly property string shareClipboard: ${str (lib.getExe (mkShareClipboard pkgs))}
+            readonly property string wlCopy: ${str (lib.getExe' pkgs.wl-clipboard "wl-copy")}
             readonly property string fleet: ${str fleet}
             readonly property string nvidiaSmi: ${str nvidiaSmi}
             readonly property var worldClocks: ${builtins.toJSON worldClocks}
@@ -265,9 +292,11 @@ in
       lib,
       pkgs,
       osConfig,
+      homePersistenceRoot ? null,
       ...
     }:
     let
+      stateDir = ".local/state/desktop-shell";
       capture = mkCapture pkgs;
       agenda = mkAgenda pkgs config.accounts.calendar.basePath config.accounts.contact.basePath;
       shellDir = mkShellDir {
@@ -278,6 +307,8 @@ in
         capture = lib.getExe capture;
         agenda = lib.getExe agenda;
         bluetoothAgent = lib.optionalString osConfig.hardware.bluetooth.enable (mkBluetoothAgent pkgs);
+        share = lib.getExe pkgs.omarchy-nearby-helper;
+        shareState = "${config.home.homeDirectory}/${stateDir}";
         fleet = lib.optionalString config.local.fleet.enable (lib.getExe pkgs.fleet);
         inherit (config.local.desktopShell) bar worldClocks;
         chargeLimit = osConfig.local.battery.chargeLimit or 100;
@@ -507,6 +538,7 @@ in
         "weather"
         "updates"
         "tray"
+        "share"
         "wifi"
         "bluetooth"
         "sound"
@@ -563,6 +595,7 @@ in
           "weather"
           "updates"
           "tray"
+          "share"
           "wifi"
           "bluetooth"
           "sound"
@@ -586,13 +619,19 @@ in
           };
         };
 
-        home.packages = [
-          pkgs.quickshell
-          capture
-          pickColour
-          agenda
-          shortcuts
-        ];
+        home = {
+          packages = [
+            pkgs.quickshell
+            capture
+            pickColour
+            agenda
+            shortcuts
+          ];
+        }
+        // lib.optionalAttrs (homePersistenceRoot != null) {
+          # Whether sharing is on, and the key other devices know this one by.
+          persistence.${homePersistenceRoot}.directories = [ stateDir ];
+        };
 
         xdg.dataFile = lib.mapAttrs' (name: c: {
           name = "vicinae/scripts/${name}.sh";

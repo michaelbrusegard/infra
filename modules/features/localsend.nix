@@ -1,8 +1,10 @@
 {
+  # The desktop shell speaks LocalSend itself, in its bar. The app would need
+  # the same port, so only the Mac has it.
   flake.modules.nixos.localsend = {
-    programs.localsend = {
-      enable = true;
-      openFirewall = true;
+    networking.firewall = {
+      allowedTCPPorts = [ 53317 ];
+      allowedUDPPorts = [ 53317 ];
     };
   };
 

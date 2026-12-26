@@ -10,6 +10,7 @@ pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
   folio = pkgs.callPackage ./folio { };
   geist-mono-console = pkgs.callPackage ./geist-mono-console { };
   moonfin = pkgs.callPackage ./moonfin { };
+  omarchy-nearby-helper = pkgs.callPackage ./omarchy-nearby-helper { };
   plymouth-nixos-connect = pkgs.callPackage ./plymouth-nixos-connect { };
   rustdesk-flutter = pkgs.callPackage ./rustdesk { };
   stalwart-native-scim = pkgs.callPackage ./stalwart-oss { };

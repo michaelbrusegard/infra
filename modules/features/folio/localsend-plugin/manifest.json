@@ -1,0 +1,7 @@
+{
+  "folio": 1,
+  "requires": ["quickshell", "jq"],
+  "actions": [
+    { "id": "send", "label": "Nearby Device…", "menu": "share", "command": ["./send"] }
+  ]
+}

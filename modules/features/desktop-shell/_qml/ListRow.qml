@@ -58,6 +58,7 @@ Rectangle {
         font.family: Theme.font
         font.pixelSize: 13
         font.weight: root.selected ? Font.DemiBold : Font.Normal
+        textFormat: Text.PlainText
         text: root.text
     }
 
@@ -70,6 +71,7 @@ Rectangle {
         color: root.selected ? Theme.accent : Theme.muted
         font.family: root.busy || root.selected ? Theme.iconFont : Theme.font
         font.pixelSize: root.busy || root.selected ? 15 : 11
+        textFormat: Text.PlainText
         text: root.busy ? Theme.glyph(0xF0450) : root.selected ? Theme.glyph(0xF012C) : root.detail
 
         RotationAnimation on rotation {
