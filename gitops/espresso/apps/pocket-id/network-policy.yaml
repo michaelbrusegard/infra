@@ -109,10 +109,9 @@ spec:
           rules:
             dns:
               - matchPattern: "*"
-    # The first v3 start downloads the tool that upgrades the v2 database.
+    # Names and icons of passkey authenticators.
     - toFQDNs:
-        - matchName: github.com
-        - matchName: release-assets.githubusercontent.com
+        - matchName: c-mds.fidoalliance.org
       toPorts:
         - ports:
             - port: "443"
