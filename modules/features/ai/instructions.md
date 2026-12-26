@@ -20,6 +20,15 @@ Every Slack write needs that permission, reactions and edits included. A
 request to draft is not a request to send. `@here`, `@channel`, `@everyone`
 and usergroup mentions need Michael to confirm that exact notification.
 
+## Machines
+
+- `sudo` needs Michael's password or touch. Ask him instead of retrying.
+- Run a missing tool with `nix shell nixpkgs#<package> -c <command>`.
+- On Linux, start dev servers, long builds and anything that must outlive the
+  session with `systemd-run --user --unit=<name> -d -E PATH <command>`, not
+  `nohup` or `setsid`. Pass other variables with `-E` too, and stop it when it
+  is no longer needed.
+
 ## Models
 
 Reviews come from a different model family than the author's. Use high effort,
