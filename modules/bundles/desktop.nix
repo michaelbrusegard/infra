@@ -40,6 +40,7 @@
     netbird
     pipewire
     plymouth
+    printing
     rustdesk
     tailscale
     tcp-bbr
