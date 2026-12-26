@@ -113,6 +113,12 @@
             brewCasks.opencloud
           ];
 
+        # Bitwarden's default store for its key makes the kernel refuse to
+        # hibernate while the app runs. Swap, where the image goes, is encrypted.
+        sessionVariables = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
+          SECURE_KEY_CONTAINER_BACKEND = "mlock";
+        };
+
         # The CLI talks to bitwarden.com until it is pointed at the vault, and
         # refuses to switch servers while logged in.
         activation.bitwardenServer =
