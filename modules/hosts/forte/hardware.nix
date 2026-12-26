@@ -42,7 +42,7 @@
         fi
       '';
 
-      hibernateDelay = 3 * 60 * 60;
+      hibernateDelay = 2 * 60 * 60;
 
       suspendThenHibernate = pkgs.writeShellApplication {
         name = "forte-suspend-then-hibernate";
