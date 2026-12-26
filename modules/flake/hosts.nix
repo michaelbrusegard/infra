@@ -177,24 +177,32 @@ in
     );
   };
 
-  config.flake = {
-    ci.hosts = lib.mapAttrsToList (_: names: ciHost (lib.head names) config.hosts.${lib.head names}) (
-      lib.groupBy (name: config.hosts.${name}.configuration) (lib.attrNames config.hosts)
-    );
-    fleet.hosts = lib.mapAttrs fleetHost (lib.filterAttrs (_: host: host.update != null) config.hosts);
-    nixosConfigurations = lib.mapAttrs mkNixos nixosHosts;
-    darwinConfigurations = lib.mapAttrs mkDarwin darwinHosts;
-    colmena = {
-      meta = {
-        allowApplyAll = false;
-        nixpkgs = import inputs.nixpkgs {
-          system = "x86_64-linux";
-          config.allowUnfree = true;
-          overlays = [ inputs.self.overlays.default ];
-        };
-        nodeSpecialArgs = lib.mapAttrs specialArgs deployHosts;
+  config.flake =
+    let
+      deployPkgs = import inputs.nixpkgs {
+        system = "x86_64-linux";
+        config.allowUnfree = true;
+        overlays = [ inputs.self.overlays.default ];
       };
-    }
-    // lib.mapAttrs mkNode deployHosts;
-  };
+    in
+    {
+      ci.hosts = lib.mapAttrsToList (_: names: ciHost (lib.head names) config.hosts.${lib.head names}) (
+        lib.groupBy (name: config.hosts.${name}.configuration) (lib.attrNames config.hosts)
+      );
+      fleet.hosts = lib.mapAttrs fleetHost (lib.filterAttrs (_: host: host.update != null) config.hosts);
+      nixosConfigurations = lib.mapAttrs mkNixos nixosHosts;
+      darwinConfigurations = lib.mapAttrs mkDarwin darwinHosts;
+      # The colmena CLI comes from this nixpkgs too, and colmena only keeps
+      # the hive format stable within one minor version.
+      colmenaHive = deployPkgs.colmena.makeHive (
+        {
+          meta = {
+            allowApplyAll = false;
+            nixpkgs = deployPkgs;
+            nodeSpecialArgs = lib.mapAttrs specialArgs deployHosts;
+          };
+        }
+        // lib.mapAttrs mkNode deployHosts
+      );
+    };
 }
