@@ -102,51 +102,15 @@ BarItem {
             }
         }
 
-        Rectangle {
+        SecretField {
             width: parent.width
-            height: 38
-            radius: 19
             visible: root.askPassword !== null
-            color: Theme.raised
-            border.width: 1
-            border.color: psk.activeFocus ? Qt.rgba(1, 1, 1, 0.2) : Theme.line
-
-            onVisibleChanged: if (visible) {
-                psk.text = "";
-                psk.forceActiveFocus();
+            prompt: "Password for " + (root.askPassword?.name ?? "")
+            onSubmitted: secret => {
+                root.askPassword.connectWithPsk(secret);
+                root.askPassword = null;
             }
-
-            TextInput {
-                id: psk
-
-                anchors.fill: parent
-                anchors.leftMargin: 16
-                anchors.rightMargin: 16
-                verticalAlignment: TextInput.AlignVCenter
-                echoMode: TextInput.Password
-                color: Theme.text
-                font.family: Theme.font
-                font.pixelSize: 13
-                clip: true
-                enabled: root.askPassword !== null
-                onAccepted: if (text !== "" && root.askPassword) {
-                    root.askPassword.connectWithPsk(text);
-                    root.askPassword = null;
-                }
-                Keys.onEscapePressed: event => {
-                    root.askPassword = null;
-                    event.accepted = true;
-                }
-            }
-
-            Label {
-                anchors.left: parent.left
-                anchors.leftMargin: 16
-                anchors.verticalCenter: parent.verticalCenter
-                visible: psk.text === ""
-                color: Theme.muted
-                text: "Password for " + (root.askPassword?.name ?? "")
-            }
+            onCancelled: root.askPassword = null
         }
     }
 }

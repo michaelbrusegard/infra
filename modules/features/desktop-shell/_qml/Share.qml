@@ -32,6 +32,10 @@ Singleton {
     // The files the file manager handed over, until a device is picked.
     property var outbox: null
 
+    // The send a device refused until it gets its PIN: the device, the content
+    // and whether a PIN was tried.
+    property var locked: null
+
     // How many cards are open. Devices are looked for only while one is.
     property int viewers: 0
 
@@ -87,13 +91,18 @@ Singleton {
         root.requests = root.requests.filter(r => r.requestId !== id);
     }
 
-    function send(device, content) {
-        if (!root.ready || root.outgoing !== null)
+    function send(device, content, pin) {
+        root.locked = null;
+        if (!root.ready || root.outgoing !== null) {
+            root.failed("Could not send", root.ready ? "Another transfer is under way" : "Nearby sharing is not running");
             return;
+        }
         const id = String(Date.now());
         root.outgoing = {
             id: id,
             peer: device.alias,
+            device: device,
+            content: content,
             waiting: true,
             bytes: 0,
             total: 0
@@ -102,7 +111,9 @@ Singleton {
             command: content.paths ? "send_files" : "send_text",
             transfer_id: id,
             device: device
-        }, content));
+        }, content, pin ? {
+            pin: pin
+        } : {}));
     }
 
     function pickFiles(device) {
@@ -276,9 +287,15 @@ Singleton {
             }
             break;
         case "outgoing_pin_required":
+        case "outgoing_invalid_pin":
             if (mine) {
-                root.failed("Could not send", root.outgoing.peer + " asks for a PIN; turn it off there to receive from here");
+                root.locked = {
+                    device: root.outgoing.device,
+                    content: root.outgoing.content,
+                    tried: event.event === "outgoing_invalid_pin"
+                };
                 root.outgoing = null;
+                Islands.requested("share", false);
             }
             break;
         case "error":
@@ -365,6 +382,10 @@ Singleton {
         stdout: StdioCollector {
             onStreamFinished: if (text !== "")
                 root.send(collector.device, JSON.parse(text))
+        }
+        onExited: code => {
+            if (code !== 0)
+                root.failed("Could not send", "There is nothing to send");
         }
     }
 

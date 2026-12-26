@@ -78,12 +78,13 @@ BarItem {
         if (!current) {
             root.chosen = null;
             Share.outbox = null;
+            Share.locked = null;
         }
     }
     Component.onDestruction: if (current)
         Share.viewers -= 1
 
-    onRequestChanged: if (asking && island.bar.focused && (Notifs.dnd || Wm.coversBar(island.bar.modelData)))
+    onRequestChanged: if (request !== null && island.bar.focused && (Notifs.dnd || Wm.coversBar(island.bar.modelData)))
         Share.announce()
 
     Glyph {
@@ -181,10 +182,18 @@ BarItem {
                 onCancelled: Share.cancelOutgoing()
             }
 
+            SecretField {
+                width: parent.width
+                visible: Share.locked !== null
+                prompt: (Share.locked?.tried ? "Wrong PIN, try again for " : "PIN for ") + (Share.locked?.device.alias ?? "")
+                onSubmitted: secret => Share.send(Share.locked.device, Share.locked.content, secret)
+                onCancelled: Share.locked = null
+            }
+
             Column {
                 width: parent.width
                 spacing: 2
-                visible: Share.ready && Share.outgoing === null
+                visible: Share.ready && Share.outgoing === null && Share.locked === null
 
                 Heading {
                     text: Share.outbox !== null ? "send " + Share.count(Share.outbox.paths.length) + " to" : "send to"
