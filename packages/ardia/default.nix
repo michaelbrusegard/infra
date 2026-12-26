@@ -1,5 +1,6 @@
 {
   lib,
+  stdenvNoCC,
   fetchurl,
   appimageTools,
   writeTextDir,
@@ -9,9 +10,22 @@
 let
   pname = "ardia";
   version = "0.2.53";
+
+  artifact =
+    {
+      x86_64-linux = {
+        arch = "x64";
+        hash = "sha256-T2Es2dC10pKRKSpzma/gT0YNnaSuyxguOb3vap9m590=";
+      };
+      aarch64-linux = {
+        arch = "arm64";
+        hash = "sha256-1ovA3puTYFuy/ixnZsH+RDOAFipoh+WHtB87DxM3EWg=";
+      };
+    }
+    .${stdenvNoCC.hostPlatform.system};
   src = fetchurl {
-    url = "https://github.com/ardia-browser/ardia/releases/download/v${version}/Ardia-${version}-linux-x64.AppImage";
-    hash = "sha256-T2Es2dC10pKRKSpzma/gT0YNnaSuyxguOb3vap9m590=";
+    url = "https://github.com/ardia-browser/ardia/releases/download/v${version}/Ardia-${version}-linux-${artifact.arch}.AppImage";
+    inherit (artifact) hash;
   };
   contents = appimageTools.extract { inherit pname version src; };
   policyDir = writeTextDir "managed/nix.json" (builtins.toJSON policies);
@@ -44,7 +58,10 @@ appimageTools.wrapType2 {
     homepage = "https://github.com/ardia-browser/ardia";
     changelog = "https://github.com/ardia-browser/ardia/releases/tag/v${version}";
     license = lib.licenses.gpl3Only;
-    platforms = [ "x86_64-linux" ];
+    platforms = [
+      "x86_64-linux"
+      "aarch64-linux"
+    ];
     mainProgram = "ardia";
     sourceProvenance = [ lib.sourceTypes.binaryNativeCode ];
   };
