@@ -21,6 +21,10 @@
           # suffixing them with the client name.
           bin.suffix = "";
           port = lib.mkDefault 51820;
+          # Post-quantum key exchange in permissive mode: peers without it, such
+          # as the phones and the embedded proxy, still connect on classic
+          # WireGuard.
+          environment.NB_ENABLE_PQ_MLKEM = "true";
           config = {
             WgIface = lib.mkForce config.services.netbird.clients.default.interface;
             WgPort = lib.mkForce config.services.netbird.clients.default.port;
