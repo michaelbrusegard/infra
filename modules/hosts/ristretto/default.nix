@@ -14,6 +14,7 @@
       desktop
       fleet
       gaming
+      watchdog
       yubikey-login
     ];
 
