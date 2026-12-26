@@ -230,11 +230,7 @@
            KEYBOARD_KEY_700e6=rightmeta
         '';
         power-profiles-daemon.enable = true;
-        upower = {
-          enable = true;
-          # Hibernation is off, see systemd.sleep below.
-          criticalPowerAction = "PowerOff";
-        };
+        upower.enable = true;
         fwupd.enable = true;
 
         # Closing the lid locks and blanks the panel (local.hyprland.lidSwitch).
@@ -246,14 +242,6 @@
       };
 
       systemd = {
-        # Resuming from hibernation restarts the laptop: the fixes for its PCIe,
-        # DSPs, pins and Bluetooth are still on their way into the kernel.
-        sleep.settings.Sleep = {
-          AllowHibernation = false;
-          AllowHybridSleep = false;
-          AllowSuspendThenHibernate = false;
-        };
-
         # After the initrd unlocks the disk with the TPM, the SRK setup's first
         # command, sent as the audio DSP boots, never completes: the SPSS driver
         # waits out its 120 s and leaves the TPM unusable until reboot. Nothing

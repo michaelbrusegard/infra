@@ -22,8 +22,7 @@
                   mountOptions = [ "umask=0077" ];
                 };
               };
-              # Sized to hibernate the 32 GB of RAM, which stays off until
-              # Snapdragon resume works (hardware.nix).
+              # Sized to hibernate the 32 GB of RAM.
               swap = {
                 priority = 2;
                 name = "swap";
