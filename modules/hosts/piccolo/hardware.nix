@@ -264,6 +264,11 @@
         # stall it as they do the servers, so it need not wait their ten minutes.
         settings.Manager.RuntimeWatchdogSec = lib.mkForce "1min";
 
+        # The kernel feeds its random pool from the TPM, which stops answering
+        # hours after boot and then logs an error every 10 s. The firmware's own
+        # generator does not depend on it.
+        tmpfiles.rules = [ "w /sys/class/misc/hw_random/rng_current - - - - smccc_trng" ];
+
         services.piccolo-dsps = {
           description = "Start the audio and compute DSPs";
           wantedBy = [ "multi-user.target" ];
