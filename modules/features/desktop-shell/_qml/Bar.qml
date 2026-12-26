@@ -151,7 +151,7 @@ PanelWindow {
 
         bar: bar
         side: "middle"
-        names: Config.bar.middle.concat(["polkit"])
+        names: Config.bar.middle.concat(["polkit", "pairing"])
     }
 
     Island {

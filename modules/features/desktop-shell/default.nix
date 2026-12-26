@@ -62,6 +62,19 @@ let
       PATH=${pkgs.coreutils}/bin AGENDA_BIRTHDAY_COLOR='${palette.colors.peach}' exec ${script} "${calendars}" "${contacts}" "$@"
     '';
 
+  # BlueZ asks an agent before it pairs. The shell runs this one and shows
+  # what it asks.
+  mkBluetoothAgent =
+    pkgs:
+    pkgs.writers.writePython3 "bluetooth-agent" {
+      libraries = [ pkgs.python3Packages.dbus-fast ];
+      # The formatter's own line length and operator breaks.
+      flakeIgnore = [
+        "E501"
+        "W503"
+      ];
+    } (builtins.readFile ./bluetooth-agent.py);
+
   # The QML reads palette colours, tool paths and the session through a
   # generated Config singleton, so the same files serve the shell and greeter.
   mkShellDir =
@@ -73,6 +86,7 @@ let
       session,
       capture ? "",
       agenda ? "",
+      bluetoothAgent ? "",
       fleet ? "",
       nvidiaSmi ? "",
       worldClocks ? [ ],
@@ -138,6 +152,7 @@ let
             readonly property string gdbus: ${str (lib.getExe' pkgs.glib.bin "gdbus")}
             readonly property string capture: ${str capture}
             readonly property string agenda: ${str agenda}
+            readonly property string bluetoothAgent: ${str bluetoothAgent}
             readonly property string fleet: ${str fleet}
             readonly property string nvidiaSmi: ${str nvidiaSmi}
             readonly property var worldClocks: ${builtins.toJSON worldClocks}
@@ -262,6 +277,7 @@ in
         session = [ ];
         capture = lib.getExe capture;
         agenda = lib.getExe agenda;
+        bluetoothAgent = lib.optionalString osConfig.hardware.bluetooth.enable (mkBluetoothAgent pkgs);
         fleet = lib.optionalString config.local.fleet.enable (lib.getExe pkgs.fleet);
         inherit (config.local.desktopShell) bar worldClocks;
         chargeLimit = osConfig.local.battery.chargeLimit or 100;
@@ -634,22 +650,6 @@ in
             ExecStart = lib.getExe pkgs.quickshell;
             Restart = "on-failure";
             RestartSec = 1;
-          };
-          Install.WantedBy = [ "graphical-session.target" ];
-        };
-
-        # BlueZ needs an agent to pair; this one answers for devices that pair
-        # without a code, which the Bluetooth item can then connect.
-        systemd.user.services.bluetooth-agent = lib.mkIf osConfig.hardware.bluetooth.enable {
-          Unit = {
-            Description = "Bluetooth pairing agent";
-            PartOf = [ "graphical-session.target" ];
-            After = [ "graphical-session.target" ];
-          };
-          Service = {
-            ExecStart = "${lib.getExe' pkgs.bluez-tools "bt-agent"} --capability=NoInputNoOutput";
-            Restart = "on-failure";
-            RestartSec = 5;
           };
           Install.WantedBy = [ "graphical-session.target" ];
         };
