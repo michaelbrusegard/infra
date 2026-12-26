@@ -10,6 +10,9 @@ in
   inherit (pkgs-unstable)
     aerospace
     amd-debug-tools
+    # Stable marks 53.1 insecure, which stops every nixpkgs update.
+    # TODO: back to stable after https://github.com/NixOS/nixpkgs/pull/605351
+    cloud-hypervisor
     jankyborders
     postgresql
     fluffychat
