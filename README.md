@@ -20,11 +20,15 @@ nh os switch       # ristretto, forte, piccolo, ristretto-wsl
 nh darwin switch   # lungo
 ```
 
-Deploy a server from my laptop:
+Deploy a server, router or the cluster from forte, piccolo or ristretto, either
+from the bar's updates island or with `fleet`. It only deploys `main`, and
+`apply` takes the rev and target of the plan that was reviewed:
 
 ```sh
-colmena apply --on macchiato
-colmena apply --on espresso-0
+fleet status
+fleet plan macchiato
+fleet status --json | jq '.hosts[] | select(.name == "macchiato") | .plan'
+fleet apply macchiato REV TARGET
 ```
 
 Before I commit:
@@ -197,7 +201,7 @@ GIT_SSH_COMMAND='ssh -i /path/to/private-key -o IdentitiesOnly=yes -F /dev/null'
   nh os switch
 ```
 
-On the servers, deploy with `colmena apply --on HOST` instead.
+On the servers, deploy with `fleet plan HOST` and `fleet apply` instead.
 
 Last, enroll every LUKS volume for TPM auto unlock. The disks for each machine
 are listed in its section. Until that is done the machine asks for the

@@ -6,7 +6,7 @@ description: Add a new machine to the flake. Use when asked to add, onboard or b
 # Add a host
 
 A host is one registry entry plus one module. Everything else (the
-`nixosConfigurations` or `darwinConfigurations` output, the colmena node, the
+`nixosConfigurations` or `darwinConfigurations` output, the fleet entry, the
 CI matrix) is derived from the registry in `modules/flake/hosts.nix`.
 
 1. **Pick the closest existing host** under `modules/hosts/` and read its

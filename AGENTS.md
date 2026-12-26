@@ -19,7 +19,7 @@ starts with `_` is skipped.
   `home-manager.sharedModules`. A user's own profile lists only what applies on
   every machine they have an account on.
 - `modules/hosts/<name>/` — the host's `hosts.<name>` registry entry and its
-  module. System outputs, colmena nodes and the CI matrix all derive from the
+  module. System outputs, fleet's hosts and the CI matrix all derive from the
   registry in `modules/flake/hosts.nix`.
 - `modules/users/` — one file per account: system user and Home Manager profile.
 - `modules/flake/` — flake-level outputs: formatter, checks, dev shell.
@@ -93,7 +93,7 @@ reason the code cannot show; a `TODO` carries a link.
 - Ask before a change that cannot be undone by reverting the commit: deleting
   or migrating stored data, a tofu plan that destroys a resource, rotating a
   secret, or anything that drops a backup.
-- Apply to hosts (`nh`, `colmena`) only when asked.
+- Apply to hosts (`nh`, `fleet`) only when asked.
 - Create public GitHub artifacts (issues, PRs, comments, releases) only when
   asked. Reading is fine.
 - Anything sensitive goes in `../infra-secrets` through `sops`.

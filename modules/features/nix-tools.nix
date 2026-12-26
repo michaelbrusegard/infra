@@ -13,7 +13,6 @@
     };
 
     home.packages = with pkgs; [
-      colmena
       nixos-anywhere
       nix-output-monitor
       nvd
