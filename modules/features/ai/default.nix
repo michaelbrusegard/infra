@@ -306,7 +306,18 @@
       };
 
       home = {
-        packages = [ slackCli ];
+        packages = [
+          slackCli
+          pkgs.poppler-utils
+        ]
+        # Agents reach for these outside any dev shell, and macOS has its own
+        # python3, sqlite3, xxd and fuser.
+        ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [
+          pkgs.psmisc
+          pkgs.python3
+          pkgs.sqlite
+          pkgs.xxd
+        ];
 
         file = {
           # Claude writes this file itself, so replace its mutable copy when
