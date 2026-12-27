@@ -27,7 +27,7 @@ spec:
         - ports:
             - port: "25"
               protocol: TCP
-  # No management API, JMAP, HTTPS, arbitrary SMTP or DNSBL egress.
+  # No management API, JMAP, HTTPS, Internet SMTP or DNSBL egress.
   egress:
     - toEndpoints:
         - matchLabels:
@@ -59,10 +59,4 @@ spec:
             - port: "25"
               protocol: TCP
             - port: "26"
-              protocol: TCP
-    - toFQDNs:
-        - matchName: smtp.resend.com
-      toPorts:
-        - ports:
-            - port: "465"
               protocol: TCP

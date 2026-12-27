@@ -136,8 +136,6 @@ spec:
         - ports:
             - port: "465"
               protocol: TCP
-            - port: "587"
-              protocol: TCP
             - port: "443"
               protocol: TCP
             - port: "80"
