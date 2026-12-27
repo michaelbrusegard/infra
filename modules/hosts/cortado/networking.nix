@@ -229,7 +229,13 @@
       ];
 
       services = {
-        cloudflare-dyndns.domains = [ routerDomain ];
+        cloudflare-dyndns = {
+          domains = [ routerDomain ];
+          # Monkeybrains' IPv6 carries no traffic, so looking up the address
+          # fails the unit, and a switch that lands on a failure rolls back.
+          # Remove this once their IPv6 works.
+          ipv6 = lib.mkForce false;
+        };
 
         # Only the ULAs are advertised: Monkeybrains' IPv6 has carried no
         # traffic since at least 2026-12-12, and clients holding a public
