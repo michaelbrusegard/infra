@@ -33,7 +33,7 @@ spec:
       containers:
         - name: postfix
           # .github/workflows/smtp-edge-image.yaml qualifies, publishes and pins this.
-          image: ghcr.io/michaelbrusegard/smtp-edge:postfix-3.11.8-curl-8.23.0-sha-fef13d2b685a534e516c3b3a58722ea2abc5d5d3@sha256:55d2f58ef349d922e53f8b9bd0eb28a567010773157aba30cc287f5483625075
+          image: ghcr.io/michaelbrusegard/smtp-edge:postfix-3.11.8-curl-8.23.0-sha-fd398501bb62114cbc41eeefd72a93d8562ac4f4@sha256:ccc55526f53854bdbfe496ea4b4357c9adc160a9d9ca9adaf0f47f0a8b649bfd
           imagePullPolicy: Always
           securityContext:
             allowPrivilegeEscalation: false
