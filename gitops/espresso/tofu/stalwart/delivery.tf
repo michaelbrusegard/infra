@@ -46,9 +46,9 @@ resource "stalwart_mta_route_relay" "smtp2go" {
   name                = "smtp2go"
   description         = "SMTP2GO smarthost for external mail"
   host                = "mail.smtp2go.com"
-  port                = 587
+  port                = 465
   protocol            = "smtp"
-  implicit_tls        = false
+  implicit_tls        = true
   allow_invalid_certs = false
   auth_username       = "stalwart-personal"
   auth_secret = {
@@ -57,12 +57,12 @@ resource "stalwart_mta_route_relay" "smtp2go" {
   }
 }
 
-# The seeded "default" strategy only offers STARTTLS opportunistically, and
-# "invalid-tls" accepts any certificate on retry. Neither may carry relay
-# credentials, so remote delivery requires a verified STARTTLS session.
+# By default a retry after a TLS error uses the seeded "invalid-tls" strategy,
+# which accepts any certificate, even on an implicit TLS relay. That must never
+# carry relay credentials.
 resource "stalwart_mta_tls_strategy" "smtp2go" {
   name                = "smtp2go"
-  description         = "Required, verified STARTTLS to the SMTP2GO relay"
+  description         = "Required, verified TLS to the SMTP2GO relay"
   start_tls           = "require"
   allow_invalid_certs = false
 }

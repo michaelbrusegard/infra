@@ -129,11 +129,13 @@ spec:
               protocol: UDP
             - port: "53"
               protocol: TCP
-    # SMTP2GO relay (587), spam rule downloads and OIDC discovery (443).
+    # SMTP2GO relay (465), spam rule downloads and OIDC discovery (443).
     - toEntities:
         - world
       toPorts:
         - ports:
+            - port: "465"
+              protocol: TCP
             - port: "587"
               protocol: TCP
             - port: "443"
