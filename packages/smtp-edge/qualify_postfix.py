@@ -229,7 +229,6 @@ def main():
         ):
             encoded = native_execute("/bin/base64", "-w0", ready[key]).stdout
             (secrets / name).write_bytes(base64.b64decode(encoded, validate=True))
-        (secrets / "resend").write_text("offline-fixture-not-a-real-key\n")
         run(
             "docker",
             "run",
@@ -297,7 +296,6 @@ def main():
             "BACKEND_CA_FILE": "/run/fixture-tls/ca.crt",
             "INBOUND_TLS_CERT_FILE": "/run/fixture-tls/tls.crt",
             "INBOUND_TLS_KEY_FILE": "/run/fixture-tls/tls.key",
-            "RESEND_PASSWORD_FILE": "/run/fixture-tls/resend",
         }
         execute("/bin/smtp-edge-entrypoint", "check", env=env, timeout=120)
         execute("postconf", "-MX", "smtp/inet")

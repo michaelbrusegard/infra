@@ -13,7 +13,7 @@ flush     unix  n       -      n      1000?  0       flush
 showq     unix  n       -      n      -      -       showq
 error     unix  -       -      n      -      -       error
 retry     unix  -       -      n      -      -       error
-smtp      unix  -       -      n      -      -       smtp
+discard   unix  -       -      n      -      -       discard
 lmtp      unix  -       -      n      -      2       lmtp
 anvil     unix  -       -      n      -      1       anvil
 scache    unix  -       -      n      -      1       scache

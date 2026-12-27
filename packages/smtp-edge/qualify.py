@@ -517,8 +517,7 @@ def run(root, report, binary, postfix_port):
 
         stage("wrongBackendCaDefers430", wrong_backend_ca)
 
-        def local_dsn():
-            alias = "retired-after-acceptance"
+        def accept_then_revoke(alias, tag, sender):
             current = client.jmap("x:Account/get", {"ids": [alice_id]})["list"][0][
                 "aliases"
             ]
@@ -538,10 +537,9 @@ def run(root, report, binary, postfix_port):
                 },
             )
             reload(client)
-            tag = "revoked-after-postfix-rcpt"
             time.sleep(0.3)
             with postfix_connection(fixture, postfix_port) as smtp:
-                require(smtp.mail(alice)[0] == 250, "DSN fixture MAIL failed")
+                require(smtp.mail(sender)[0] == 250, "DSN fixture MAIL failed")
                 require(
                     smtp.rcpt(f"{alias}@{DOMAIN}")[0] == 250,
                     "Cannot verify the disposable alias",
@@ -552,6 +550,23 @@ def run(root, report, binary, postfix_port):
                     smtp.data(message(tag, f"{alias}@{DOMAIN}"))[0] == 250,
                     "Postfix did not accept DATA",
                 )
+
+        def outside_notice_dropped():
+            accept_then_revoke("retired-outside-sender", "no-outside-notice", SENDER)
+            deadline = time.monotonic() + 30
+            while queued := control("queue")["after"]:
+                require(
+                    time.monotonic() < deadline,
+                    f"Notice to an outside sender stayed queued: {queued}",
+                )
+                time.sleep(0.5)
+
+        stage("noticeToOutsideSenderIsDropped", outside_notice_dropped)
+
+        def local_dsn():
+            alias = "retired-after-acceptance"
+            tag = "revoked-after-postfix-rcpt"
+            accept_then_revoke(alias, tag, alice)
             delivered = None
             deadline = time.monotonic() + 45
             while delivered is None and time.monotonic() < deadline:

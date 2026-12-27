@@ -64,17 +64,10 @@ lmtp_tls_policy_maps = lmdb:/etc/postfix/lmtp-tls
 lmtp_sasl_auth_enable = no
 lmtp_fallback_relay =
 
-# Only locally generated mail can reach this route; SMTP relaying is forbidden.
-default_transport = smtp
-relayhost = [smtp.resend.com]:465
-smtp_fallback_relay =
-smtp_tls_wrappermode = yes
-smtp_tls_security_level = secure
-smtp_tls_secure_cert_match = nexthop
-smtp_sasl_auth_enable = yes
-smtp_sasl_password_maps = lmdb:/etc/postfix/sasl-passwd
-smtp_sasl_security_options = noanonymous
-smtp_sasl_tls_security_options = noanonymous
+# Only locally generated notices to outside senders can reach this route; SMTP
+# relaying is forbidden. Drop them like the backup MX: the edge never sends mail
+# to the Internet. Notices to senders in served domains follow transport_maps.
+default_transport = discard:edge sends no notices
 
 maximal_queue_lifetime = 5d
 bounce_queue_lifetime = 5d

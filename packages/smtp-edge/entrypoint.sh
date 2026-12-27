@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 set -euo pipefail
-# Never enable xtrace: the Resend credential is read only into memory and LMDB.
 umask 077
 
 : "${POSTFIX_HOSTNAME:=edge.asgard.michaelbrusegard.com}"
@@ -12,7 +11,6 @@ umask 077
 : "${BACKEND_CA_FILE:=/etc/ssl/certs/ca-bundle.crt}"
 : "${INBOUND_TLS_CERT_FILE:=/run/secrets/smtp-edge/tls.crt}"
 : "${INBOUND_TLS_KEY_FILE:=/run/secrets/smtp-edge/tls.key}"
-: "${RESEND_PASSWORD_FILE:=/run/secrets/smtp-edge/resend-api-key}"
 
 fail() {
   printf 'smtp-edge: %s\n' "$1" >&2
@@ -38,7 +36,7 @@ for name in BACKEND_LMTP_PORT BACKEND_SMTP_PORT BACKEND_LOCAL_SMTP_PORT; do
   [[ ${!name} =~ ^[0-9]{1,5}$ ]] || fail "invalid $name"
   ((10#${!name} >= 1 && 10#${!name} <= 65535)) || fail "invalid $name"
 done
-for name in BACKEND_CA_FILE INBOUND_TLS_CERT_FILE INBOUND_TLS_KEY_FILE RESEND_PASSWORD_FILE; do
+for name in BACKEND_CA_FILE INBOUND_TLS_CERT_FILE INBOUND_TLS_KEY_FILE; do
   [[ ${!name} =~ ^/[A-Za-z0-9_./-]+$ && -r ${!name} ]] || fail "invalid or unreadable $name"
 done
 
@@ -87,18 +85,10 @@ printf '%s' "$verify" | postmap -ir lmdb:/run/postfix/verify-transport
 printf '%s' "$tls" | postmap -ir lmdb:/run/postfix/lmtp-tls
 chmod 0644 /run/postfix/{transport,verify-transport,lmtp-tls}.lmdb
 
-password=$(<"$RESEND_PASSWORD_FILE")
-[[ -n $password && $password != *[$'\r\n\t ']* ]] || fail 'invalid Resend credential file'
-printf '[smtp.resend.com]:465 resend:%s\n' "$password" |
-  postmap -ir lmdb:/run/postfix/sasl-passwd
-unset password
-chmod 0600 /run/postfix/sasl-passwd.lmdb
-
 postconf -e \
   "myhostname = $POSTFIX_HOSTNAME" \
   "relay_domains = ${!backend_for[*]}" \
   "lmtp_tls_CAfile = $BACKEND_CA_FILE" \
-  "smtp_tls_CAfile = /etc/ssl/certs/ca-bundle.crt" \
   "smtpd_tls_cert_file = $INBOUND_TLS_CERT_FILE" \
   "smtpd_tls_key_file = $INBOUND_TLS_KEY_FILE"
 

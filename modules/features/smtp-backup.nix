@@ -8,7 +8,7 @@
     }:
     let
       # Secondary MX: queue mail for these domains while Asgard is unreachable,
-      # then hand it to the primary edge, which owns recipient checks and bounces.
+      # then hand it to the primary edge, which owns recipient checks.
       domains = [
         "manafishrov.com"
         "michaelbrusegard.com"
