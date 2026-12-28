@@ -93,7 +93,9 @@ spec:
                   memory: 256Mi
                 limits:
                   cpu: "1"
-                  memory: 1Gi
+                  # The nodes keep emptyDirs in RAM, so an hour of requests
+                  # in /scratch counts here next to the normalizer's own copy.
+                  memory: 2Gi
               volumeMounts:
                 - name: normalizer
                   mountPath: /opt/normalizer
