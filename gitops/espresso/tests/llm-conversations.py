@@ -928,6 +928,97 @@ def check_each_attempt_belongs_to_exactly_one_call(archive, sql):
     )
 
 
+def check_a_retried_request_is_one_call(archive, sql):
+    """CLIProxy completed one request twice under the same ID: a failure and
+    its retry, with the same parts. The job reads it once, from the retry,
+    with its items in line with its parts, and prices each attempt once."""
+    items = [
+        json.dumps({"type": "message", "role": "user", "content": text})
+        for text in ("Is the retry", "the same call?")
+    ]
+    parts = [
+        {"field": "input", "position": n, "hash": item_hash(item)}
+        for n, item in enumerate(items)
+    ]
+    response = json.dumps(
+        {
+            "type": "response.completed",
+            "response": {
+                "id": "resp_retried",
+                "object": "response",
+                "model": "gpt-6.1-sol",
+                "output": [],
+                "usage": {"input_tokens": 1000, "output_tokens": 10},
+            },
+        }
+    )
+    attempts = (
+        ("2026-11-10 14:00:00", "2026-11-10 14:00:08", "failed", 503, ""),
+        ("2026-11-10 14:00:09", "2026-11-10 14:00:20", "succeeded", 200, response),
+    )
+    rows = {
+        "llm.request_items": [
+            {"hash": item_hash(item), "item": item} for item in items
+        ],
+        "llm.requests": [
+            {
+                "request_id": "retried",
+                "trace_id": "ws-retried",
+                "started_at": f"{started}.000",
+                "completed_at": f"{completed}.000",
+                "source_format": "openai-response",
+                "model": "gpt-6.1-sol",
+                "outcome": outcome,
+                "status_code": status,
+                "user_agent": "T3 Code/0.0.30",
+                "request_envelope": "{}",
+                "request_parts": parts,
+                "response_body": body,
+            }
+            for started, completed, outcome, status, body in attempts
+        ],
+        "llm.usage": [
+            {
+                "request_id": f"usage-retried-{status}",
+                "trace_id": "ws-retried",
+                "session_id": "codex:retried",
+                "requested_at": f"{started}.001",
+                "provider": "codex",
+                "model": "gpt-6.1-sol",
+                "input_tokens": 1000,
+                "output_tokens": 10,
+            }
+            for started, _, _, status, _ in attempts
+        ],
+    }
+    for table, values in rows.items():
+        archive.query(
+            f"INSERT INTO {table} FORMAT JSONEachRow\n"
+            + "".join(json.dumps(value) + "\n" for value in values),
+            "cliproxy",
+        )
+    read, messages = archive.job("proxy-retried")
+    assert read == ["retried"], ("the retried request was not read once", read)
+    assert [m["blocks"][0]["text"] for m in messages] == [
+        "Is the retry",
+        "the same call?",
+    ], messages
+    assert (
+        archive.scalar(
+            "SELECT groupArray(response_id) FROM llm.calls FINAL WHERE request_id = 'retried'"
+        )
+        == "['resp_retried']"
+    ), "the retried request is not one call with the retry's response"
+    assert archive.job("proxy-retried-again")[0] == [], (
+        "the failed attempt was left to normalize"
+    )
+    cost = [line.split("\t") for line in archive.query(sql["cost"]).stdout.splitlines()]
+    assert [c[2] for c in cost if c[0] == "codex:retried"] == ["2"], (
+        "the retried request's two attempts are not priced once each",
+        cost,
+    )
+
+
 def check_a_failed_empty_delta_request_is_no_training_example(archive, sql):
     """codex-failed continues codex-2, sent nothing new and got nothing back,
     so it ends where codex-2 ended. That output is codex-2's."""
@@ -1051,6 +1142,7 @@ def main():
             check_a_transcript_call_exports_with_its_context(archive, sql)
             check_subagents_lists_a_codex_subagent_under_its_parent(archive, sql)
             check_each_attempt_belongs_to_exactly_one_call(archive, sql)
+            check_a_retried_request_is_one_call(archive, sql)
             check_a_failed_empty_delta_request_is_no_training_example(archive, sql)
             check_rerunning_the_schema_keeps_the_history(archive, schema)
             print(

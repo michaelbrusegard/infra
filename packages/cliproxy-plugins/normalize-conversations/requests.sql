@@ -26,6 +26,10 @@
 -- request of its trace: the latest to start whose span holds it, or else,
 -- for the clocks, the first to start within 50 ms after it. Every request
 -- of the trace competes, normalized or not.
+--
+-- CLIProxy can complete a request more than once, retrying it under the
+-- same ID. It is one call, read from its latest row: the rows' items would
+-- otherwise run together and no longer line up with the parts.
 WITH
     selected AS (
         SELECT * FROM llm.requests
@@ -33,6 +37,10 @@ WITH
             AND request_id NOT IN (
                 SELECT request_id FROM llm.calls
                 WHERE origin = 'proxy' AND started_at >= {after:DateTime64(3)})
+            AND (request_id, started_at) IN (
+                SELECT request_id, max(started_at) FROM llm.requests
+                WHERE started_at >= {after:DateTime64(3)}
+                GROUP BY request_id)
     ),
     parts AS (
         SELECT request_id, started_at, part.field AS field, part.hash AS hash, n

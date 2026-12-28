@@ -25,7 +25,7 @@ SELECT c.session_id AS session, c.model AS model, count() AS attempts,
     sum(u.estimated_cost_usd) AS cost_usd
 FROM llm.usage_metrics AS u
 INNER JOIN owners AS o ON o.trace_id = u.trace_id AND o.requested_at = u.requested_at
-INNER JOIN calls AS c ON c.call_id = o.call_id
+INNER JOIN (SELECT DISTINCT call_id, session_id, model FROM calls) AS c ON c.call_id = o.call_id
 GROUP BY session, model
 ORDER BY cost_usd DESC
 LIMIT 50
