@@ -43,6 +43,18 @@
         "repo-listenbrainz-bridge-config"
         "repo-music-tagger-config"
       ];
+      # The Manafish tenant's services, apart from the personal ones they share
+      # a name with.
+      manafishrov-nextcloud = [
+        "postgres"
+        "pvc"
+      ];
+      manafishrov-pocket-id = [ "pvc" ];
+      manafishrov-stalwart = [
+        "bulwark-settings"
+        "pvc"
+      ];
+      manafishrov-vaultwarden = [ "pvc" ];
       mealie = [
         "postgres"
         "pvc"
