@@ -1,0 +1,110 @@
+# manafishrov-hermes runs with privileged Pod Security for the Android phone
+# and the NetBird sidecar. Everyone who can merge to manafishrov/infra chooses
+# what runs there, so re-impose the baseline checks and tie each privileged
+# container to a shape that leaves no way to run other code in it: no command,
+# hooks, foreign mounts or free-form environment. The phone's image is pinned
+# by digest, so a new build runs only after its digest is changed here.
+# Matches every creator, since pods come from the StatefulSet controller.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: manafishrov-hermes-pods
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: manafishrov-hermes
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods", "pods/ephemeralcontainers"]
+  variables:
+    - name: containers
+      expression: |
+        object.spec.containers +
+        (has(object.spec.initContainers) ? object.spec.initContainers : [])
+    - name: privileged
+      expression: |
+        variables.containers.filter(c,
+          has(c.securityContext) && has(c.securityContext.privileged) && c.securityContext.privileged)
+    - name: unprivileged
+      expression: |
+        variables.containers.filter(c,
+          !has(c.securityContext) || !has(c.securityContext.privileged) || !c.securityContext.privileged)
+    - name: androidImage
+      expression: |
+        "ghcr.io/michaelbrusegard/hermes-android:sha-a7b8ccc06904725eb9ebdd91eac7872763b41d1f@sha256:4765f6d19ec95f4db1fb967cbaf869082792a4fcce416a517354aca3acb05a35"
+    # Exec probes run inside the privileged container.
+    - name: androidProbe
+      expression: |
+        ["sh", "-ec", "adb connect 127.0.0.1:5555 >/dev/null 2>&1 || true\n[ \"$(adb -s 127.0.0.1:5555 shell getprop sys.boot_completed 2>/dev/null | tr -d '\\r')\" = \"1\" ]\n"]
+  validations:
+    - expression: |
+        !(has(object.spec.hostPID) && object.spec.hostPID) &&
+        !(has(object.spec.hostIPC) && object.spec.hostIPC) &&
+        !(has(object.spec.hostNetwork) && object.spec.hostNetwork)
+      message: "host namespaces are not allowed in manafishrov-hermes"
+    - expression: |
+        !has(object.spec.volumes) ||
+        object.spec.volumes.all(v, !has(v.hostPath))
+      message: "hostPath volumes are not allowed in manafishrov-hermes"
+    - expression: |
+        !has(object.spec.ephemeralContainers) || size(object.spec.ephemeralContainers) == 0
+      message: "ephemeral containers are not allowed in manafishrov-hermes"
+    - expression: |
+        !has(object.spec.securityContext) || !has(object.spec.securityContext.sysctls)
+      message: "sysctls are not allowed in manafishrov-hermes"
+    - expression: |
+        variables.privileged.all(c,
+          !has(c.command) && !has(c.args) && !has(c.lifecycle) && !has(c.envFrom) && !has(c.volumeDevices))
+      message: "privileged containers must run their image's own entrypoint without hooks, envFrom or block devices"
+    - expression: |
+        variables.privileged.all(c,
+          (c.name == "android" && c.image == variables.androidImage) ||
+          (c.name == "netbird" && c.image.matches("^netbirdio/netbird:[0-9.]+@sha256:[0-9a-f]{64}$")))
+      message: "only the approved Android image and the NetBird sidecar may be privileged in manafishrov-hermes"
+    - expression: |
+        variables.privileged.filter(c, c.name == "android").all(c,
+          (!has(c.env) || c.env.all(e, e.name == "ANDROID_TIMEZONE" && has(e.value) && e.value.matches("^[A-Za-z_/]+$"))) &&
+          (!has(c.volumeMounts) || c.volumeMounts.all(m, m.mountPath in ["/opt/android", "/etc/resolv.conf"])) &&
+          (!has(c.startupProbe) || !has(c.startupProbe.exec) || c.startupProbe.exec.command == variables.androidProbe) &&
+          (!has(c.livenessProbe) || !has(c.livenessProbe.exec) || c.livenessProbe.exec.command == variables.androidProbe) &&
+          (!has(c.readinessProbe) || !has(c.readinessProbe.exec) || c.readinessProbe.exec.command == variables.androidProbe))
+      message: "the android container may only set ANDROID_TIMEZONE, mount /opt/android and use the approved probe"
+    - expression: |
+        variables.privileged.filter(c, c.name == "netbird").all(c,
+          (!has(c.env) || c.env.all(e, e.name.startsWith("NB_"))) &&
+          (!has(c.volumeMounts) || c.volumeMounts.all(m, m.mountPath in [
+            "/var/run/netbird", "/var/lib/netbird", "/etc/ssh",
+            "/etc/resolv.conf", "/etc/resolv.conf.original.netbird"])) &&
+          !has(c.startupProbe) && !has(c.livenessProbe) && !has(c.readinessProbe))
+      message: "the netbird container must match the shape the NetBird operator injects"
+    - expression: |
+        variables.unprivileged.all(c,
+          !has(c.securityContext) ||
+          ((!has(c.securityContext.procMount) || c.securityContext.procMount == "Default") &&
+           (!has(c.securityContext.seccompProfile) || c.securityContext.seccompProfile.type != "Unconfined") &&
+           (!has(c.securityContext.appArmorProfile) || c.securityContext.appArmorProfile.type != "Unconfined")))
+      message: "unmasked procMount and unconfined seccomp or AppArmor are not allowed in manafishrov-hermes"
+    # NET_ADMIN lets the init container that sets up the tunnel-only routes
+    # change them; it reaches no further than the pod's own network.
+    - expression: |
+        variables.unprivileged.all(c,
+          !has(c.securityContext) ||
+          !has(c.securityContext.capabilities) ||
+          !has(c.securityContext.capabilities.add) ||
+          c.securityContext.capabilities.add.all(cap, cap in [
+            "AUDIT_WRITE", "CHOWN", "DAC_OVERRIDE", "FOWNER", "FSETID", "KILL",
+            "MKNOD", "NET_ADMIN", "NET_BIND_SERVICE", "SETFCAP", "SETGID",
+            "SETPCAP", "SETUID", "SYS_CHROOT"]))
+      message: "only baseline capabilities and NET_ADMIN may be added in manafishrov-hermes"
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: manafishrov-hermes-pods
+spec:
+  policyName: manafishrov-hermes-pods
+  validationActions: [Deny]

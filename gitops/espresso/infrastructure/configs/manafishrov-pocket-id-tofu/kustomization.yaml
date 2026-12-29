@@ -34,3 +34,5 @@ patches:
             - manafishrov_nextcloud_pocketid_client_secret
             - manafishrov_leafen_pocketid_client_id
             - manafishrov_leafen_pocketid_client_secret
+            - manafishrov_hermes_pocketid_client_id
+            - manafishrov_hermes_pocketid_client_secret

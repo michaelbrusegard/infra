@@ -184,6 +184,20 @@ roleRef:
   name: manafishrov-volsync
   apiGroup: rbac.authorization.k8s.io
 ---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: manafishrov-volsync
+  namespace: manafishrov-hermes
+subjects:
+  - kind: ServiceAccount
+    name: manafishrov
+    namespace: flux-system
+roleRef:
+  kind: ClusterRole
+  name: manafishrov-volsync
+  apiGroup: rbac.authorization.k8s.io
+---
 # Secrets access is split out of the cluster-wide grant so the manafishrov
 # SA cannot read Secrets in foreign namespaces (e.g. flux-system/sops-age).
 # The ClusterRole below is bound per-namespace via RoleBindings; reads and
@@ -287,6 +301,20 @@ kind: RoleBinding
 metadata:
   name: manafishrov-secrets
   namespace: manafishrov-stalwart
+subjects:
+  - kind: ServiceAccount
+    name: manafishrov
+    namespace: flux-system
+roleRef:
+  kind: ClusterRole
+  name: manafishrov-secrets
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: manafishrov-secrets
+  namespace: manafishrov-hermes
 subjects:
   - kind: ServiceAccount
     name: manafishrov

@@ -18,14 +18,14 @@ spec:
     cluster:
       name: espresso
     # The pod webhook fails closed, so while the operator is down it blocks
-    # every pod it matches. Only hermes-agent has a SidecarProfile; scoping
-    # the webhook there keeps an operator outage from stopping CoreDNS,
+    # every pod it matches. Only these namespaces have a SidecarProfile;
+    # scoping the webhook there keeps an operator outage from stopping CoreDNS,
     # Cilium and storage pods cluster-wide.
     webhook:
       namespaceSelectors:
         - key: kubernetes.io/metadata.name
           operator: In
-          values: ["hermes-agent"]
+          values: ["hermes-agent", "manafishrov-hermes"]
     netbirdAPI:
       keyFromSecret:
         name: netbird-credentials

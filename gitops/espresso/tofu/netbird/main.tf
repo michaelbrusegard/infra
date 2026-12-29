@@ -217,6 +217,11 @@ resource "netbird_group" "hermes_egress" {
   name = "Hermes Egress"
 }
 
+# Kept apart from Hermes Egress, which Quest may call into.
+resource "netbird_group" "manafish_hermes_egress" {
+  name = "Manafish Hermes Egress"
+}
+
 # The plural data source, because the singular one fails the whole stack while
 # lungo is not registered.
 data "netbird_peers" "lungo" {
@@ -282,6 +287,12 @@ resource "netbird_group" "dns" {
 }
 
 locals {
+  # Cortado can serve one route per prefix, so both Hermes agents share it.
+  hermes_egress_group_ids = [
+    netbird_group.hermes_egress.id,
+    netbird_group.manafish_hermes_egress.id,
+  ]
+
   resource_group_ids = {
     dns         = netbird_group.dns.id
     files       = netbird_group.files.id
@@ -347,6 +358,21 @@ resource "netbird_policy" "hermes_egress_access" {
   }
 }
 
+resource "netbird_policy" "manafish_hermes_egress_access" {
+  name    = "Manafish Hermes Egress Access"
+  enabled = true
+
+  rule {
+    name          = "Manafish Hermes to Cortado"
+    action        = "accept"
+    bidirectional = false
+    enabled       = true
+    protocol      = "all"
+    sources       = [netbird_group.manafish_hermes_egress.id]
+    destinations  = [netbird_group.midgard_routing_peers.id]
+  }
+}
+
 resource "netbird_policy" "quest_hermes_access" {
   name    = "Quest Hermes Access"
   enabled = true
@@ -368,7 +394,7 @@ resource "netbird_route" "hermes_cortado_exit_ipv4" {
   network_id      = "hermes-cortado-exit-ipv4"
   description     = "Hermes IPv4 internet egress through Cortado"
   peer_groups     = [netbird_group.midgard_routing_peers.id]
-  groups          = [netbird_group.hermes_egress.id]
+  groups          = local.hermes_egress_group_ids
   masquerade      = true
   metric          = 50
   enabled         = true
@@ -383,7 +409,7 @@ resource "netbird_route" "hermes_cortado_exit_ipv6" {
   network_id  = "hermes-cortado-exit-ipv6"
   description = "Hermes IPv6 internet egress through Cortado"
   peer_groups = [netbird_group.midgard_routing_peers.id]
-  groups      = [netbird_group.hermes_egress.id]
+  groups      = local.hermes_egress_group_ids
   masquerade  = true
   metric      = 50
   enabled     = true
@@ -729,7 +755,7 @@ resource "netbird_nameserver_group" "hermes_cluster_dns" {
   name    = "Hermes Cluster DNS"
   enabled = true
   primary = true
-  groups  = [netbird_group.hermes_egress.id]
+  groups  = local.hermes_egress_group_ids
 
   nameservers = [
     {
