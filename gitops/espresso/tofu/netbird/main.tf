@@ -228,7 +228,7 @@ data "netbird_peers" "lungo" {
   name = "lungo"
 }
 
-# Everything these devices send to the internet leaves through Cortado.
+# No route targets this group, so its devices use their own connection.
 resource "netbird_group" "cortado_egress" {
   name  = "Cortado Egress"
   peers = data.netbird_peers.lungo.ids
@@ -368,15 +368,12 @@ resource "netbird_policy" "quest_hermes_access" {
   }
 }
 
-# Lungo shares Hermes's route because NetBird allows one route per prefix per
-# peer. It needs only this one: management pairs a 0.0.0.0/0 route with ::/0
-# for every client that has an IPv6 overlay address.
 resource "netbird_route" "hermes_cortado_exit_ipv4" {
   network         = "0.0.0.0/0"
   network_id      = "hermes-cortado-exit-ipv4"
-  description     = "Internet egress through Cortado for Hermes and Lungo"
+  description     = "Hermes IPv4 internet egress through Cortado"
   peer_groups     = [netbird_group.midgard_routing_peers.id]
-  groups          = [netbird_group.hermes_egress.id, netbird_group.cortado_egress.id]
+  groups          = [netbird_group.hermes_egress.id]
   masquerade      = true
   metric          = 50
   enabled         = true
@@ -816,7 +813,7 @@ resource "netbird_nameserver_group" "cortado_blocky_dns" {
 # the device is on and the queries themselves skip the exit.
 resource "netbird_nameserver_group" "cortado_egress_dns" {
   name    = "Cortado Egress DNS"
-  enabled = true
+  enabled = false
   primary = true
   groups  = [netbird_group.cortado_egress.id]
 
