@@ -16,7 +16,12 @@
           "usbhid"
           "sd_mod"
         ];
-        kernelModules = [ "kvm-intel" ];
+        # No Secure Boot: this firmware drops enrolled keys. It also ignores boot
+        # entries and starts the fallback loader path.
+        loader.systemd-boot = {
+          enable = true;
+          configurationLimit = 9;
+        };
         # The laptop's panel would otherwise stay lit around the clock.
         kernelParams = [ "consoleblank=60" ];
       };

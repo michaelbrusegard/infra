@@ -13,7 +13,6 @@
     imports = with inputs.self.modules.nixos; [
       backup-server
       disko
-      lanzaboote
     ];
 
     time.timeZone = "Europe/Oslo";
