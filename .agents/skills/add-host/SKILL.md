@@ -1,6 +1,6 @@
 ---
 name: add-host
-description: Add a new machine to the flake. Use when asked to add, onboard or bootstrap a host, laptop, server, router or Raspberry Pi.
+description: Add a new machine to the flake. Use when asked to add, onboard or bootstrap a host, laptop, server or router.
 ---
 
 # Add a host

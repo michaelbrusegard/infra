@@ -315,7 +315,7 @@
               fi
             elif [ "$mode" = "prune" ]; then
               # Bound each repository's repack work so large repositories cannot
-              # exhaust memory on the Raspberry Pi backup servers.
+              # exhaust memory on the backup server.
               if ! restic --retry-lock 15m -r "$repo" prune --max-repack-size 1G; then
                 echo "restic prune failed for $repo" >&2
                 status=1
@@ -499,9 +499,9 @@
       };
 
       config = {
-        # Repository pruning can briefly exceed the physical memory available on
-        # the Raspberry Pi backup servers. Compressed swap prevents an interrupted
-        # prune from leaving repositories locked.
+        # Repository pruning can briefly exceed the backup server's physical memory.
+        # Compressed swap prevents an interrupted prune from leaving repositories
+        # locked.
         zramSwap.enable = true;
 
         # Restic checks can cache several gigabytes of repository indexes. Keep

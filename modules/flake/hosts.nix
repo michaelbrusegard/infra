@@ -8,12 +8,10 @@ let
   inherit (lib) mkOption types;
 
   isDarwin = host: lib.hasSuffix "-darwin" host.system;
-  isRaspberryPi = host: host.platform == "raspberrypi";
 
   specialArgs = name: host: {
     inherit name;
     inherit (host) users;
-    inherit (inputs) nixos-raspberrypi;
     isWsl = host.platform == "wsl";
   };
 
@@ -27,17 +25,11 @@ let
 
   mkNixos =
     name: host:
-    (
-      if isRaspberryPi host then
-        args: inputs.nixos-raspberrypi.lib.nixosSystem (args // { inherit (inputs) nixpkgs; })
-      else
-        inputs.nixpkgs.lib.nixosSystem
-    )
-      {
-        inherit (host) system;
-        specialArgs = specialArgs name host;
-        modules = modulesFor "nixos" host;
-      };
+    inputs.nixpkgs.lib.nixosSystem {
+      inherit (host) system;
+      specialArgs = specialArgs name host;
+      modules = modulesFor "nixos" host;
+    };
 
   mkDarwin =
     name: host:
@@ -104,12 +96,7 @@ in
               default = config.configuration;
             };
             platform = mkOption {
-              type = types.nullOr (
-                types.enum [
-                  "wsl"
-                  "raspberrypi"
-                ]
-              );
+              type = types.nullOr (types.enum [ "wsl" ]);
               default = null;
             };
             # A server fleet reaches as the deploy user through its
