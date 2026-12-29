@@ -42,6 +42,12 @@
       "source_groups": [
         "Admins"
       ]
+    },
+    {
+      "name": "Manafish Hermes AI Access",
+      "source_groups": [
+        "Manafish Hermes Egress"
+      ]
     }
   ],
   "provider": {

@@ -13,5 +13,6 @@ resources:
   - apps.yaml
   - apps-secrets.yaml
   - projects.yaml
+  - manafishrov-netbird.yaml
   - manafishrov.yaml
   - manafishrov-secrets.yaml

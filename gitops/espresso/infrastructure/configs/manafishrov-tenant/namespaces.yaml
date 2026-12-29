@@ -20,3 +20,15 @@ metadata:
   labels:
     gateway-access: public
     pod-security.kubernetes.io/enforce: baseline
+---
+# Android and NetBird's transparent routing each need a privileged container.
+# The manafishrov-hermes-pods policy limits which containers may be one.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: manafishrov-hermes
+  labels:
+    gateway-access: public
+    pod-security.kubernetes.io/enforce: privileged
+    pod-security.kubernetes.io/audit: baseline
+    pod-security.kubernetes.io/warn: baseline

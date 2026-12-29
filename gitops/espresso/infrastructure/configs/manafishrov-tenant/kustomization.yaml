@@ -4,3 +4,4 @@ resources:
   - namespaces.yaml
   - rbac.yaml
   - admission-policy.yaml
+  - hermes-pod-policy.yaml

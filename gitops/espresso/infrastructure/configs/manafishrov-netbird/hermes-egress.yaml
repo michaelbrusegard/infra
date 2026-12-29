@@ -1,0 +1,59 @@
+# Owned here rather than in manafishrov/infra: whoever writes a SetupKey picks
+# the NetBird groups its peers join, and with them what they can reach.
+apiVersion: netbird.io/v1alpha1
+kind: SetupKey
+metadata:
+  name: hermes
+  namespace: manafishrov-hermes
+spec:
+  name: manafishrov-hermes
+  allowExtraDnsLabels: true
+  autoGroups:
+    - name: Manafish Hermes Egress
+  ephemeral: true
+---
+apiVersion: netbird.io/v1alpha1
+kind: SidecarProfile
+metadata:
+  name: hermes-egress
+  namespace: manafishrov-hermes
+spec:
+  setupKeyRef:
+    name: hermes
+  podSelector:
+    matchLabels:
+      app: hermes
+  injectionMode: Sidecar
+  containerOverride:
+    image: netbirdio/netbird:0.85.2@sha256:51e03e12652d24976bdb6655fc5acb9434700d8db109a54d6cdd3c7d7ae217c2
+    env:
+      - name: NB_SETUP_KEY
+        valueFrom:
+          secretKeyRef:
+            name: setup-key-hermes
+            key: setup-key
+      - name: NB_MANAGEMENT_URL
+        value: https://netbird.asgard.michaelbrusegard.com
+      - name: NB_LOG_FILE
+        value: console
+      - name: NB_DISABLE_PROFILES
+        value: "true"
+      - name: NB_DISABLE_UPDATE_SETTINGS
+        value: "false"
+      - name: NB_DISABLE_DNS
+        value: "true"
+      # Keep system DNS management disabled; expose NetBird's resolver at the
+      # fixed loopback address used by the pod's dnsConfig instead.
+      - name: NB_DNS_RESOLVER_ADDRESS
+        value: 127.0.0.153:53
+      - name: NB_FORCE_RELAY
+        value: "true"
+      - name: NB_HOSTNAME
+        value: manafishrov-hermes
+      # Ephemeral peers get IP-suffixed primary names; publish a stable alias.
+      - name: NB_EXTRA_DNS_LABELS
+        value: manafishrov-hermes
+      - name: NB_DAEMON_ADDR
+        value: unix:///var/run/netbird/netbird.sock
+      - name: NB_ENTRYPOINT_SERVICE_TIMEOUT
+        value: "0"

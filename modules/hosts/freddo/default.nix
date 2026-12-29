@@ -46,6 +46,10 @@
       # The Manafish tenant's services, apart from the personal ones they share
       # a name with.
       manafishrov-leafen = [ "pvc" ];
+      manafishrov-hermes = [
+        "browser-pvc"
+        "pvc"
+      ];
       manafishrov-nextcloud = [
         "postgres"
         "pvc"

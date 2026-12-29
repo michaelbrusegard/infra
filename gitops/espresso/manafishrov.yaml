@@ -6,6 +6,8 @@ metadata:
 spec:
   dependsOn:
     - name: infrastructure-configs
+    # The NetBird sidecar only reaches pods created after its profile.
+    - name: manafishrov-netbird
   interval: 10m
   path: ./
   prune: true
