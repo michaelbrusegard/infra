@@ -12,6 +12,7 @@
   flake.modules.nixos.manata = { lib, ... }: {
     imports = with inputs.self.modules.nixos; [
       backup-server
+      sd-grow
     ];
 
     time.timeZone = "Europe/Oslo";

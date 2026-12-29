@@ -1,67 +1,48 @@
-{ inputs, ... }: {
+{
   flake.modules.nixos.freddo =
     {
-      lib,
       pkgs,
       config,
       ...
     }:
     {
-      imports = [
-        inputs.nixos-raspberrypi.nixosModules.raspberry-pi-4.base
-        inputs.nixos-raspberrypi.nixosModules.sd-image
-      ];
+      boot = {
+        initrd.availableKernelModules = [
+          "ahci"
+          "ehci_pci"
+          "xhci_pci"
+          "usb_storage"
+          "uas"
+          "usbhid"
+          "sd_mod"
+        ];
+        kernelModules = [ "kvm-intel" ];
+        # The laptop's panel would otherwise stay lit around the clock.
+        kernelParams = [ "consoleblank=60" ];
+      };
 
-      # Vendor RPi kernel's zfs build mismatches the zfs userspace; freddo is ext4.
-      boot.supportedFilesystems.zfs = lib.mkForce false;
+      hardware = {
+        enableRedistributableFirmware = true;
+        cpu.intel.updateMicrocode = true;
+      };
 
-      # nixos-raspberrypi's u-boot + root=fstab needs the classic initrd; systemd
-      # initrd (on by the shared boot module) hangs early here.
-      boot.initrd.systemd.enable = lib.mkForce false;
+      # The laptop runs with its lid closed.
+      services.logind.settings.Login = {
+        HandleLidSwitch = "ignore";
+        HandleLidSwitchDocked = "ignore";
+        HandleLidSwitchExternalPower = "ignore";
+      };
 
       # In PATH so systemd finds mount.fuse.mergerfs.
       environment.systemPackages = [ pkgs.mergerfs ];
 
-      # LUKS data drives, unlocked post-boot from the sops keyfile (no TPM on Pi).
+      # LUKS data drives, unlocked post-boot from the sops keyfile.
       # headless=yes never prompts; nofail lets boot proceed if a drive is absent.
       environment.etc.crypttab.text = ''
         freddo-d1 LABEL=freddo-d1-crypt ${config.secrets.luks.keyFile} nofail,headless=yes
       '';
 
       fileSystems = {
-        # Impermanence: tmpfs root, state on the SD /persistent partition.
-        "/" = lib.mkForce {
-          device = "none";
-          fsType = "tmpfs";
-          options = [
-            "defaults"
-            "mode=755"
-          ];
-        };
-
-        "/persistent" = {
-          device = "/dev/disk/by-label/NIXOS_SD";
-          fsType = "ext4";
-          options = [ "noatime" ];
-          neededForBoot = true;
-        };
-
-        "/nix" = {
-          device = "/persistent/nix";
-          fsType = "none";
-          options = [ "bind" ];
-          neededForBoot = true;
-          depends = [ "/persistent" ];
-        };
-
-        "/boot" = {
-          device = "/persistent/boot";
-          fsType = "none";
-          options = [ "bind" ];
-          neededForBoot = true;
-          depends = [ "/persistent" ];
-        };
-
         "/mnt/disk1" = {
           device = "/dev/mapper/freddo-d1";
           fsType = "ext4";
@@ -91,9 +72,5 @@
           ];
         };
       };
-
-      sdImage.nixPathRegistrationFile = "/persistent/nix-path-registration";
-      # expand-on-boot walks `findmnt / ` which is tmpfs here; SD is sized at flash.
-      sdImage.expandOnBoot = false;
     };
 }

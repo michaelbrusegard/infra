@@ -547,16 +547,22 @@ sudo systemd-cryptenroll --tpm2-device=auto --tpm2-pcrs=7 \
   /dev/disk/by-id/ata-MZ7LM3T8HMLP0D3_S37MNX0J600844-part1
 ```
 
-## Freddo and Manata (NixOS Raspberry Pi Backup Servers)
+## Freddo and Manata (NixOS Backup Servers)
 
-`freddo` (one 2TB drive) and `manata` (two 1TB drives) are Raspberry Pi 4
-hosts running a restic `rest-server` as LAN backup targets. Both pool their
-drives with mergerfs under `/srv/backup`, with numbered LUKS labels (`dN`), so
-adding a drive later is mechanical. They are flashed from a prebuilt SD image,
-not `nixos-anywhere`. The Pi has no TPM, so the external drives unlock from a
-LUKS keyfile stored as a sops secret. That works headless, but offers no
-protection if the whole Pi is stolen. Do each step per host, substituting the
-name.
+`freddo` (one 2TB drive, HP ProBook 430 G2) and `manata` (two 1TB drives,
+Raspberry Pi 4) run a restic `rest-server` as LAN backup targets. Both pool
+their drives with mergerfs under `/srv/backup`, with numbered LUKS labels
+(`dN`), so adding a drive later is mechanical. Neither has a TPM 2.0 chip, so
+the system disk is unencrypted and the external drives unlock from a LUKS
+keyfile stored as a sops secret. That works headless, but offers no protection
+if the whole machine is stolen.
+
+### Install Freddo
+
+Follow [Installing a NixOS machine](#installing-a-nixos-machine) with
+`--flake .#freddo`, but leave out `--disk-encryption-keys` and the TPM
+enrollment. Keep the backup drives unplugged until it has booted. Press F9 for
+the boot menu and F10 for the BIOS.
 
 ### Format the external drives
 
@@ -608,7 +614,7 @@ To add a drive to a host later, format it with the next number (e.g.
 `/mnt/diskN` to the `/srv/backup` mergerfs device string and its
 `requires-mounts-for`.
 
-### Build, inject the host key, and flash
+### Build, inject the host key, and flash Manata
 
 Build on `ristretto`/`forte` (aarch64 binfmt), not `lungo`. The image is
 keyless; the host key is injected afterwards via a loopback mount so it never
@@ -623,11 +629,11 @@ touches the nix store.
    chmod 600 ./keys/persistent/etc/ssh/ssh_host_ed25519_key
    ```
 
-2. **Build the image** (substitute the host name). Decompress to a temp file
+2. **Build the image**. Decompress to a temp file
    so it is kept out of the repo and easy to clean up:
 
    ```sh
-   nix build .#nixosConfigurations.freddo.config.system.build.sdImage
+   nix build .#nixosConfigurations.manata.config.system.build.sdImage
    img="$(mktemp --suffix=.img)"
    zstd -dc result/sd-image/*.img.zst > "$img"
    ```

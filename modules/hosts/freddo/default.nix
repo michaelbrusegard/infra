@@ -1,18 +1,19 @@
 { inputs, ... }: {
   hosts.freddo = {
-    system = "aarch64-linux";
+    system = "x86_64-linux";
     users = [
       "admin"
       "deploy"
     ];
-    platform = "raspberrypi";
-    deploy = { };
+    deploy.buildOnTarget = true;
     update.role = "server";
   };
 
   flake.modules.nixos.freddo = {
     imports = with inputs.self.modules.nixos; [
       backup-server
+      disko
+      lanzaboote
     ];
 
     time.timeZone = "Europe/Oslo";

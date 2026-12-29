@@ -3,7 +3,6 @@
     server
     prometheus
     restic-server
-    sd-grow
     zsh-admin-rc
   ];
 }
