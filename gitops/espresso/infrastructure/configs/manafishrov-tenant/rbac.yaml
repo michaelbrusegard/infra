@@ -118,6 +118,20 @@ apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
   name: manafishrov-volsync
+  namespace: manafishrov-leafen
+subjects:
+  - kind: ServiceAccount
+    name: manafishrov
+    namespace: flux-system
+roleRef:
+  kind: ClusterRole
+  name: manafishrov-volsync
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: manafishrov-volsync
   namespace: manafishrov-nextcloud
 subjects:
   - kind: ServiceAccount
@@ -231,6 +245,20 @@ kind: RoleBinding
 metadata:
   name: manafishrov-secrets
   namespace: manafishrov-pocket-id
+subjects:
+  - kind: ServiceAccount
+    name: manafishrov
+    namespace: flux-system
+roleRef:
+  kind: ClusterRole
+  name: manafishrov-secrets
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: manafishrov-secrets
+  namespace: manafishrov-leafen
 subjects:
   - kind: ServiceAccount
     name: manafishrov
