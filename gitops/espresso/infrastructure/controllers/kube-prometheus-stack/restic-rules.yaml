@@ -10,7 +10,7 @@ spec:
     - name: backup-host-restic
       rules:
         - alert: BackupHostDown
-          expr: up{job="node-exporter",instance=~"freddo|manata"} == 0
+          expr: up{job="node-exporter",instance="freddo"} == 0
           for: 30m
           labels:
             severity: critical
@@ -18,7 +18,7 @@ spec:
             summary: Backup host {{ $labels.instance }} is unreachable
             description: "Backups to {{ $labels.instance }} cannot run while it is down."
         - alert: ResticMaintenanceFailed
-          expr: node_systemd_unit_state{instance=~"freddo|manata",name=~"restic-(rest-server|maintenance|prune|check|unlock|metrics)\\.service",state="failed"} == 1
+          expr: node_systemd_unit_state{instance="freddo",name=~"restic-(rest-server|maintenance|prune|check|unlock|metrics)\\.service",state="failed"} == 1
           for: 5m
           labels:
             severity: warning
@@ -26,7 +26,7 @@ spec:
             summary: Restic maintenance failed on {{ $labels.instance }}
             description: "{{ $labels.name }} is in the failed state."
         - alert: ResticBackupStale
-          expr: time() - restic_repository_latest_snapshot_timestamp_seconds{instance=~"freddo|manata"} > restic_repository_max_age_seconds{instance=~"freddo|manata"}
+          expr: time() - restic_repository_latest_snapshot_timestamp_seconds{instance="freddo"} > restic_repository_max_age_seconds{instance="freddo"}
           for: 15m
           labels:
             severity: critical
@@ -34,7 +34,7 @@ spec:
             summary: Restic backup is stale
             description: "{{ $labels.repository }} has no snapshot within its configured freshness window."
         - alert: ResticBackupMetricsMissing
-          expr: (up{job="node-exporter",instance=~"freddo|manata"} == 1) unless on (instance) restic_repository_latest_snapshot_timestamp_seconds{instance=~"freddo|manata"}
+          expr: (up{job="node-exporter",instance="freddo"} == 1) unless on (instance) restic_repository_latest_snapshot_timestamp_seconds{instance="freddo"}
           for: 2h
           labels:
             severity: warning

@@ -248,8 +248,6 @@ spec:
         serviceMonitorSelectorNilUsesHelmValues: false
         podMonitorSelectorNilUsesHelmValues: false
         additionalScrapeConfigs:
-          # manata (10.0.186.18) is left out while it is offline. Revert the
-          # commit that removed it once it is back.
           - job_name: node-exporter
             static_configs:
               - targets: ["10.0.187.1:9100"]

@@ -547,74 +547,43 @@ sudo systemd-cryptenroll --tpm2-device=auto --tpm2-pcrs=7 \
   /dev/disk/by-id/ata-MZ7LM3T8HMLP0D3_S37MNX0J600844-part1
 ```
 
-## Freddo and Manata (NixOS Backup Servers)
+## Freddo (NixOS Backup Server)
 
-`freddo` (one 2TB drive, HP ProBook 430 G2) and `manata` (two 1TB drives,
-Raspberry Pi 4) run a restic `rest-server` as LAN backup targets. Both pool
-their drives with mergerfs under `/srv/backup`, with numbered LUKS labels
-(`dN`), so adding a drive later is mechanical. Neither has a TPM 2.0 chip, so
-the system disk is unencrypted and the external drives unlock from a LUKS
-keyfile stored as a sops secret. That works headless, but offers no protection
-if the whole machine is stolen.
-
-### Install Freddo
+HP ProBook 430 G2 running a restic `rest-server` as the LAN backup target. It
+pools one 2TB and two 1TB USB drives with mergerfs under `/srv/backup`, with
+numbered LUKS labels (`dN`), so adding a drive later is mechanical. There is no
+redundancy: a dead drive takes the backups on it along. It has no TPM 2.0 chip,
+so the system disk is unencrypted and the drives unlock from a LUKS keyfile
+stored as a sops secret. That works headless, but offers no protection if the
+whole machine is stolen.
 
 Follow [Installing a NixOS machine](#installing-a-nixos-machine) with
 `--flake .#freddo`, but leave out `--disk-encryption-keys` and the TPM
 enrollment. Keep the backup drives unplugged until it has booted. Press F9 for
-the boot menu and F10 for the BIOS.
+the boot menu and F10 for the BIOS. Leave Secure Boot off: the firmware hangs
+after enrolling keys and then drops them. The BIOS cannot start the machine when
+power returns, so BIOS Power-On starts it daily at 01:00 UTC instead.
 
-### Format the external drives
+### Add a backup drive
 
-Extract the LUKS key from `secrets.yaml` into `./secret.key` **byte-identically**.
-It must match what the host mounts with at `/run/secrets/luks/key`. Use
-`sops --extract` without adding a trailing newline (a stray `\n` makes the key
-48 bytes here but 47 at runtime, so the drive won't unlock):
-
-```sh
-sops --decrypt --extract '["luks"]["key"]' \
-  ~/Projects/infra-secrets/hosts/freddo/secrets.yaml \
-  | tr -d '\n' > ./secret.key
-# sanity-check: this must equal the on-host keyfile length
-wc -c ./secret.key
-```
-
-Then LUKS-format each drive with the label its crypttab entry expects,
-addressing the drive by its stable `/dev/disk/by-id/` path.
-
-Freddo (single 2TB drive):
+The pool does not mount unless every drive is present, so format the drive
+before adding it to the configuration. On `freddo`, with the next number and the
+drive's stable `/dev/disk/by-id/` path:
 
 ```sh
-sudo cryptsetup luksFormat --label freddo-d1-crypt \
+sudo nix shell nixpkgs#cryptsetup
+cryptsetup luksFormat --label freddo-d4-crypt \
   --pbkdf argon2id --pbkdf-memory 256000 --iter-time 2000 \
-  /dev/disk/by-id/usb-Seagate_Ultra_Slim_PL_NA7V527Y-0:0 ./secret.key
-sudo cryptsetup open --key-file ./secret.key /dev/disk/by-id/usb-Seagate_Ultra_Slim_PL_NA7V527Y-0:0 freddo-d1
-sudo mkfs.ext4 /dev/mapper/freddo-d1
+  --key-file /run/secrets/luks/key /dev/disk/by-id/DRIVE
+cryptsetup open --key-file /run/secrets/luks/key /dev/disk/by-id/DRIVE freddo-d4
+mkfs.ext4 /dev/mapper/freddo-d4
 ```
 
-Manata (two 1TB drives):
+Then in `modules/hosts/freddo/hardware.nix` add its `crypttab` line, a
+`/mnt/diskN` mount, and append `/mnt/diskN` to the `/srv/backup` mergerfs device
+string and its `requires-mounts-for`.
 
-```sh
-sudo cryptsetup luksFormat --label manata-d1-crypt \
-  --pbkdf argon2id --pbkdf-memory 256000 --iter-time 2000 \
-  /dev/disk/by-id/usb-WD_Elements_25A2_5758353141353841454B5956-0:0 ./secret.key
-sudo cryptsetup open --key-file ./secret.key /dev/disk/by-id/usb-WD_Elements_25A2_5758353141353841454B5956-0:0 manata-d1
-sudo mkfs.ext4 /dev/mapper/manata-d1
-
-sudo cryptsetup luksFormat --label manata-d2-crypt \
-  --pbkdf argon2id --pbkdf-memory 256000 --iter-time 2000 \
-  /dev/disk/by-id/usb-WD_Elements_25A2_575836314135383250313754-0:0 ./secret.key
-sudo cryptsetup open --key-file ./secret.key /dev/disk/by-id/usb-WD_Elements_25A2_575836314135383250313754-0:0 manata-d2
-sudo mkfs.ext4 /dev/mapper/manata-d2
-```
-
-To add a drive to a host later, format it with the next number (e.g.
-`freddo-d2-crypt` → `freddo-d2`, same `--pbkdf` flags), then in the host's
-`hardware.nix` add its `crypttab` line, a `/mnt/diskN` mount, and append
-`/mnt/diskN` to the `/srv/backup` mergerfs device string and its
-`requires-mounts-for`.
-
-### Build, inject the host key, and flash Manata
+## Leggero (NixOS Raspberry Pi)
 
 Build on `ristretto`/`forte` (aarch64 binfmt), not `lungo`. The image is
 keyless; the host key is injected afterwards via a loopback mount so it never
@@ -633,7 +602,7 @@ touches the nix store.
    so it is kept out of the repo and easy to clean up:
 
    ```sh
-   nix build .#nixosConfigurations.manata.config.system.build.sdImage
+   nix build .#nixosConfigurations.leggero.config.system.build.sdImage
    img="$(mktemp --suffix=.img)"
    zstd -dc result/sd-image/*.img.zst > "$img"
    ```
