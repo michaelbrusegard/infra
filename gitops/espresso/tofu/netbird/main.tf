@@ -222,6 +222,18 @@ resource "netbird_group" "hermes_egress" {
   name = "Hermes Egress"
 }
 
+# The plural data source, because the singular one fails the whole stack while
+# lungo is not registered.
+data "netbird_peers" "lungo" {
+  name = "lungo"
+}
+
+# Everything these devices send to the internet leaves through Cortado.
+resource "netbird_group" "cortado_egress" {
+  name  = "Cortado Egress"
+  peers = data.netbird_peers.lungo.ids
+}
+
 resource "netbird_group" "home" {
   name = "Home"
 }
@@ -356,12 +368,15 @@ resource "netbird_policy" "quest_hermes_access" {
   }
 }
 
+# Lungo shares Hermes's route because NetBird allows one route per prefix per
+# peer. It needs only this one: management pairs a 0.0.0.0/0 route with ::/0
+# for every client that has an IPv6 overlay address.
 resource "netbird_route" "hermes_cortado_exit_ipv4" {
   network         = "0.0.0.0/0"
   network_id      = "hermes-cortado-exit-ipv4"
-  description     = "Hermes IPv4 internet egress through Cortado"
+  description     = "Internet egress through Cortado for Hermes and Lungo"
   peer_groups     = [netbird_group.midgard_routing_peers.id]
-  groups          = [netbird_group.hermes_egress.id]
+  groups          = [netbird_group.hermes_egress.id, netbird_group.cortado_egress.id]
   masquerade      = true
   metric          = 50
   enabled         = true
@@ -785,6 +800,25 @@ resource "netbird_nameserver_group" "cortado_blocky_dns" {
   primary = false
   domains = ["midgard.michaelbrusegard.com"]
   groups  = [netbird_group.admins.id]
+
+  nameservers = [
+    {
+      ip      = var.cortado_services_ip
+      ns_type = "udp"
+      port    = 53
+    }
+  ]
+
+  search_domains_enabled = false
+}
+
+# Resolve where the traffic leaves, or CDNs hand out servers near the network
+# the device is on and the queries themselves skip the exit.
+resource "netbird_nameserver_group" "cortado_egress_dns" {
+  name    = "Cortado Egress DNS"
+  enabled = true
+  primary = true
+  groups  = [netbird_group.cortado_egress.id]
 
   nameservers = [
     {
