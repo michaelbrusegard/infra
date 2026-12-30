@@ -19,8 +19,6 @@ spec:
       containers:
         - name: jellyfin
           image: jellyfin/jellyfin:12.4@sha256:fea863d0cd9ec445985d9c75fc6ed64e38a1d2766cf0c250a33d553f4fc1b771
-          securityContext:
-            privileged: true
           ports:
             - containerPort: 8096
               name: http
@@ -29,19 +27,6 @@ spec:
               value: "https://jellyfin.asgard.michaelbrusegard.com"
             - name: TZ
               value: "Europe/Oslo"
-            - name: NVIDIA_VISIBLE_DEVICES
-              value: "all"
-            - name: NVIDIA_DRIVER_CAPABILITIES
-              value: "all"
-            - name: LD_LIBRARY_PATH
-              value: "/usr/lib/nvidia"
-          lifecycle:
-            postStart:
-              exec:
-                command:
-                  - sh
-                  - -c
-                  - echo /usr/lib/nvidia > /etc/ld.so.conf.d/nvidia.conf && ldconfig
           startupProbe:
             httpGet:
               path: /health
@@ -64,6 +49,7 @@ spec:
               memory: 512Mi
             limits:
               memory: 4Gi
+              nvidia.com/gpu: 1
           volumeMounts:
             - mountPath: /config
               name: config
@@ -71,54 +57,10 @@ spec:
               name: cache
             - mountPath: /data
               name: media-data
-            - mountPath: /dev/nvidia0
-              name: nvidia0
-            - mountPath: /dev/nvidiactl
-              name: nvidiactl
-            - mountPath: /dev/nvidia-uvm
-              name: nvidia-uvm
-            - mountPath: /dev/nvidia-uvm-tools
-              name: nvidia-uvm-tools
-            - mountPath: /dev/dri/renderD128
-              name: render-d128
-            - mountPath: /usr/lib/nvidia
-              name: nvidia-driver
-              readOnly: true
-            - mountPath: /nix/store
-              name: nix-store
-              readOnly: true
       volumes:
         - name: media-data
           persistentVolumeClaim:
             claimName: media-data
-        - name: nvidia0
-          hostPath:
-            path: /dev/nvidia0
-            type: CharDevice
-        - name: nvidiactl
-          hostPath:
-            path: /dev/nvidiactl
-            type: CharDevice
-        - name: nvidia-uvm
-          hostPath:
-            path: /dev/nvidia-uvm
-            type: CharDevice
-        - name: nvidia-uvm-tools
-          hostPath:
-            path: /dev/nvidia-uvm-tools
-            type: CharDevice
-        - name: render-d128
-          hostPath:
-            path: /dev/dri/renderD128
-            type: CharDevice
-        - name: nvidia-driver
-          hostPath:
-            path: /run/opengl-driver/lib
-            type: Directory
-        - name: nix-store
-          hostPath:
-            path: /nix/store
-            type: Directory
   volumeClaimTemplates:
     - metadata:
         name: config
