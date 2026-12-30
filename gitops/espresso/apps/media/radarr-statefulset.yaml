@@ -16,8 +16,6 @@ spec:
       annotations:
         secret.reloader.stakater.com/reload: media-arr-env
     spec:
-      nodeSelector:
-        kubernetes.io/hostname: espresso-1
       containers:
         - name: radarr
           image: lscr.io/linuxserver/radarr:6.1.1.10360-ls299@sha256:6f1dda18354ea7f28cead8f6d099fc8222498c3ae165f567d504ed04d70980d7

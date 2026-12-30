@@ -1,7 +1,7 @@
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: config-music-tagger
+  name: music-tagger-state
   namespace: media
 spec:
   accessModes:
@@ -9,7 +9,7 @@ spec:
   resources:
     requests:
       storage: 2Gi
-  storageClassName: openebs-hostpath
+  storageClassName: nvme-ha
 ---
 apiVersion: batch/v1
 kind: CronJob
@@ -31,8 +31,6 @@ spec:
             app: music-tagger
         spec:
           restartPolicy: Never
-          nodeSelector:
-            kubernetes.io/hostname: espresso-1
           containers:
             - name: tagger
               image: lscr.io/linuxserver/beets:2.15.0@sha256:8209313a68f1d2e5e647cac68d74cf2cb96746b4343344bd154f79d8f3f213b8
@@ -73,7 +71,7 @@ spec:
                 readOnly: true
             - name: config
               persistentVolumeClaim:
-                claimName: config-music-tagger
+                claimName: music-tagger-state
             - name: config-map
               configMap:
                 name: music-tagger-config
@@ -99,8 +97,6 @@ spec:
             app: music-tagger
         spec:
           restartPolicy: Never
-          nodeSelector:
-            kubernetes.io/hostname: espresso-1
           containers:
             - name: tagger
               image: lscr.io/linuxserver/beets:2.15.0@sha256:8209313a68f1d2e5e647cac68d74cf2cb96746b4343344bd154f79d8f3f213b8
@@ -141,7 +137,7 @@ spec:
                 claimName: media-data
             - name: config
               persistentVolumeClaim:
-                claimName: config-music-tagger
+                claimName: music-tagger-state
             - name: config-map
               configMap:
                 name: music-tagger-config
@@ -167,8 +163,6 @@ spec:
             app: music-tagger
         spec:
           restartPolicy: Never
-          nodeSelector:
-            kubernetes.io/hostname: espresso-1
           containers:
             - name: tagger
               image: lscr.io/linuxserver/beets:2.15.0@sha256:8209313a68f1d2e5e647cac68d74cf2cb96746b4343344bd154f79d8f3f213b8
@@ -207,7 +201,7 @@ spec:
                 claimName: media-data
             - name: config
               persistentVolumeClaim:
-                claimName: config-music-tagger
+                claimName: music-tagger-state
             - name: config-map
               configMap:
                 name: music-tagger-config
@@ -232,8 +226,6 @@ spec:
             app: music-tagger
         spec:
           restartPolicy: Never
-          nodeSelector:
-            kubernetes.io/hostname: espresso-1
           containers:
             - name: tagger
               image: lscr.io/linuxserver/beets:2.15.0@sha256:8209313a68f1d2e5e647cac68d74cf2cb96746b4343344bd154f79d8f3f213b8
@@ -274,7 +266,7 @@ spec:
                 claimName: media-data
             - name: config
               persistentVolumeClaim:
-                claimName: config-music-tagger
+                claimName: music-tagger-state
             - name: config-map
               configMap:
                 name: music-tagger-config

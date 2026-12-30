@@ -17,8 +17,6 @@ spec:
             app: recommendation-cleanup
         spec:
           restartPolicy: Never
-          nodeSelector:
-            kubernetes.io/hostname: espresso-1
           containers:
             - name: cleanup
               image: docker.io/library/python:3.15-slim@sha256:fd2aef5e0d8438208de9fe154ab5b331a2428fc0c9838d41611e611fd7a80d85
@@ -68,7 +66,7 @@ spec:
                 claimName: media-data
             - name: state
               persistentVolumeClaim:
-                claimName: config-listenbrainz-bridge
+                claimName: listenbrainz-bridge-state
             - name: navidrome-data
               persistentVolumeClaim:
                 claimName: data-navidrome-0

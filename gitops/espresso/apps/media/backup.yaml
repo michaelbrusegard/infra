@@ -137,8 +137,6 @@ spec:
             app: musicgrabber-config-backup
         spec:
           restartPolicy: Never
-          nodeSelector:
-            kubernetes.io/hostname: espresso-1
           containers:
             - name: restic
               image: docker.io/restic/restic:0.20.0@sha256:93999df80d4ac6cb148e82d2ef1fe6a81996f17ff535e772723538211b31555a
@@ -176,7 +174,7 @@ spec:
           volumes:
             - name: config
               persistentVolumeClaim:
-                claimName: config-musicgrabber-0
+                claimName: state-musicgrabber-0
             - name: cache
               emptyDir: {}
 ---
@@ -199,8 +197,6 @@ spec:
             app: listenbrainz-bridge-config-backup
         spec:
           restartPolicy: Never
-          nodeSelector:
-            kubernetes.io/hostname: espresso-1
           containers:
             - name: restic
               image: docker.io/restic/restic:0.20.0@sha256:93999df80d4ac6cb148e82d2ef1fe6a81996f17ff535e772723538211b31555a
@@ -238,7 +234,7 @@ spec:
           volumes:
             - name: config
               persistentVolumeClaim:
-                claimName: config-listenbrainz-bridge
+                claimName: listenbrainz-bridge-state
             - name: cache
               emptyDir: {}
 ---
@@ -261,8 +257,6 @@ spec:
             app: music-tagger-config-backup
         spec:
           restartPolicy: Never
-          nodeSelector:
-            kubernetes.io/hostname: espresso-1
           containers:
             - name: restic
               image: docker.io/restic/restic:0.20.0@sha256:93999df80d4ac6cb148e82d2ef1fe6a81996f17ff535e772723538211b31555a
@@ -300,7 +294,7 @@ spec:
           volumes:
             - name: config
               persistentVolumeClaim:
-                claimName: config-music-tagger
+                claimName: music-tagger-state
             - name: cache
               emptyDir: {}
 ---
@@ -323,8 +317,6 @@ spec:
             app: music-library-backup
         spec:
           restartPolicy: Never
-          nodeSelector:
-            kubernetes.io/hostname: espresso-1
           containers:
             - name: restic
               image: docker.io/restic/restic:0.20.0@sha256:93999df80d4ac6cb148e82d2ef1fe6a81996f17ff535e772723538211b31555a

@@ -27,6 +27,16 @@ resources:
   - httproute.yaml
   - network-policy.yaml
 
+patches:
+  - path: patches/media-data.yaml
+    target:
+      kind: StatefulSet|Deployment
+      name: audiobookshelf|bazarr|jellyfin|listenbrainz-bridge-metrics|musicgrabber|navidrome|prowlarr|radarr|sonarr|transmission
+  - path: patches/media-data-jobs.yaml
+    target:
+      kind: CronJob
+      name: listenbrainz-bridge|listenbrainz-bridge-config-backup|music-library-backup|music-tagger-.*|musicgrabber-config-backup|recommendation-cleanup
+
 configMapGenerator:
   - name: arr-config
     namespace: media

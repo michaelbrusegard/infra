@@ -1,0 +1,17 @@
+# Jobs follow the apps but never carry the label, so a job cannot pick the node.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: media-data-jobs
+spec:
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          affinity:
+            podAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                - topologyKey: kubernetes.io/hostname
+                  labelSelector:
+                    matchLabels:
+                      media.michaelbrusegard.com/volume: media-data

@@ -13,8 +13,6 @@ spec:
       labels:
         app: feishin
     spec:
-      nodeSelector:
-        kubernetes.io/hostname: espresso-1
       securityContext:
         runAsNonRoot: true
         runAsUser: 101

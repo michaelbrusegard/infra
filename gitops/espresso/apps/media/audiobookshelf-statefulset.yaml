@@ -14,8 +14,6 @@ spec:
       labels:
         app: audiobookshelf
     spec:
-      nodeSelector:
-        kubernetes.io/hostname: espresso-1
       containers:
         - name: audiobookshelf
           image: ghcr.io/advplyr/audiobookshelf:2.39.0@sha256:2a75a62a6f03133ec03a9464f925269fb97c9ccc2d044a469641d79297cf10ed

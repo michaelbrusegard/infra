@@ -1,0 +1,29 @@
+# media-data attaches to one node at a time, so every pod that mounts it has to
+# run where the others do. The first one to start picks the node: one that
+# holds a replica and has a GPU for Jellyfin.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: media-data
+spec:
+  template:
+    metadata:
+      labels:
+        media.michaelbrusegard.com/volume: media-data
+    spec:
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: kubernetes.io/hostname
+                    operator: In
+                    values:
+                      - espresso-1
+                      - espresso-2
+        podAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  media.michaelbrusegard.com/volume: media-data

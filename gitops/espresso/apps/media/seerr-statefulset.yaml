@@ -16,8 +16,6 @@ spec:
       labels:
         app: seerr
     spec:
-      nodeSelector:
-        kubernetes.io/hostname: espresso-1
       initContainers:
         - name: init-config
           image: busybox:1.38.0@sha256:60b3536cdae28c42a469bc8291dbedbf721fee7507b4ddb0f6e1b8a79e88e339

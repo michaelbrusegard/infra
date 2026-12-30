@@ -14,8 +14,6 @@ spec:
       labels:
         app: prowlarr
     spec:
-      nodeSelector:
-        kubernetes.io/hostname: espresso-1
       containers:
         - name: prowlarr
           image: lscr.io/linuxserver/prowlarr:2.3.5.5327-ls141@sha256:35f48abb3e976fcf077fae756866c582e4a90f8b24810ae4067b3558f7cdbbdf

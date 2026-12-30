@@ -13,8 +13,6 @@ spec:
       labels:
         app: listenbrainz-bridge-metrics
     spec:
-      nodeSelector:
-        kubernetes.io/hostname: espresso-1
       securityContext:
         seccompProfile:
           type: RuntimeDefault
@@ -82,7 +80,7 @@ spec:
       volumes:
         - name: state
           persistentVolumeClaim:
-            claimName: config-listenbrainz-bridge
+            claimName: listenbrainz-bridge-state
 ---
 apiVersion: v1
 kind: Service
