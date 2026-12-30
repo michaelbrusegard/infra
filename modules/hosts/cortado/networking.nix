@@ -204,6 +204,13 @@
           domain = "*.${baseDomain}";
           extraDomainNames = [ baseDomain ];
           dnsProvider = "cloudflare";
+          # lego asks Cloudflare's nameservers for the record over IPv6, which
+          # Monkeybrains drops, so the check times out and renewal fails.
+          # Remove this once their IPv6 works.
+          extraLegoFlags = [
+            "--dns.propagation-wait"
+            "30s"
+          ];
           credentialFiles."CLOUDFLARE_DNS_API_TOKEN_FILE" = config.secrets.cloudflare-dyndns.apiTokenFile;
           group = "caddy";
           # Postfix serves this certificate for the secondary MX.
