@@ -58,6 +58,15 @@
           open = false;
           package = config.boot.kernelPackages.nvidiaPackages.legacy_580;
         };
+        # The device plugin in gitops/espresso asks containerd for
+        # k8s.device-plugin.nvidia.com/gpu=<uuid>. The spec it would write for
+        # that name cannot describe a driver in the Nix store, so generate it
+        # here under the same vendor.
+        nvidia-container-toolkit = lib.mkIf hasNvidia {
+          enable = true;
+          device-name-strategy = "uuid";
+          extraArgs = [ "--vendor=k8s.device-plugin.nvidia.com" ];
+        };
       };
 
       services.xserver.videoDrivers = lib.mkIf hasNvidia [ "nvidia" ];
