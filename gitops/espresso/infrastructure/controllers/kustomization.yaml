@@ -5,6 +5,7 @@ resources:
   - openebs
   - volsync
   - metrics-server
+  - nvidia-device-plugin
   - gateway-api
   - coredns
   - kube-prometheus-stack

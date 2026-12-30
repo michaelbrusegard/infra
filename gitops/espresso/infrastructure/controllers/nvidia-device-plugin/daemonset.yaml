@@ -1,0 +1,79 @@
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: nvidia-device-plugin
+  namespace: kube-system
+  labels:
+    app.kubernetes.io/name: nvidia-device-plugin
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: nvidia-device-plugin
+  updateStrategy:
+    type: RollingUpdate
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: nvidia-device-plugin
+    spec:
+      automountServiceAccountToken: false
+      priorityClassName: system-node-critical
+      # The nodes with hasNvidia in modules/hosts/espresso/hardware.nix.
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: kubernetes.io/hostname
+                    operator: In
+                    values:
+                      - espresso-1
+                      - espresso-2
+      containers:
+        - name: nvidia-device-plugin
+          image: nvcr.io/nvidia/k8s-device-plugin:v0.20.2@sha256:7673383d44a84bece724d9ca8feeadf4eee69cd46475fdff614cbbca6732d463
+          env:
+            - name: DEVICE_LIST_STRATEGY
+              value: cdi-cri
+            - name: DRIVER_ROOT_CTR_PATH
+              value: /
+            - name: LD_LIBRARY_PATH
+              value: /usr/lib/x86_64-linux-gnu/nvidia/current
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          # NVML opens the GPU device nodes, which only a privileged container
+          # may do without a device plugin to grant them.
+          securityContext:
+            privileged: true
+          volumeMounts:
+            - name: device-plugins
+              mountPath: /var/lib/kubelet/device-plugins
+            - name: driver
+              mountPath: /usr/lib/x86_64-linux-gnu/nvidia/current
+              readOnly: true
+            - name: nix-store
+              mountPath: /nix/store
+              readOnly: true
+            - name: cdi
+              mountPath: /var/run/cdi
+      volumes:
+        - name: device-plugins
+          hostPath:
+            path: /var/lib/kubelet/device-plugins
+            type: Directory
+        - name: driver
+          hostPath:
+            path: /run/opengl-driver/lib
+            type: Directory
+        - name: nix-store
+          hostPath:
+            path: /nix/store
+            type: Directory
+        # The plugin insists on writing a CDI spec. NixOS already provides the
+        # one containerd reads, and two specs for the same device cancel out.
+        - name: cdi
+          emptyDir: {}
