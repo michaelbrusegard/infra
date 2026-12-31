@@ -1122,11 +1122,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798698836,
-        "narHash": "sha256-AkQ7Fray1M/x3KDsc9tmV3nUN/jfz/K8vxnItYPxMAI=",
+        "lastModified": 1798720354,
+        "narHash": "sha256-bY7Rb3IjffSlgHn6MemtVPdd9rFbYehLPMIo+yV6v+E=",
         "ref": "refs/heads/main",
-        "rev": "958f2a096e53b300a0b92fe6ee598346b6b8b089",
-        "revCount": 492,
+        "rev": "dc90ded06b69c65e744acdb2e95db8c449013bb7",
+        "revCount": 493,
         "type": "git",
         "url": "ssh://git@github.com/michaelbrusegard/infra-secrets.git"
       },
