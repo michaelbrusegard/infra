@@ -63,6 +63,10 @@ jobs:
           git apply ../../packages/hermes-agent-image/hermes-v2026.8.19.patch
           git apply --check ../../packages/hermes-agent-image/delegation-profiles.patch
           git apply ../../packages/hermes-agent-image/delegation-profiles.patch
+          # Leafen's messenger speaks Slack's API; SLACK_API_BASE_URL points
+          # Hermes at it. Unset, everything still goes to Slack.
+          git apply --check ../../packages/hermes-agent-image/slack-api-base-url.patch
+          git apply ../../packages/hermes-agent-image/slack-api-base-url.patch
           # uv compiles bytecode with a pool of workers, and what a worker
           # compiled earlier leaks into its later files. One worker makes a
           # rebuild produce the same package.
@@ -220,11 +224,11 @@ jobs:
               if agent_replacements != 1:
                   raise SystemExit("Failed to update Hermes Agent image reference")
           content, browser_replacements = re.subn(
-              r"(?m)^(\s*- name: (?:browser|android-viewer)\n\s*image:)\s*(.*)$",
+              r"(?m)^(\s*- name: browser\n\s*image:)\s*(.*)$",
               pin(browser_image, os.environ["BROWSER_DIGEST"]),
               content,
           )
-          if browser_replacements != 2:
+          if browser_replacements != 1:
               raise SystemExit("Failed to update Hermes Browser image reference")
           path.write_text(content)
           PY

@@ -1,0 +1,163 @@
+diff --git a/plugins/platforms/slack/adapter.py b/plugins/platforms/slack/adapter.py
+index e017838..a09b850 100644
+--- a/plugins/platforms/slack/adapter.py
++++ b/plugins/platforms/slack/adapter.py
+@@ -39,6 +39,7 @@ from pathlib import Path as _Path
+ 
+ sys.path.insert(0, str(_Path(__file__).resolve().parents[3]))
+ 
++from tools.slack_api import is_custom_slack_url, slack_api_base_url
+ from agent.secret_scope import UnscopedSecretError, get_secret
+ from gateway.config import Platform, PlatformConfig
+ from gateway.platforms.helpers import MessageDeduplicator
+@@ -1953,6 +1954,7 @@ class SlackAdapter(BasePlatformAdapter):
+             primary_token = bot_tokens[0]
+             primary_client = AsyncWebClient(
+                 token=primary_token,
++                base_url=slack_api_base_url(),
+                 user_agent_prefix=_HERMES_SLACK_USER_AGENT_PREFIX,
+             )
+             self._app = AsyncApp(token=primary_token, client=primary_client)
+@@ -1962,6 +1964,7 @@ class SlackAdapter(BasePlatformAdapter):
+             for token in bot_tokens:
+                 client = AsyncWebClient(
+                     token=token,
++                    base_url=slack_api_base_url(),
+                     user_agent_prefix=_HERMES_SLACK_USER_AGENT_PREFIX,
+                 )
+                 _apply_slack_proxy(client, proxy_url)
+@@ -5864,7 +5867,9 @@ class SlackAdapter(BasePlatformAdapter):
+         # Ignore message deletions. Edits are normalized above so an @mention
+         # added by edit can still wake the bot once.
+         subtype = event.get("subtype")
+-        if subtype == "message_deleted":
++        # message_replied only says a thread got a reply, and has no text of its
++        # own. Leafen sends it for the bot's replies too.
++        if subtype in ("message_deleted", "message_replied"):
+             return
+ 
+         original_text = event.get("text", "")
+@@ -8553,9 +8558,13 @@ class SlackAdapter(BasePlatformAdapter):
+ 
+     @classmethod
+     def _is_slack_cdn_url(cls, url: str) -> bool:
+-        """Return True when *url* is an https URL on a Slack CDN host."""
++        """Return True when *url* is an https URL on a Slack CDN host, or on
++        the server ``SLACK_API_BASE_URL`` names, which serves its own files."""
+         from urllib.parse import urlparse
+ 
++        if is_custom_slack_url(url):
++            return True
++
+         try:
+             parsed = urlparse(url)
+         except ValueError:
+@@ -9033,7 +9042,7 @@ async def _resolve_slack_user_dm(token: str, user_id: str) -> Optional[str]:
+ 
+         _proxy = resolve_proxy_url()
+         _sess_kw, _req_kw = proxy_kwargs_for_aiohttp(_proxy)
+-        url = "https://slack.com/api/conversations.open"
++        url = slack_api_base_url() + "conversations.open"
+         headers = {
+             "Authorization": f"Bearer {token}",
+             "Content-Type": "application/json",
+@@ -9213,7 +9222,7 @@ async def _standalone_send(
+                 )
+             }
+ 
+-        client = _AsyncWebClient(token=token)
++        client = _AsyncWebClient(token=token, base_url=slack_api_base_url())
+         _apply_slack_proxy(client, resolve_proxy_url())
+         last_message_id = None
+ 
+@@ -9324,7 +9333,7 @@ async def _standalone_send(
+ 
+         _proxy = resolve_proxy_url()
+         _sess_kw, _req_kw = proxy_kwargs_for_aiohttp(_proxy)
+-        url = "https://slack.com/api/chat.postMessage"
++        url = slack_api_base_url() + "chat.postMessage"
+         # Errors that mean "wrong workspace token for this channel" — worth
+         # retrying with the next token. Anything else is terminal.
+         retryable_token_errors = {
+diff --git a/tools/send_message_tool.py b/tools/send_message_tool.py
+index 403d49f..da4c26b 100644
+--- a/tools/send_message_tool.py
++++ b/tools/send_message_tool.py
+@@ -1694,9 +1694,10 @@ async def _resolve_slack_user_target(token, chat_id):
+         return None, {"error": "aiohttp not installed. Run: pip install aiohttp"}
+     try:
+         from gateway.platforms.base import resolve_proxy_url, proxy_kwargs_for_aiohttp
++        from tools.slack_api import slack_api_base_url
+         _proxy = resolve_proxy_url()
+         _sess_kw, _req_kw = proxy_kwargs_for_aiohttp(_proxy)
+-        base_url = "https://slack.com/api"
++        base_url = slack_api_base_url().rstrip("/")
+         headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
+ 
+         async def post_api(session, method, payload):
+diff --git a/tools/slack_api.py b/tools/slack_api.py
+new file mode 100644
+index 0000000..89de075
+--- /dev/null
++++ b/tools/slack_api.py
+@@ -0,0 +1,42 @@
++"""Where the Slack Web API is.
++
++``SLACK_API_BASE_URL`` points Hermes at a server that speaks Slack's API, such
++as Leafen's messenger, instead of at Slack. Unset, everything goes to Slack.
++"""
++
++import os
++from urllib.parse import urlsplit
++
++DEFAULT_BASE_URL = "https://slack.com/api/"
++
++
++def slack_api_base_url() -> str:
++    """The Web API's address, ending in a slash as slack_sdk joins it."""
++    url = os.environ.get("SLACK_API_BASE_URL", "").strip() or DEFAULT_BASE_URL
++    return url if url.endswith("/") else url + "/"
++
++
++def _origin(url: str):
++    parts = urlsplit(url)
++    port = parts.port or {"https": 443, "http": 80}.get(parts.scheme)
++    return parts.scheme, (parts.hostname or "").lower().rstrip("."), port
++
++
++def is_custom_slack_url(url: str) -> bool:
++    """Whether *url* is on the configured server, by scheme, host and port."""
++    base = slack_api_base_url()
++    if base == DEFAULT_BASE_URL:
++        return False
++    try:
++        return _origin(url) == _origin(base)
++    except ValueError:
++        return False
++
++
++def custom_slack_host() -> str:
++    """The configured server's name when it is reached over https, else ''."""
++    base = slack_api_base_url()
++    if base == DEFAULT_BASE_URL:
++        return ""
++    scheme, host, _ = _origin(base)
++    return host if scheme == "https" else ""
+diff --git a/tools/url_safety.py b/tools/url_safety.py
+index 6442fe4..653d5de 100644
+--- a/tools/url_safety.py
++++ b/tools/url_safety.py
+@@ -409,7 +409,12 @@ def is_always_blocked_url(url: str) -> bool:
+ 
+ def _allows_private_ip_resolution(hostname: str, scheme: str) -> bool:
+     """Return True when a trusted HTTPS hostname may bypass IP-class blocking."""
+-    return scheme == "https" and hostname in _TRUSTED_PRIVATE_IP_HOSTS
++    from tools.slack_api import custom_slack_host
++
++    # A self-hosted server that speaks Slack's API may be on this network.
++    return scheme == "https" and (
++        hostname in _TRUSTED_PRIVATE_IP_HOSTS or hostname == custom_slack_host()
++    )
+ 
+ 
+ def is_safe_url(url: str) -> bool:
