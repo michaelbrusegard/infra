@@ -19,7 +19,11 @@ mkdir -p "$smoke_root/browser-profile" "$smoke_root/browser-files"
 install -m 0644 \
   gitops/espresso/apps/hermes-agent/tests/delegation_profiles_smoke.py \
   "$smoke_root/agent-scripts/"
-chmod 0777 "$smoke_root/browser-profile" "$smoke_root/browser-files"
+chmod 0777 "$smoke_root/browser-files"
+# The profile volume as the pod mounts it. Ardia opens no control socket in a
+# folder that someone else could swap.
+sudo chown 0:10000 "$smoke_root/browser-profile"
+sudo chmod 3775 "$smoke_root/browser-profile"
 docker run --rm "$AGENT_IMAGE_REF:nix" --help
 for binary in ffmpeg flux gh helm himalaya jq jupyter kubectl magick node ocrmypdf pdftoppm sed stern tar tesseract tofu yq; do
   docker run --rm --entrypoint "$binary" "$AGENT_IMAGE_REF:nix" --help >/dev/null
@@ -147,6 +151,18 @@ ardia_in_pod() {
     --entrypoint sh "$AGENT_IMAGE_REF:nix" \
     -c 'mkdir -p "$HOME/.config/ardia" && exec ardia "$@"' ardia "$@"
 }
+# The socket is there a moment before Ardia answers on it.
+wait_for_ardia() {
+  for attempt in $(seq 1 30); do
+    if ardia_in_pod windows >/dev/null 2>&1; then
+      return
+    fi
+    sleep 1
+  done
+  docker logs "$browser_id"
+  exit 1
+}
+wait_for_ardia
 ardia_in_pod browse open https://example.com --read | grep 'Example Domain' >/dev/null
 ardia_in_pod methods | grep windows >/dev/null
 docker kill "$browser_id" >/dev/null
@@ -169,12 +185,14 @@ for attempt in $(seq 1 60); do
   fi
   sleep 1
 done
+wait_for_ardia
+ardia_in_pod browse open https://example.com --read | grep 'Example Domain' >/dev/null
 echo 'Browser smoke stage: clean up persistent test state'
 docker stop "$browser_id"
 docker run --rm --user 0:0 \
   -v "$smoke_root:/smoke" \
   --entrypoint chmod \
   "$BROWSER_IMAGE_REF:nix" \
-  -R a+rwX /smoke
+  -R a+rwX,-t /smoke
 rm -rf "$smoke_root"
 trap - EXIT

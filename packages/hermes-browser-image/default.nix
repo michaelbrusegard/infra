@@ -47,6 +47,8 @@ let
       libva
       pciutils
     ];
+    # The app's own library looks for the Vulkan loader Ardia brings next to it.
+    appendRunpaths = [ "$ORIGIN" ];
     # Ardia's Qt shims are for Qt desktops; Chromium skips them when Qt is
     # missing.
     autoPatchelfIgnoreMissingDeps = [
@@ -116,6 +118,10 @@ let
     text = ''
       export DISPLAY=:99
       export XKB_CONFIG_ROOT=${pkgs.xkeyboard_config}/share/X11/xkb
+      # Ardia draws its own window with Vulkan and opens no tabs without it.
+      # The container has no GPU, so Mesa renders it on the CPU. Ardia's own
+      # SwiftShader can too, but so slowly that pages hardly load.
+      export VK_DRIVER_FILES=${pkgs.mesa}/share/vulkan/icd.d/lvp_icd.x86_64.json
       mkdir -p /tmp/.X11-unix
       rm -f /tmp/.X99-lock /tmp/.X11-unix/X99
 
@@ -130,32 +136,29 @@ let
       novnc --listen 127.0.0.1:6080 --vnc 127.0.0.1:5901 \
         --web ${novncWeb} --file-only &
 
-      # A new profile would wait in Ardia's onboarding with the ardia command
-      # turned off, and Ardia keeps that setting out of its config file, so
-      # the first start writes the state onboarding would leave behind.
-      state="$HOME/ardia/Default/Ardia"
-      if [ ! -e "$state/linux-session.json" ]; then
-        mkdir -p "$state"
-        now=$(date +%s%3N)
-        printf '{"version":1,"startedAt":%s,"completedAt":%s,"step":"outro","sub":0}' \
-          "$now" "$now" >"$state/onboarding.json"
-        printf '{"version":2,"sharing":false,"decidedAt":%s,"askDoneAt":%s}' \
-          "$now" "$now" >"$state/telemetry.json"
-        printf '{"version":11,"settings":{"cliControl":true},"settingsMeta":{"chosen":["cliControl"]}}' \
-          >"$state/linux-session.json"
+      # Ardia keeps its own state in this folder and Chromium's profile in
+      # Chromium below it. Before 0.2.53 the profile was the folder itself.
+      export ARDIA_DATA_DIR="$HOME/ardia"
+      profile="$ARDIA_DATA_DIR/Chromium"
+      if [ -e "$ARDIA_DATA_DIR/Local State" ]; then
+        mv "$ARDIA_DATA_DIR" "$HOME/ardia-profile"
+      fi
+      mkdir -p "$ARDIA_DATA_DIR"
+      if [ -e "$HOME/ardia-profile" ]; then
+        mv -T "$HOME/ardia-profile" "$profile"
       fi
 
       # The profile volume keeps the lock and control socket a killed Ardia
       # left behind. The lock names the old container's host and so stops
       # this start, and the probes take the socket as the sign Ardia is up.
-      rm -f "$HOME/ardia/SingletonLock" "$HOME/ardia/SingletonCookie" \
-        "$HOME/ardia/SingletonSocket" "$HOME/ardia/ArdiaControl.sock"
+      rm -f "$profile/SingletonLock" "$profile/SingletonCookie" \
+        "$profile/SingletonSocket" "$ARDIA_DATA_DIR/ArdiaControl.sock"
 
       # Ardia exits the container with it; Kubernetes restarts the pod's
       # browser rather than a loop in here.
       trap 'kill $(jobs -p) 2>/dev/null || true' EXIT
       ardia \
-        --user-data-dir="$HOME/ardia" \
+        --user-data-dir="$profile" \
         --window-position=0,0 \
         --ozone-platform=x11 \
         --window-size=1440,900 \

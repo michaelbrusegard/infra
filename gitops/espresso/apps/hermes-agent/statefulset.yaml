@@ -123,6 +123,10 @@ spec:
               install -m 0640 /bootstrap-secret/.env /opt/data/.env
               chown -R 10000:10000 /opt/data
               chown 10000:10000 /opt/browser-files
+              # Ardia opens no control socket below a folder where the group
+              # could swap its data folder, and fsGroup makes the volume
+              # group-writable.
+              chmod +t /opt/browser
           resources:
             requests:
               memory: 16Mi
@@ -133,6 +137,8 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /opt/data
+            - name: browser-profile
+              mountPath: /opt/browser
             - name: browser-files
               mountPath: /opt/browser-files
             - name: bootstrap-config
