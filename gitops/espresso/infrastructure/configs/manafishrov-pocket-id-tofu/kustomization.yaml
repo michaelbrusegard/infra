@@ -32,3 +32,5 @@ patches:
             - manafishrov_vaultwarden_pocketid_client_secret
             - manafishrov_nextcloud_pocketid_client_id
             - manafishrov_nextcloud_pocketid_client_secret
+            - manafishrov_leafen_pocketid_client_id
+            - manafishrov_leafen_pocketid_client_secret
