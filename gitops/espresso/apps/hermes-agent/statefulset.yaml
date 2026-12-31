@@ -147,7 +147,7 @@ spec:
               mountPath: /bootstrap-secret
       containers:
         - name: gateway
-          image: ghcr.io/michaelbrusegard/hermes-agent:sha-38f50e22cacdd24c6f6ad2649382f24ea9e47a57@sha256:a7794291d878f93e0fb8389a4df6500e23237a28f6fb8955373caba1c2ce46f5
+          image: ghcr.io/michaelbrusegard/hermes-agent:sha-cf8e9ea41f9408dfd8afa0c1dd7abd30b2e49f22@sha256:1d815e63a9018fe1771af10caebeef09ed05fedc73c0597277e363cf145dffcc
           args:
             - gateway
             - run
@@ -283,7 +283,7 @@ spec:
               drop:
                 - ALL
         - name: browser
-          image: ghcr.io/michaelbrusegard/hermes-browser:sha-04d666970401efb26c1288832cb9905cc2f3a666@sha256:fbfb442d14665dc6ebd06845787edb476d5b648a23ba8fe6d8bdd6c5ce4ab29a
+          image: ghcr.io/michaelbrusegard/hermes-browser:sha-cf8e9ea41f9408dfd8afa0c1dd7abd30b2e49f22@sha256:94446ccfd40f5438d2056232d46fddba6ea6211728fc2b0749651a811d420c64
           env:
             - name: HOME
               value: /opt/browser
