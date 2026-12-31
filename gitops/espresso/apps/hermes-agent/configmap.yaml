@@ -92,8 +92,6 @@ data:
               deliver: telegram
 
     agent:
-      disabled_toolsets:
-        - browser
       reasoning_effort: high
 
     approvals:
