@@ -121,23 +121,6 @@ for attempt in $(seq 1 60); do
   fi
   sleep 1
 done
-browser_processes=$(docker exec "$browser_id" pgrep -af ardia)
-if [[ " $browser_processes " == *" --no-sandbox "* ]]; then
-  echo 'Ardia unexpectedly disabled its internal sandbox' >&2
-  exit 1
-fi
-renderer_pid=$(docker exec "$browser_id" pgrep -f -- '--type=renderer' | sed -n '1p')
-renderer_status=$(docker exec "$browser_id" cat "/proc/$renderer_pid/status")
-printf '%s\n' "$renderer_status" | awk \
-  '$1 == "Seccomp:" { found = 1; if ($2 != 2) exit 1 } END { if (!found) exit 1 }'
-printf '%s\n' "$renderer_status" | awk \
-  '$1 == "Seccomp_filters:" { found = 1; if ($2 < 2) exit 1 } END { if (!found) exit 1 }'
-docker exec "$browser_id" curl --fail --silent \
-  http://127.0.0.1:6080/vnc.html >/dev/null
-docker exec "$browser_id" curl --fail --silent \
-  http://127.0.0.1:6080/mandatory.json | jq -e \
-  '.autoconnect == true and .reconnect == true and .resize == "scale" and .view_only == false' \
-  >/dev/null
 ardia_in_pod() {
   docker run --rm --read-only \
     --network "container:$browser_id" \
@@ -164,6 +147,23 @@ wait_for_ardia() {
 }
 wait_for_ardia
 ardia_in_pod browse open https://example.com --read | grep 'Example Domain' >/dev/null
+browser_processes=$(docker exec "$browser_id" pgrep -af ardia)
+if [[ " $browser_processes " == *" --no-sandbox "* ]]; then
+  echo 'Ardia unexpectedly disabled its internal sandbox' >&2
+  exit 1
+fi
+renderer_pid=$(docker exec "$browser_id" pgrep -f -- '--type=renderer' | sed -n '1p')
+renderer_status=$(docker exec "$browser_id" cat "/proc/$renderer_pid/status")
+printf '%s\n' "$renderer_status" | awk \
+  '$1 == "Seccomp:" { found = 1; if ($2 != 2) exit 1 } END { if (!found) exit 1 }'
+printf '%s\n' "$renderer_status" | awk \
+  '$1 == "Seccomp_filters:" { found = 1; if ($2 < 2) exit 1 } END { if (!found) exit 1 }'
+docker exec "$browser_id" curl --fail --silent \
+  http://127.0.0.1:6080/vnc.html >/dev/null
+docker exec "$browser_id" curl --fail --silent \
+  http://127.0.0.1:6080/mandatory.json | jq -e \
+  '.autoconnect == true and .reconnect == true and .resize == "scale" and .view_only == false' \
+  >/dev/null
 ardia_in_pod methods | grep windows >/dev/null
 docker kill "$browser_id" >/dev/null
 docker wait "$browser_id" >/dev/null 2>&1 || true
