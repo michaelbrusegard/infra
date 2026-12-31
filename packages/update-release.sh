@@ -19,7 +19,7 @@ fi
 
 # A release can be published before its files are uploaded, or without the
 # ones for this platform, and a repo's other releases (Ardia's engine builds)
-# can fill a page.
+# can fill whole pages.
 files=()
 for pair in "$@"; do
   url=${pair##*=}
@@ -27,13 +27,22 @@ for pair in "$@"; do
     files+=("${url##*/}")
   fi
 done
-tag=$(curl -fsSL "${auth[@]}" "https://api.github.com/repos/$repo/releases?per_page=100" |
-  jq -r --args '
+tag=
+for page in {1..10}; do # GitHub lists no more than 1000 releases
+  releases=$(curl -fsSL "${auth[@]}" "https://api.github.com/repos/$repo/releases?per_page=100&page=$page")
+  tag=$(jq -r --args '
     [.[] | select(.draft | not) | select(.tag_name | test("^v?[0-9]"))
       | (.tag_name | ltrimstr("v")) as $v | [.assets[].name] as $have
       | select(all($ARGS.positional[]; gsub("\\{version\\}"; $v) as $f | $have | any(. == $f)))
-      | .tag_name][0] // empty' "${files[@]}")
-test -n "$tag"
+      | .tag_name][0] // empty' "${files[@]}" <<<"$releases")
+  if [ -n "$tag" ]; then
+    break
+  fi
+done
+if [ -z "$tag" ]; then
+  echo "no numbered release of $repo has every file $file pins" >&2
+  exit 1
+fi
 latest=${tag#v}
 current=$(sed -n 's/^ *version = "\(.*\)";$/\1/p' "$file" | head -1)
 if [ "$latest" = "$current" ]; then
