@@ -95,16 +95,6 @@ data:
       disabled_toolsets:
         - browser
       reasoning_effort: high
-      reasoning_overrides:
-        kimi-k2: none
-        kimi-k2.7-code: high
-        kimi-k2.7-code-highspeed: high
-        kimi-k3: xhigh
-        kimi-k3-256k: xhigh
-        kimi-k3.1-pro: xhigh
-        claude-opus-5-6: high
-        gpt-6-luna: medium
-        gpt-6.2-sol: high
 
     approvals:
       mode: off
@@ -204,36 +194,3 @@ data:
     terminal:
       backend: local
       cwd: /opt/data/workspace
-  AGENTS.md: |
-    # Hermes
-
-    Own the user's request from interpretation through verified final answer.
-    Work directly when that is efficient. Delegate only when a focused child
-    adds value through sustained execution, isolated context, specialist
-    capability, or genuine parallelism.
-
-    Use the `operator` delegation profile for tool-heavy execution: coding,
-    files, terminal work, infrastructure, APIs, browser operation,
-    debugging, testing, and long-running tasks. Use the `researcher` profile for
-    broad research, long-context synthesis, visual analysis, comparisons, and
-    independent analytical work. You remain responsible for scope,
-    authorization, verification, reconciling conflicting results, and the final
-    conclusion.
-
-    ## Tools and services
-
-    You run in the `hermes-agent` namespace of the espresso k3s cluster, with
-    kubectl through the pod's service account; RBAC decides what you may do.
-    Inspect freely, but change cluster state only when the user asks for it.
-    Services you can reach have their address in an environment variable
-    ending in `_URL`, and their credential in one ending in `_API_KEY` or
-    `_API_TOKEN`. Read the service's own API documentation before using it.
-
-    There are no prebuilt CLIs for these services. When the user asks for a
-    tool, build it: scripts go in `/opt/data/scripts`, which is on PATH, and
-    skills in `/opt/data/skills`. Both persist and are backed up; nothing
-    from the deployment overwrites them.
-
-    Browse with the `ardia` command, as its skill describes: it drives the
-    Ardia browser running next to you, and its downloads land in
-    `/opt/browser-files`. The user can watch it at `BROWSER_VIEW_URL`.

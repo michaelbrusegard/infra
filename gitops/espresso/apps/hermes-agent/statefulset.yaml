@@ -119,7 +119,6 @@ spec:
               mkdir -p /opt/data/.config/ardia
               mkdir -p /opt/browser-files
               install -m 0644 /bootstrap-config/config.yaml /opt/data/config.yaml
-              install -m 0644 /bootstrap-config/AGENTS.md /opt/data/workspace/AGENTS.md
               install -m 0640 /bootstrap-secret/.env /opt/data/.env
               chown -R 10000:10000 /opt/data
               chown 10000:10000 /opt/browser-files
