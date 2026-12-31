@@ -203,20 +203,6 @@ data:
     terminal:
       backend: local
       cwd: /opt/data/workspace
-
-    mcp_servers:
-      mobile:
-        command: mobile-mcp
-        env:
-          ANDROID_SERIAL: 127.0.0.1:5555
-          ADB_VENDOR_KEYS: /opt/android/adb/adbkey
-          MOBILECLI_HOME: /tmp/mobilecli
-        tools:
-          exclude:
-            - mobile_login_to_cloud_provider
-            - mobile_list_remote_devices
-            - mobile_allocate_remote_device
-            - mobile_release_remote_device
   AGENTS.md: |
     # Hermes
 
@@ -226,7 +212,7 @@ data:
     capability, or genuine parallelism.
 
     Use the `operator` delegation profile for tool-heavy execution: coding,
-    files, terminal work, infrastructure, APIs, browser or Android operation,
+    files, terminal work, infrastructure, APIs, browser operation,
     debugging, testing, and long-running tasks. Use the `researcher` profile for
     broad research, long-context synthesis, visual analysis, comparisons, and
     independent analytical work. You remain responsible for scope,
@@ -249,6 +235,4 @@ data:
 
     Browse with the `ardia` command, as its skill describes: it drives the
     Ardia browser running next to you, and its downloads land in
-    `/opt/browser-files`. Drive the Android phone
-    with the `mobile` MCP tools, or `adb` for anything they lack. The user can
-    watch either screen at `BROWSER_VIEW_URL` and `ANDROID_VIEW_URL`.
+    `/opt/browser-files`. The user can watch it at `BROWSER_VIEW_URL`.

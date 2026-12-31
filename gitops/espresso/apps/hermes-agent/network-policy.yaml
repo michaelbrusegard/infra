@@ -12,8 +12,6 @@ spec:
         - ingress
       toPorts:
         - ports:
-            - port: "4180"
-              protocol: TCP
             - port: "4181"
               protocol: TCP
     - fromEndpoints:
@@ -33,16 +31,12 @@ spec:
         - ports:
             - port: "8642"
               protocol: TCP
-            - port: "5555"
-              protocol: TCP
-    # kubectl port-forward reaches the same authenticated proxies as the
-    # private Gateway routes; the raw noVNC listeners remain pod-local.
+    # kubectl port-forward reaches the same authenticated proxy as the
+    # private Gateway route; the raw noVNC listener remains pod-local.
     - fromEntities:
         - host
       toPorts:
         - ports:
-            - port: "4180"
-              protocol: TCP
             - port: "4181"
               protocol: TCP
     - fromEndpoints:

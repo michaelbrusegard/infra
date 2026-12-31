@@ -25,9 +25,6 @@ jobs:
   build-and-publish:
     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-26.04
-    # The digest-bump deploy key bypasses the main ruleset, so it lives in
-    # the image-bump environment (main only) and never reaches PR runs.
-    environment: ${{ github.event_name != 'pull_request' && 'image-bump' || '' }}
     timeout-minutes: 90
     permissions:
       contents: read
@@ -35,8 +32,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          fetch-depth: 0
-          ssh-key: ${{ github.event_name != 'pull_request' && secrets.IMAGE_BUMP_DEPLOY_KEY || '' }}
+          persist-credentials: false
 
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         if: github.event_name != 'pull_request'
@@ -112,23 +108,12 @@ jobs:
           test -n "$digest"
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
 
-      - name: Sync main before digest update
-        if: github.event_name != 'pull_request'
-        run: git pull --rebase origin main
-
-      - name: Update Android image references
+      # Nothing here runs the phone. Manafish's Hermes does, and only takes the
+      # digest that manafishrov-tenant/hermes-pod-policy.yaml approves.
+      - name: Show the image to approve
         if: github.event_name != 'pull_request'
         env:
           ANDROID_DIGEST: ${{ steps.publish.outputs.digest }}
           GIT_SHA: ${{ github.sha }}
         run: |
-          image="$ANDROID_IMAGE_REF:sha-$GIT_SHA@$ANDROID_DIGEST"
-          manifest=gitops/espresso/apps/hermes-agent/statefulset.yaml
-          sed -i -E "s|(image: )$ANDROID_IMAGE_REF:[^[:space:]]+|\1$image|" "$manifest"
-          test "$(grep -c "image: $image\$" "$manifest")" = 2
-
-      - name: Commit image digest update
-        if: github.event_name != 'pull_request'
-        run: |
-          .github/scripts/commit-to-main.sh "chore(hermes-agent): update android image digest [skip ci]" \
-            gitops/espresso/apps/hermes-agent/statefulset.yaml
+          echo "$ANDROID_IMAGE_REF:sha-$GIT_SHA@$ANDROID_DIGEST" | tee -a "$GITHUB_STEP_SUMMARY"

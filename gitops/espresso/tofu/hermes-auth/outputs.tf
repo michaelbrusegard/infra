@@ -1,9 +1,9 @@
 output "oauth2_client_id" {
-  value = pocketid_client.android_viewer.id
+  value = pocketid_client.browser_viewer.id
 }
 
 output "oauth2_client_secret" {
-  value     = pocketid_client.android_viewer.client_secret
+  value     = pocketid_client.browser_viewer.client_secret
   sensitive = true
 }
 

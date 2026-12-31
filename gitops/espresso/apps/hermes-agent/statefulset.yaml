@@ -25,8 +25,7 @@ spec:
       serviceAccountName: hermes-agent
       automountServiceAccountToken: false
       # The ardia command trusts Ardia's control socket only when it can see
-      # the browser process behind it. Android boots in its own PID namespace
-      # under crun, so its init still runs as PID 1.
+      # the browser process behind it.
       shareProcessNamespace: true
       # Resolve the tunnel-only AI endpoint locally. CoreDNS remains available
       # during NetBird bootstrap; the Hermes-scoped NetBird nameserver group
@@ -140,41 +139,6 @@ spec:
               mountPath: /bootstrap-config
             - name: bootstrap-secret
               mountPath: /bootstrap-secret
-        - name: prepare-android
-          image: ghcr.io/michaelbrusegard/hermes-android:sha-34d50ac61743dee3fbfab8d1424a98af6d848d2c@sha256:2e623aaf99ed0999e1dce7aa7555cc457bf3e6587c6944f02e617c24bc0a1005
-          command:
-            - sh
-            - -euc
-            - |
-              mkdir -p /opt/android/adb /opt/android/apks /opt/android/companion
-              cp /opt/android-image/apks/AuroraStore-*.apk /opt/android/apks/
-              if [ ! -s /opt/android/adb/adbkey ] || [ ! -s /opt/android/adb/adbkey.pub ]; then
-                HOME=/tmp adb keygen /opt/android/adb/adbkey
-              fi
-              if [ ! -s /opt/android/companion/auth-token ]; then
-                od -An -tx1 -N 32 /dev/urandom | tr -d ' \n' >/opt/android/companion/auth-token
-              fi
-              chown 10000:0 /opt/android/adb/adbkey /opt/android/adb/adbkey.pub
-              chown 10000:0 /opt/android/companion/auth-token
-              chmod 640 /opt/android/adb/adbkey
-              chmod 644 /opt/android/adb/adbkey.pub
-              chmod 640 /opt/android/companion/auth-token
-          resources:
-            requests:
-              memory: 32Mi
-              cpu: 25m
-            limits:
-              memory: 128Mi
-              cpu: 100m
-          volumeMounts:
-            - name: android-data
-              mountPath: /opt/android
-            - name: tmp
-              mountPath: /tmp
-          securityContext:
-            runAsUser: 0
-            runAsGroup: 0
-            allowPrivilegeEscalation: false
       containers:
         - name: gateway
           image: ghcr.io/michaelbrusegard/hermes-agent:sha-d1a36d92c0be19b43a55cd78bbf6af41bb5f37c1@sha256:c88f83f8a69c4076a7688bea13c62e37db69e7e01adb1dc05b73c1d601f4156d
@@ -250,13 +214,6 @@ spec:
               value: /opt/browser/ardia
             - name: DO_NOT_TRACK
               value: "1"
-            # adb loads only *.adbkey files from a folder, so name the key.
-            - name: ADB_VENDOR_KEYS
-              value: /opt/android/adb/adbkey
-            - name: ANDROID_SERIAL
-              value: 127.0.0.1:5555
-            - name: ANDROID_VIEW_URL
-              value: https://android.asgard.michaelbrusegard.com/vnc.html?autoconnect=true&resize=scale&view_only=false&reconnect=true
             - name: API_SERVER_ENABLED
               value: "true"
             - name: API_SERVER_HOST
@@ -305,9 +262,6 @@ spec:
               mountPath: /opt/browser-files
             - name: browser-profile
               mountPath: /opt/browser
-            - name: android-data
-              mountPath: /opt/android
-              readOnly: true
             - name: tmp
               mountPath: /tmp
             - name: kube-api-access
@@ -385,117 +339,7 @@ spec:
             capabilities:
               drop:
                 - ALL
-        - name: android
-          image: ghcr.io/michaelbrusegard/hermes-android:sha-34d50ac61743dee3fbfab8d1424a98af6d848d2c@sha256:2e623aaf99ed0999e1dce7aa7555cc457bf3e6587c6944f02e617c24bc0a1005
-          ports:
-            - containerPort: 5555
-              name: android-adb
-          resources:
-            requests:
-              memory: 3Gi
-              cpu: "1"
-            limits:
-              memory: 8Gi
-          startupProbe:
-            exec:
-              command:
-                - sh
-                - -ec
-                - |
-                  adb connect 127.0.0.1:5555 >/dev/null 2>&1 || true
-                  [ "$(adb -s 127.0.0.1:5555 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]
-            periodSeconds: 5
-            timeoutSeconds: 5
-            failureThreshold: 60
-          livenessProbe:
-            exec:
-              command:
-                - sh
-                - -ec
-                - |
-                  adb connect 127.0.0.1:5555 >/dev/null 2>&1 || true
-                  [ "$(adb -s 127.0.0.1:5555 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]
-            periodSeconds: 30
-            timeoutSeconds: 10
-          readinessProbe:
-            exec:
-              command:
-                - sh
-                - -ec
-                - |
-                  adb connect 127.0.0.1:5555 >/dev/null 2>&1 || true
-                  [ "$(adb -s 127.0.0.1:5555 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]
-            periodSeconds: 15
-            timeoutSeconds: 10
-          volumeMounts:
-            - name: android-data
-              mountPath: /opt/android
-          securityContext:
-            # Android runs as a nested container with its own network and
-            # device nodes, which needs every capability the node allows.
-            privileged: true
-        - name: android-viewer
-          image: ghcr.io/michaelbrusegard/hermes-browser:sha-04d666970401efb26c1288832cb9905cc2f3a666@sha256:fbfb442d14665dc6ebd06845787edb476d5b648a23ba8fe6d8bdd6c5ce4ab29a
-          command:
-            - android-viewer
-          env:
-            - name: ANDROID_VIEW_LISTEN
-              value: 127.0.0.1:6081
-          ports:
-            - containerPort: 6081
-              name: android-viewer
-          resources:
-            requests:
-              memory: 64Mi
-              cpu: 25m
-            limits:
-              memory: 256Mi
-          startupProbe:
-            exec:
-              command:
-                - curl
-                - --fail
-                - --silent
-                - http://127.0.0.1:6081/vnc.html
-            periodSeconds: 5
-            timeoutSeconds: 3
-            failureThreshold: 60
-          livenessProbe:
-            exec:
-              command:
-                - curl
-                - --fail
-                - --silent
-                - http://127.0.0.1:6081/vnc.html
-            periodSeconds: 30
-            timeoutSeconds: 5
-          readinessProbe:
-            exec:
-              command:
-                - bash
-                - -ec
-                - |
-                  curl --fail --silent http://127.0.0.1:6081/vnc.html >/dev/null
-                  exec 3<>/dev/tcp/127.0.0.1/5900
-                  read -r -t 3 -n 3 banner <&3
-                  [ "$banner" = RFB ]
-            periodSeconds: 10
-            timeoutSeconds: 5
-          volumeMounts:
-            - name: android-viewer-tmp
-              mountPath: /tmp
-          securityContext:
-            runAsNonRoot: true
-            runAsUser: 10000
-            runAsGroup: 10000
-            allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: true
-            seccompProfile:
-              type: RuntimeDefault
-            capabilities:
-              drop:
-                - ALL
-        - name: android-viewer-auth
+        - name: browser-viewer-auth
           image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.6@sha256:c3415e8660af553f5e18f5d90db050614c02493c0ac6260ac59442f6d9b12048
           args:
             - --provider=oidc
@@ -504,92 +348,6 @@ spec:
             # Keep the browser authorization URL public, but send discovery,
             # key, token, and userinfo traffic directly to Pocket ID. The
             # internal Gateway intentionally rejects pod-originated requests.
-            - --skip-oidc-discovery=true
-            - --login-url=https://id.asgard.michaelbrusegard.com/authorize
-            - --redeem-url=http://pocket-id-internal.pocket-id.svc.cluster.local:1411/api/oidc/token
-            - --oidc-jwks-url=http://pocket-id-internal.pocket-id.svc.cluster.local:1411/.well-known/jwks.json
-            - --profile-url=http://pocket-id-internal.pocket-id.svc.cluster.local:1411/api/oidc/userinfo
-            - --redirect-url=https://android.asgard.michaelbrusegard.com/oauth2/callback
-            - --http-address=0.0.0.0:4180
-            - --upstream=http://127.0.0.1:6081
-            - --email-domain=*
-            - --scope=openid profile email
-            - --code-challenge-method=S256
-            - --skip-provider-button=true
-            - --reverse-proxy=true
-            - --trusted-proxy-ip=10.42.0.0/16
-            - --trusted-proxy-ip=fd42::/56
-            - --proxy-websockets=true
-            - --cookie-name=__Host-hermes_android
-            - --cookie-secure=true
-            - --cookie-httponly=true
-            - --cookie-samesite=lax
-            - --cookie-refresh=1h
-            - --cookie-expire=12h
-            - --whitelist-domain=android.asgard.michaelbrusegard.com
-            - --pass-access-token=false
-            - --pass-user-headers=false
-            - --silence-ping-logging=true
-          env:
-            - name: OAUTH2_PROXY_CLIENT_ID
-              valueFrom:
-                secretKeyRef:
-                  name: hermes-viewer-auth
-                  key: oauth2_client_id
-            - name: OAUTH2_PROXY_CLIENT_SECRET
-              valueFrom:
-                secretKeyRef:
-                  name: hermes-viewer-auth
-                  key: oauth2_client_secret
-            - name: OAUTH2_PROXY_COOKIE_SECRET
-              valueFrom:
-                secretKeyRef:
-                  name: hermes-viewer-auth
-                  key: oauth2_cookie_secret
-          ports:
-            - containerPort: 4180
-              name: viewer-auth
-          resources:
-            requests:
-              memory: 32Mi
-              cpu: 25m
-            limits:
-              memory: 128Mi
-              cpu: 250m
-          startupProbe:
-            httpGet:
-              path: /ping
-              port: viewer-auth
-            periodSeconds: 5
-            timeoutSeconds: 3
-            failureThreshold: 30
-          livenessProbe:
-            httpGet:
-              path: /ping
-              port: viewer-auth
-            periodSeconds: 30
-            timeoutSeconds: 5
-          readinessProbe:
-            httpGet:
-              path: /ready
-              port: viewer-auth
-            periodSeconds: 10
-            timeoutSeconds: 5
-          securityContext:
-            runAsNonRoot: true
-            allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: true
-            seccompProfile:
-              type: RuntimeDefault
-            capabilities:
-              drop:
-                - ALL
-        - name: browser-viewer-auth
-          image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.6@sha256:c3415e8660af553f5e18f5d90db050614c02493c0ac6260ac59442f6d9b12048
-          args:
-            - --provider=oidc
-            - --provider-display-name=Pocket ID
-            - --oidc-issuer-url=https://id.asgard.michaelbrusegard.com
             - --skip-oidc-discovery=true
             - --login-url=https://id.asgard.michaelbrusegard.com/authorize
             - --redeem-url=http://pocket-id-internal.pocket-id.svc.cluster.local:1411/api/oidc/token
@@ -684,15 +442,10 @@ spec:
           emptyDir: {}
         - name: browser-tmp
           emptyDir: {}
-        - name: android-viewer-tmp
-          emptyDir: {}
         - name: browser-shm
           emptyDir:
             medium: Memory
             sizeLimit: 512Mi
-        - name: android-data
-          persistentVolumeClaim:
-            claimName: hermes-android-data
         - name: browser-profile
           persistentVolumeClaim:
             claimName: hermes-browser-profile

@@ -37,11 +37,6 @@ locals {
       address = "grafana.${local.domain}"
       group   = "infra"
     }
-    hermes_android = {
-      name    = "Hermes Android"
-      address = "android.${local.domain}"
-      group   = "infra"
-    }
     hermes_browser = {
       name    = "Hermes Browser"
       address = "browser.${local.domain}"

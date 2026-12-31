@@ -32,23 +32,6 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: hermes-android
-  namespace: hermes-agent
-spec:
-  publishNotReadyAddresses: true
-  selector:
-    app: hermes-agent
-  ports:
-    - name: adb
-      port: 5555
-      targetPort: android-adb
-    - name: viewer
-      port: 6080
-      targetPort: viewer-auth
----
-apiVersion: v1
-kind: Service
-metadata:
   name: hermes-browser
   namespace: hermes-agent
 spec:

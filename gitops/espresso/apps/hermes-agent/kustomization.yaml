@@ -4,7 +4,6 @@ resources:
   - namespace.yaml
   - netbird-egress.yaml
   - backup.yaml
-  - android-pvc.yaml
   - browser-pvc.yaml
   - browser-files-pvc.yaml
   - rbac.yaml
