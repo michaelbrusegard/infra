@@ -5,7 +5,7 @@
   stdenv,
 }:
 let
-  ardia = callPackage ../ardia { };
+  ardia = callPackage ../hermes-browser-image/ardia.nix { };
   contents = appimageTools.extract { inherit (ardia) pname version src; };
 in
 stdenv.mkDerivation {

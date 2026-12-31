@@ -4,7 +4,7 @@
   runCommand,
 }:
 let
-  ardia = pkgs.callPackage ../ardia { };
+  ardia = pkgs.callPackage ./ardia.nix { };
   ardiaContents = pkgs.appimageTools.extract { inherit (ardia) pname version src; };
 
   # The AppImage's own launcher runs Ardia inside bubblewrap, which an
