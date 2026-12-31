@@ -40,15 +40,32 @@
         programs.hyprland = {
           enable = true;
           withUWSM = true;
-          package = pkgs.hyprland.overrideAttrs (old: {
-            postInstall = (old.postInstall or "") + ''
-              substituteInPlace $out/share/wayland-sessions/hyprland.desktop \
-                --replace-fail "[Desktop Entry]" "[Desktop Entry]
-              NoDisplay=true"
-              substituteInPlace $out/share/wayland-sessions/hyprland-uwsm.desktop \
-                --replace-fail "Name=Hyprland (uwsm-managed)" "Name=Hyprland"
-            '';
-          });
+          # Edited in a copy of the links, because overriding the package itself
+          # misses Hyprland's binary cache and compiles it on every update.
+          # callPackage adds the `override` the NixOS module looks for.
+          package = pkgs.callPackage (
+            { symlinkJoin, hyprland }:
+            symlinkJoin {
+              inherit (hyprland) name version;
+              paths = [
+                hyprland
+                hyprland.man
+              ];
+              passthru = { inherit (hyprland) providedSessions; };
+              meta = { inherit (hyprland.meta) mainProgram; };
+              postBuild = ''
+                cd $out/share/wayland-sessions
+                for entry in hyprland.desktop hyprland-uwsm.desktop; do
+                  cp --remove-destination "$(readlink -f $entry)" $entry
+                done
+                substituteInPlace hyprland.desktop \
+                  --replace-fail "[Desktop Entry]" "[Desktop Entry]
+                NoDisplay=true"
+                substituteInPlace hyprland-uwsm.desktop \
+                  --replace-fail "Name=Hyprland (uwsm-managed)" "Name=Hyprland"
+              '';
+            }
+          ) { };
         };
       };
     };
