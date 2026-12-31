@@ -16,14 +16,6 @@ metadata:
 apiVersion: v1
 kind: Namespace
 metadata:
-  name: manafishrov-opencloud
-  labels:
-    gateway-access: public
-    pod-security.kubernetes.io/enforce: baseline
----
-apiVersion: v1
-kind: Namespace
-metadata:
   name: manafishrov-leafen
   labels:
     gateway-access: public
