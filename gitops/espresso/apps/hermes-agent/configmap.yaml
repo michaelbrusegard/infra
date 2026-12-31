@@ -21,7 +21,7 @@ data:
           reasoning_effort: medium
         researcher:
           provider: openai-api
-          model: kimi-k3
+          model: kimi-k3.1-pro
 
     compression:
       enabled: true
@@ -40,7 +40,7 @@ data:
         reasoning_effort: medium
       vision:
         provider: openai-api
-        model: kimi-k3
+        model: kimi-k3.1-pro
         reasoning_effort: xhigh
 
     memory:
@@ -101,6 +101,7 @@ data:
         kimi-k2.7-code-highspeed: high
         kimi-k3: xhigh
         kimi-k3-256k: xhigh
+        kimi-k3.1-pro: xhigh
         claude-opus-5-6: high
         gpt-6-luna: medium
         gpt-6.2-sol: high
