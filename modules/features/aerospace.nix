@@ -72,7 +72,7 @@
                 run = "move-node-to-workspace 5";
               }
               {
-                "if".app-name-regex-substring = "^(OrcaSlicer|Blender|RapidRAW|[A-Za-z]+Craft)$";
+                "if".app-name-regex-substring = "^(OrcaSlicer|Blender|[A-Za-z]+Craft)$";
                 run = "move-node-to-workspace 6";
               }
               {

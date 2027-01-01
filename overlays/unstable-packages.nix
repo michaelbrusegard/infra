@@ -26,7 +26,6 @@ in
     netbird-ui
     netbird
     quickshell
-    rapidraw
     vicinae
     whisper-cpp
     ;

@@ -188,9 +188,9 @@
           class = "^(zenity)$";
           workspace = 6;
         }
-        # Making things: the Craft apps, Blender, RapidRAW and the slicer.
+        # Making things: the Craft apps, Blender and the slicer.
         {
-          class = "^(OrcaSlicer|Blender|rapidraw|ai\\.storyteller\\..+|io\\.tangencylabs\\.solidcraft)$";
+          class = "^(OrcaSlicer|Blender|ai\\.storyteller\\..+|io\\.tangencylabs\\.solidcraft)$";
           workspace = 6;
         }
         {

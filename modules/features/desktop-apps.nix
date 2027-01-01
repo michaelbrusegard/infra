@@ -75,7 +75,6 @@
             bulwark-desktop
             tasks-org
             bitwarden-cli
-            rapidraw
           ]
           ++ lib.optionals (!armLinux) [
             # Keep the desktop files while allowing slack-cli to own bin/slack.
@@ -149,8 +148,6 @@
             ".config/feishin"
             ".local/share/org.moonfin.linux"
             ".config/rustdesk"
-            ".config/io.github.CyberTimon.RapidRAW"
-            ".local/share/io.github.CyberTimon.RapidRAW"
             "Manafish"
           ];
         };
