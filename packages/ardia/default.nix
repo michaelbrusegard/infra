@@ -9,17 +9,17 @@
 }:
 let
   pname = "ardia";
-  version = "0.2.53";
+  version = "0.2.54-nightly.2";
 
   artifact =
     {
       x86_64-linux = {
         arch = "x64";
-        hash = "sha256-T2Es2dC10pKRKSpzma/gT0YNnaSuyxguOb3vap9m590=";
+        hash = "sha256-ZmbHkXCgaBH03o7dSlt9E5yBLz2nrvN2MQokKef+mmw=";
       };
       aarch64-linux = {
         arch = "arm64";
-        hash = "sha256-1ovA3puTYFuy/ixnZsH+RDOAFipoh+WHtB87DxM3EWg=";
+        hash = "sha256-EEkSfJG8GjemLWe//Spao04eVFtebrRUUgKr1j1wEBw=";
       };
     }
     .${stdenvNoCC.hostPlatform.system};
