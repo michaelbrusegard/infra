@@ -27,6 +27,10 @@ let
       "10.0.188.12"
       "fd7a:115c:a1e0:188::12"
     ];
+    leafenCalls = [
+      "10.0.188.15"
+      "fd7a:115c:a1e0:188::15"
+    ];
     netbirdRelay = [
       "10.0.188.33"
       "fd7a:115c:a1e0:188::33"
@@ -92,6 +96,12 @@ let
       "udp"
       3478
       vips.netbirdCoturn
+    ]
+    [
+      "publicPortForwards"
+      "udp"
+      7882
+      vips.leafenCalls
     ]
     [
       "publicPortForwards"

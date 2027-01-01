@@ -1,0 +1,16 @@
+# Names the cluster must resolve as the internet does. Everywhere else the
+# router answers public names with internal addresses. k3s's CoreDNS imports
+# the .server files of this ConfigMap.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: coredns-custom
+  namespace: kube-system
+data:
+  # Leafen tells browsers outside to send calls to the address this name gives.
+  leafen-calls.server: |
+    calls.manafishrov.com:53 {
+      errors
+      cache 30
+      forward . 1.1.1.1 9.9.9.9
+    }

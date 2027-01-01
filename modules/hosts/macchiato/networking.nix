@@ -25,6 +25,10 @@
         ipv4 = "10.0.188.12";
         ipv6 = "fd7a:115c:a1e0:188::12";
       };
+      leafenCalls = {
+        ipv4 = "10.0.188.15";
+        ipv6 = "fd7a:115c:a1e0:188::15";
+      };
       netbirdRelay = {
         ipv4 = "10.0.188.33";
         ipv6 = "fd7a:115c:a1e0:188::33";
@@ -58,6 +62,8 @@
         # QUIC to the NetBird relay; TCP 443 stays with the gateway.
         (forward netbirdRelay "udp" 443)
         (forward netbirdCoturn "udp" 3478)
+        # Sound and video of calls in the Manafish Leafen.
+        (forward leafenCalls "udp" 7882)
         # mc-router fans out by handshake hostname (*.eldians.com).
         (forward minecraftRouter "tcp" 25565)
         (forward nextcloudEturnal "udp" 5349)
