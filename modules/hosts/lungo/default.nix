@@ -40,8 +40,6 @@
       }
     ];
 
-    time.timeZone = "America/Los_Angeles";
-
     system.stateVersion = 5;
   };
 }
