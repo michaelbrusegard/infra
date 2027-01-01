@@ -78,6 +78,10 @@
       url = "github:ardia-browser/homebrew-tap";
       flake = false;
     };
+    homebrew-keepresso = {
+      url = "github:gyorgysh/homebrew-keepresso";
+      flake = false;
+    };
     nix-index-database = {
       url = "github:nix-community/nix-index-database";
       inputs.nixpkgs.follows = "nixpkgs-unstable";

@@ -13,6 +13,7 @@
         "michaelbrusegard/homebrew-extras" = inputs.homebrew-extras;
         "netbirdio/homebrew-tap" = inputs.homebrew-netbird;
         "ardia-browser/homebrew-tap" = inputs.homebrew-ardia;
+        "gyorgysh/homebrew-keepresso" = inputs.homebrew-keepresso;
       };
       mutableTaps = false;
       autoMigrate = true;
@@ -57,9 +58,10 @@
         cask "netbirdio/tap/netbird-ui"
         tap "ardia-browser/tap", trusted: { casks: ["ardia"] }
         cask "ardia-browser/tap/ardia"
+        tap "gyorgysh/keepresso", trusted: { casks: ["keepresso"] }
+        cask "gyorgysh/keepresso/keepresso"
       '';
       masApps = {
-        "Amphetamine" = 937984704;
         "TestFlight" = 899247664;
       };
     };

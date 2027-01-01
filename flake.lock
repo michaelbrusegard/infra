@@ -372,6 +372,22 @@
         "type": "github"
       }
     },
+    "homebrew-keepresso": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796379719,
+        "narHash": "sha256-RlFXEi4oF/+tFw+tqusHukRAtAesLvnktnC98AGRhd4=",
+        "owner": "gyorgysh",
+        "repo": "homebrew-keepresso",
+        "rev": "953417840f3969a0d536cc7df4b1e8a15516474e",
+        "type": "github"
+      },
+      "original": {
+        "owner": "gyorgysh",
+        "repo": "homebrew-keepresso",
+        "type": "github"
+      }
+    },
     "homebrew-netbird": {
       "flake": false,
       "locked": {
@@ -1072,6 +1088,7 @@
         "homebrew-cask": "homebrew-cask",
         "homebrew-core": "homebrew-core",
         "homebrew-extras": "homebrew-extras",
+        "homebrew-keepresso": "homebrew-keepresso",
         "homebrew-netbird": "homebrew-netbird",
         "hyprland": "hyprland",
         "impermanence": "impermanence",
