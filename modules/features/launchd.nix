@@ -21,6 +21,20 @@
           LimitLoadToSessionType = "Aqua";
         };
       };
+
+      # Homebrew casks live in /Applications.
+      openInstalledApp = name: {
+        enable = true;
+        config = {
+          ProgramArguments = [
+            "/usr/bin/open"
+            "-a"
+            name
+          ];
+          RunAtLoad = true;
+          LimitLoadToSessionType = "Aqua";
+        };
+      };
     in
     lib.mkIf pkgs.stdenv.hostPlatform.isDarwin {
       launchd.agents = {
@@ -29,18 +43,8 @@
         stats = openApp "Stats";
         opencloud = openApp "OpenCloud";
 
-        netbird-ui = {
-          enable = true;
-          config = {
-            ProgramArguments = [
-              "/usr/bin/open"
-              "-a"
-              "Netbird UI"
-            ];
-            RunAtLoad = true;
-            LimitLoadToSessionType = "Aqua";
-          };
-        };
+        netbird-ui = openInstalledApp "Netbird UI";
+        keepresso = openInstalledApp "Keepresso";
       };
     };
 }
