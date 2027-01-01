@@ -59,6 +59,7 @@
         cask "ardia-browser/tap/ardia"
       '';
       masApps = {
+        "Amphetamine" = 937984704;
         "TestFlight" = 899247664;
       };
     };
