@@ -678,7 +678,7 @@ resource "netbird_policy" "personal_device_mesh" {
   }
 }
 
-# Blocky's LAN address lives on the routing peer itself, so queries are
+# Blocky's address lives on the routing peer itself, so queries are
 # local delivery on macchiato and NetBird evaluates them against
 # peer-directed ACLs — the Blocky DNS network resource only provides the
 # client-side route. Both these policies and the resource are required.
@@ -715,7 +715,7 @@ resource "netbird_policy" "routing_peer_dns_tcp" {
 }
 
 # The Macchiato Blocky DNS nameserver group targets the Blocky DNS network
-# resource (macchiato's stable LAN address routed via the routing peer);
+# resource (macchiato's stable server LAN address routed via the routing peer);
 # NetBird ACLs are default-deny, so DNS needs its own policies.
 resource "netbird_policy" "dns_access_udp" {
   name    = "DNS Access UDP"

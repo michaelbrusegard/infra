@@ -10,9 +10,9 @@ variable "netbird_management_url" {
 }
 
 variable "macchiato_blocky_dns_ip" {
-  description = "Stable LAN address of Blocky on macchiato, reached through the routing peer. Deliberately not the NetBird peer IP — that one is reassigned whenever the macchiato peer re-registers."
+  description = "Stable address of Blocky on macchiato, reached through the routing peer. Deliberately not the NetBird peer IP — that one is reassigned whenever the macchiato peer re-registers. Nor the client LAN's gateway: peers get a route to this address through the tunnel, which cuts a device at home off from its own router."
   type        = string
-  default     = "10.0.186.1"
+  default     = "10.0.187.1"
 }
 
 variable "cortado_services_ip" {
