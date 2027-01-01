@@ -51,7 +51,14 @@ let
         features.browser_use = false;
         features.browser_use_external = false;
         features.computer_use = false;
-        mcp_servers = lib.mapAttrs (_: server: removeAttrs server [ "codex" ] // server.codex) mcpServers;
+        mcp_servers = lib.mapAttrs (
+          _: server:
+          removeAttrs server [
+            "codex"
+            "pi"
+          ]
+          // server.codex
+        ) mcpServers;
         memories = {
           generate_memories = false;
           use_memories = false;

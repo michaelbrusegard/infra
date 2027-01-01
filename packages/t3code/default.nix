@@ -11,6 +11,7 @@
   claude-code,
   codex,
   opencode,
+  pi-coding-agent,
   gh,
   git,
   backendPort ? null,
@@ -70,6 +71,7 @@ symlinkJoin {
             claude-code
             codex
             opencode
+            pi-coding-agent
             gh
             git
           ]

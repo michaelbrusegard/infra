@@ -22,7 +22,7 @@
         chmod -R u+w "$out"
         patchShebangs "$out"
       '';
-      # Codex, OpenCode, and Antigravity read ~/.agents/skills; Claude Code
+      # Codex, Pi, OpenCode, and Antigravity read ~/.agents/skills; Claude Code
       # reads only its own directory. Link skills one by one to leave room for
       # unmanaged ones, and avoid the modules' skills options, which read the
       # store at eval time.
@@ -48,6 +48,18 @@
         # the upstream credential. GUI apps must not depend on shell exports.
         apiKey = "netbird";
       };
+      # Route Pi's built-in providers through the gateway, keeping their catalogs.
+      piModels.providers =
+        lib.mapAttrs
+          (_: baseUrl: {
+            inherit baseUrl;
+            inherit (cliproxy) apiKey;
+          })
+          {
+            anthropic = cliproxy.baseUrl;
+            openai = "${cliproxy.baseUrl}/v1";
+            moonshotai = "${cliproxy.baseUrl}/v1";
+          };
       # The gateway translates Anthropic Messages for its other models, but
       # Claude Code's discovery keeps only IDs containing "claude".
       claudeGatewayModels = [
@@ -152,6 +164,16 @@
           });
     in
     {
+      imports = [
+        {
+          options.local.pi.providers = lib.mkOption {
+            type = lib.types.attrsOf lib.types.anything;
+            default = { };
+            description = "More providers for Pi's models.json, by ID, such as local models.";
+          };
+        }
+      ];
+
       programs = {
         # Loc creates fresh worktrees for threads; trust their project
         # environments so the direnv-wrapped agents can start inside them.
@@ -274,6 +296,7 @@
           claude-code = config.programs.claude-code.finalPackage;
           codex = config.programs.codex.package;
           opencode = config.programs.opencode.package;
+          pi-coding-agent = direnvWrapped pkgs.pi-coding-agent "pi";
           gh = config.programs.gh.package;
           backendPort = 3773;
         };
@@ -307,6 +330,7 @@
 
       home = {
         packages = [
+          (direnvWrapped pkgs.pi-coding-agent "pi")
           slackCli
           pkgs.poppler-utils
         ]
@@ -323,10 +347,37 @@
           # Claude writes this file itself, so replace its mutable copy when
           # returning the settings to declarative management.
           "${config.home.homeDirectory}/.claude/settings.json".force = true;
+          ".pi/agent/AGENTS.md".source = agentInstructions;
+          ".pi/agent/models.json".text = builtins.toJSON (
+            lib.recursiveUpdate piModels { providers = config.local.pi.providers; }
+          );
         }
         # Codex ignores symlinked SKILL.md files, so link whole directories.
         // skillFilesIn ".agents/skills" false
         // skillFilesIn "${config.programs.claude-code.configDir}/skills" true;
+
+        # Pi writes its own state to settings.json, so set only these keys.
+        activation.piConfig = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+          config_file="$HOME/.pi/agent/settings.json"
+          temp_file=$(mktemp)
+          { [ -f "$config_file" ] && cat "$config_file" || echo '{}'; } | ${lib.getExe pkgs.jq} \
+            --arg npm ${lib.escapeShellArg (lib.getExe' pkgs.nodejs "npm")} '
+              .npmCommand = [$npm]
+              | .defaultProvider = "anthropic"
+              | .defaultModel = "claude-opus-5-6"
+              | .defaultThinkingLevel = "high"
+              # Agent apps start Pi without a UI in fresh worktrees, where the
+              # trust prompt cannot appear and repo skills would be skipped.
+              | .defaultProjectTrust = "always"
+              | .retry.maxRetries = 6
+              # WebSocket handshakes have no model body for NetBird to authorize.
+              | .transport = "sse"
+            ' > "$temp_file"
+          if ! cmp -s "$temp_file" "$config_file"; then
+            $DRY_RUN_CMD install -D -m 0600 "$temp_file" "$config_file"
+          fi
+          rm -f "$temp_file"
+        '';
       }
       // lib.optionalAttrs (homePersistenceRoot != null) {
         persistence.${homePersistenceRoot} = {
@@ -334,6 +385,7 @@
             ".claude"
             ".codex"
             ".gemini"
+            ".pi"
             # V2 also writes cli.json and service credentials in the config
             # directory alongside Home Manager's declarative files.
             ".config/opencode"
