@@ -40,6 +40,9 @@ spec:
             k8s:io.kubernetes.pod.namespace: healthlog
             k8s:app: healthlog
         - matchLabels:
+            k8s:io.kubernetes.pod.namespace: manafishrov-leafen
+            k8s:app: footage
+        - matchLabels:
             k8s:io.kubernetes.pod.namespace: uptime-kuma
             k8s:app: uptime-kuma
       toPorts:

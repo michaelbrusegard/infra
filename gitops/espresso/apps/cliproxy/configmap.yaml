@@ -10,6 +10,7 @@ data:
     auth-dir: /data/auths
     api-keys:
       - __API_KEY__
+      - __FOOTAGE_API_KEY__
     # The organisation's key, the only credential that can serve Mythos.
     claude-api-key:
       - api-key: __MYTHOS_API_KEY__
