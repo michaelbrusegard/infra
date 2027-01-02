@@ -1,0 +1,16 @@
+# Several pods may use one card, in turns. Nothing divides its 4 GB of memory,
+# so each of them has to cope with a card that is full.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: nvidia-device-plugin
+  namespace: kube-system
+data:
+  config.yaml: |
+    version: v1
+    sharing:
+      timeSlicing:
+        failRequestsGreaterThanOne: true
+        resources:
+          - name: nvidia.com/gpu
+            replicas: 3

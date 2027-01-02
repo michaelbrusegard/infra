@@ -5,6 +5,8 @@ metadata:
   namespace: kube-system
   labels:
     app.kubernetes.io/name: nvidia-device-plugin
+  annotations:
+    configmap.reloader.stakater.com/reload: nvidia-device-plugin
 spec:
   selector:
     matchLabels:
@@ -33,6 +35,8 @@ spec:
         - name: nvidia-device-plugin
           image: nvcr.io/nvidia/k8s-device-plugin:v0.20.2@sha256:7673383d44a84bece724d9ca8feeadf4eee69cd46475fdff614cbbca6732d463
           env:
+            - name: CONFIG_FILE
+              value: /config/config.yaml
             - name: DEVICE_LIST_STRATEGY
               value: cdi-cri
             - name: DRIVER_ROOT_CTR_PATH
@@ -50,6 +54,9 @@ spec:
           securityContext:
             privileged: true
           volumeMounts:
+            - name: config
+              mountPath: /config
+              readOnly: true
             - name: device-plugins
               mountPath: /var/lib/kubelet/device-plugins
             - name: driver
@@ -61,6 +68,9 @@ spec:
             - name: cdi
               mountPath: /var/run/cdi
       volumes:
+        - name: config
+          configMap:
+            name: nvidia-device-plugin
         - name: device-plugins
           hostPath:
             path: /var/lib/kubelet/device-plugins
