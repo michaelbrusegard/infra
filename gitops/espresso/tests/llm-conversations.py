@@ -684,17 +684,62 @@ def check_prompts_count_each_prompt_once(archive, sql):
     assert "permissions instructions" not in prompts, prompts
 
 
+def insert_shell_results(archive):
+    results = {"glob": "zsh:1: no matches found: *.rs\ndone", "fine": "done"}
+    rows = []
+    for n, (call, text) in enumerate(results.items()):
+        row = {
+            "session_id": "shelltest:1",
+            "ts": "2026-11-13 00:00:00",
+            "model": "shell-test",
+        }
+        block = {"tool_call_id": call, "text": "", "tool_name": "", "is_error": False}
+        rows += [
+            row
+            | {
+                "id": 2 * n + 1,
+                "seq": 2 * n,
+                "output": True,
+                "blocks": [block | {"type": "tool_call", "tool_name": "exec"}],
+            },
+            row
+            | {
+                "id": 2 * n + 2,
+                "seq": 2 * n + 1,
+                "output": False,
+                "blocks": [block | {"type": "tool_result", "text": text}],
+            },
+        ]
+    archive.query(
+        "INSERT INTO llm.messages FORMAT JSONEachRow\n"
+        + "\n".join(json.dumps(row) for row in rows)
+    )
+
+
 def check_tool_failures_per_model_and_tool(archive, sql):
     failures = [
         line.split("\t")
         for line in archive.query(sql["tool-failures"]).stdout.splitlines()
     ]
     failures = {
-        (model, tool): (int(uses), int(failed))
-        for model, tool, uses, failed in failures
+        (model, tool): (int(uses), int(failed), int(flagged))
+        for model, tool, uses, failed, flagged in failures
     }
-    assert failures[("claude-opus-5-5", "Bash")] == (1, 1), failures
-    assert failures[("gpt-6.1-sol", "exec")] == (1, 0), failures
+    assert failures[("claude-opus-5-5", "Bash")] == (1, 1, 1), failures
+    assert failures[("gpt-6.1-sol", "exec")] == (1, 0, 0), failures
+    assert failures[("shell-test", "exec")] == (2, 1, 0), (
+        "a zsh error without an error flag is not counted once",
+        failures,
+    )
+
+
+def check_shell_errors_count_zsh_globs(archive, sql):
+    rows = [
+        line.split("\t")
+        for line in archive.query(sql["shell-errors"]).stdout.splitlines()
+    ]
+    errors = {row[0]: (row[3], row[4], row[5]) for row in rows}
+    assert errors["shelltest"] == ("1", "2", "1"), rows
 
 
 def check_tokens_count_every_claude_code_call_of_the_day(archive, sql):
@@ -1129,7 +1174,9 @@ def main():
 
             sql = examples()
             check_prompts_count_each_prompt_once(archive, sql)
+            insert_shell_results(archive)
             check_tool_failures_per_model_and_tool(archive, sql)
+            check_shell_errors_count_zsh_globs(archive, sql)
             check_tokens_count_every_claude_code_call_of_the_day(archive, sql)
             check_usage_shared_by_a_trace_is_priced_once(archive, sql)
             check_a_tool_result_with_user_text_stays_a_user_turn(archive, sql)
