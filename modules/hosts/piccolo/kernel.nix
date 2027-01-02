@@ -104,6 +104,8 @@
             # As the dtbs recipe does: a patch the kernel's sources already
             # hold is skipped, one that neither applies nor is there fails.
             postPatch = (old.postPatch or "") + ''
+              # The config trusts this key, so the build stops without it.
+              cp ${kernelRecipe}/omarchy-modules.pem certs/omarchy-modules.pem
               for patch in ${lib.escapeShellArgs (patches dtbsRecipe)}; do
                 if patch -Rp1 --fuzz=0 --dry-run -sf < "$patch" >/dev/null 2>&1; then
                   echo "Skipping $patch: the kernel's sources have it"
