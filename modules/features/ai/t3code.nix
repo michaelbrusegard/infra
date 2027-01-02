@@ -511,7 +511,6 @@ in
                       antigravity = "Antigravity";
                       codex = "Codex";
                       opencode = "OpenCode";
-                      pi = "Pi";
                     };
             };
 
