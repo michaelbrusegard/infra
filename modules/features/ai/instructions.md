@@ -31,6 +31,23 @@ and usergroup mentions need Michael to confirm that exact notification.
   `${VAR}` in the command before the shell sees it. Pass other variables with
   `-E` too, and stop it when it is no longer needed.
 
+## Storage and cleanup
+
+Many agents share each disk, and what they leave behind fills it.
+
+- Keep the remaining storage in mind: run `df -h .` before a large build, copy or
+  download, and again when you are done. With less than 100 GB free, first delete
+  what you no longer need, and tell Michael if that is not enough.
+- Keep build folders and scratch files inside your worktree, in a folder Git
+  ignores, such as `target/`. T3 Code deletes a worktree once it is merged or its
+  thread is deleted, but not while it holds untracked files. Nothing ever cleans
+  `~/.cache` or `~/.t3/artifacts`.
+- Put only what must outlive the thread, such as evidence or a shared tool, in
+  `~/.t3/artifacts/<project>/<task>/`, with a README that says who needs it and
+  when it can go. Never compiled output: it can be rebuilt.
+- Before you finish, delete what you made elsewhere and stop the processes and
+  units you started. Delete only your own, and ask about the rest.
+
 ## Models
 
 Reviews come from a different model family than the author's. Use high effort,
