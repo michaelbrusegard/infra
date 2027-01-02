@@ -9,3 +9,9 @@ variable "stalwart_scim_token" {
   type        = string
   sensitive   = true
 }
+
+variable "smtp_password" {
+  description = "SMTP2GO password of Pocket ID's own login"
+  type        = string
+  sensitive   = true
+}

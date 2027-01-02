@@ -2,6 +2,24 @@ locals {
   domain = "asgard.michaelbrusegard.com"
 }
 
+# Emails are for verifying addresses and for notices about sign-ins. Login codes
+# stay off, as the mailboxes they would go to need a Pocket ID login themselves.
+resource "pocketid_application_config" "this" {
+  smtp_enabled = "true"
+  smtp_host    = "mail.smtp2go.com"
+  smtp_port    = "465"
+  smtp_tls     = "tls"
+  smtp_from    = "no-reply@michaelbrusegard.com"
+  smtp_user    = "pocket-id-personal"
+  # Never kept in the state. Raise the version to send a new password.
+  smtp_password_wo         = var.smtp_password
+  smtp_password_wo_version = 1
+
+  email_verification           = "optional"
+  email_login_codes            = "disabled"
+  email_login_codes_for_admins = "false"
+}
+
 resource "pocketid_group" "users" {
   name          = "Users"
   friendly_name = "NetBird Users"

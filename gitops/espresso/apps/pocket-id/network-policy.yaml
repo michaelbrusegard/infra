@@ -109,6 +109,13 @@ spec:
           rules:
             dns:
               - matchPattern: "*"
+    # Its emails, sent with its own SMTP2GO login.
+    - toFQDNs:
+        - matchName: mail.smtp2go.com
+      toPorts:
+        - ports:
+            - port: "465"
+              protocol: TCP
     # Names and icons of passkey authenticators.
     - toFQDNs:
         - matchName: c-mds.fidoalliance.org
