@@ -8,6 +8,8 @@
   dbus,
   findutils,
   grim,
+  novnc,
+  runCommand,
   sway,
   swaybg,
   systemd,
@@ -34,6 +36,12 @@ let
     };
     text = builtins.readFile ./session.sh;
   };
+  # Without the rest of the package, which depends on Node.
+  viewer = runCommand "novnc-web" { } "cp -r ${novnc}/share/webapps/novnc $out";
+  view = writeShellApplication {
+    name = "agent-screen-view";
+    text = ''exec ${lib.getExe python3.pkgs.websockify} --web=${viewer} "$@"'';
+  };
 in
 stdenvNoCC.mkDerivation {
   pname = "agent-screen";
@@ -55,6 +63,7 @@ stdenvNoCC.mkDerivation {
     makeWrapper ${python.interpreter} $out/bin/agent-screen \
       --add-flags "$out/libexec/agent-screen/agent_screen.py" \
       --set AGENT_SCREEN_SESSION ${lib.getExe session} \
+      --set AGENT_SCREEN_VIEW ${lib.getExe view} \
       --suffix PATH : ${
         lib.makeBinPath [
           grim

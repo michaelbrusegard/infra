@@ -11,6 +11,7 @@ import hashlib
 import json
 import os
 import re
+import secrets
 import select
 import shlex
 import socket
@@ -189,15 +190,9 @@ class Screen:
         return notice
 
     def _clear(self):
-        """Wait for an earlier screen to go, with the failed apps that hold its unit."""
-        for action in ("stop", "reset-failed"):
-            run(
-                "systemctl",
-                "--user",
-                action,
-                f"agent-screen-{self.id}*",
-                env=self.manager,
-            )
+        """Wait until an earlier screen and its apps are gone."""
+        pattern = f"agent-screen-{self.id}*"
+        run("systemctl", "--user", "stop", pattern, env=self.manager)
 
     def _start(self):
         self._clear()
@@ -269,6 +264,7 @@ class Screen:
             "systemd-run",
             "--user",
             "--quiet",
+            "--collect",
             "--expand-environment=no",
             f"--unit={unit}",
             f"--slice={self.slice}",
@@ -290,7 +286,44 @@ class Screen:
             "DBUS_SESSION_BUS_ADDRESS", f"unix:path={self.directory.parent}/bus"
         )
 
-    def has_failed(self, unit):
+    def view(self):
+        """Serve the screen as a web page. Returns its address.
+
+        Any website can try to connect to a local port, and a viewer can type in
+        the apps, so the socket is only reachable by a random name.
+        """
+        directory = self.directory / "view"
+        address = directory / "address"
+        if address.exists():
+            return address.read_text()
+        directory.mkdir(exist_ok=True)
+        name = secrets.token_urlsafe(16)
+        (directory / name).symlink_to(self.directory / "vnc")
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1", 0))
+            port = probe.getsockname()[1]
+        run(
+            "systemd-run",
+            "--user",
+            "--quiet",
+            "--collect",
+            f"--unit=agent-screen-{self.id}-view.service",
+            f"--slice={self.slice}",
+            f"--property=BindsTo={self.unit}",
+            f"--property=After={self.unit}",
+            os.environ["AGENT_SCREEN_VIEW"],
+            "--token-plugin=UnixDomainSocketDirectory",
+            f"--token-source={directory}",
+            f"127.0.0.1:{port}",
+            env=self.manager,
+        )
+        address.write_text(
+            f"http://127.0.0.1:{port}/vnc.html#autoconnect=1&reconnect=1"
+            f"&resize=scale&view_only=1&path=websockify%3Ftoken%3D{name}"
+        )
+        return address.read_text()
+
+    def is_running(self, unit):
         state = run(
             "systemctl",
             "--user",
@@ -300,7 +333,7 @@ class Screen:
             "--value",
             env=self.manager,
         )
-        return state.decode().strip() == "failed"
+        return state.decode().strip() == "active"
 
 
 class Screens:
@@ -345,8 +378,8 @@ def serve():
         notice = screen.ensure()
         unit = screen.launch(command, directory or str(Path.cwd()))
         time.sleep(1)
-        if screen.has_failed(unit):
-            raise RuntimeError("The command failed:\n" + screen.log(unit))
+        if not screen.is_running(unit):
+            raise RuntimeError("The command already ended:\n" + screen.log(unit))
         return reply(notice, f"Started. Its output: journalctl --user -u {unit}")
 
     @server.tool()
@@ -431,6 +464,17 @@ def serve():
         notice = screen.ensure()
         screen.tool("wtype", *arguments)
         return reply(notice)
+
+    @server.tool()
+    def watch(ctx: Context) -> str:
+        """Get a web page that shows this screen live. Use it when the user asks to watch.
+
+        Open it in their browser panel, or give them the address. It works only on
+        this computer, and closes with the screen.
+        """
+        screen = screens.of(ctx)
+        notice = screen.ensure()
+        return reply(notice, screen.view())
 
     @server.tool()
     def screen_info(ctx: Context) -> str:

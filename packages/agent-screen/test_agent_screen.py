@@ -168,6 +168,7 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
                     "screenshot",
                     "scroll",
                     "type_text",
+                    "watch",
                     "windows",
                 },
             )
