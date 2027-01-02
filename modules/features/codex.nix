@@ -39,6 +39,9 @@ let
         };
         approval_policy = "never";
         sandbox_mode = "danger-full-access";
+        # Codex otherwise runs every command in a login shell, where macOS's
+        # /etc/profile puts Apple's tools ahead of the project's dev shell.
+        allow_login_shell = false;
         # macOS ties a keychain "Always Allow" to the exact unsigned binary, and
         # every Nix rebuild or app-server update makes a new one, so the keychain
         # prompt would return each time. Keep MCP OAuth tokens in

@@ -3,6 +3,5 @@
     server
     prometheus
     restic-server
-    zsh-admin-rc
   ];
 }

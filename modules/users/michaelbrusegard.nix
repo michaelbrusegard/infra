@@ -22,7 +22,7 @@
           "i2c"
           "input"
         ];
-        shell = pkgs.zsh;
+        shell = pkgs.bashInteractive;
         hashedPasswordFile = lib.mkIf (!isWsl) config.secrets.users.michaelbrusegard.hashedPasswordFile;
         openssh.authorizedKeys.keys = config.secrets.users.michaelbrusegard.openssh.authorizedKeys.keys;
       };
@@ -53,12 +53,15 @@
       users.users.michaelbrusegard = {
         uid = 501;
         home = "/Users/michaelbrusegard";
-        shell = pkgs.zsh;
+        shell = pkgs.bashInteractive;
         openssh.authorizedKeys.keys = config.secrets.users.michaelbrusegard.openssh.authorizedKeys.keys;
       };
       # Apple's /bin/zsh cannot read terminfo compiled by Nix, so over ssh from
       # Ghostty it loses cursor movement and echoes every redraw.
-      environment.shells = [ pkgs.zsh ];
+      environment.shells = [
+        pkgs.bashInteractive
+        pkgs.zsh
+      ];
       programs.zsh.enable = true;
     };
 

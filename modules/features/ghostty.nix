@@ -126,6 +126,8 @@
         installBatSyntax = isLinux;
         clearDefaultKeybinds = true;
         settings = {
+          # The login shell is bash, for agents.
+          command = lib.getExe pkgs.zsh;
           font-family = "GeistMono Nerd Font";
           font-size = 15;
           font-feature = [

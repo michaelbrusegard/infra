@@ -12,6 +12,22 @@ in
       ...
     }:
     {
+      # The login shell, so agents and commands sent over ssh get bash, which
+      # they write for. Zsh is for typing in: Ghostty starts it, and so does an
+      # interactive ssh login below.
+      programs.bash = {
+        enable = true;
+        # A command sent over ssh reads only this file, not the profile.
+        bashrcExtra = ''
+          . "${config.home.sessionVariablesPackage}/etc/profile.d/hm-session-vars.sh"
+        '';
+        initExtra = ''
+          if shopt -q login_shell && [[ -n ''${SSH_TTY-} && -z ''${BASH_EXECUTION_STRING-} ]]; then
+            exec ${lib.getExe config.programs.zsh.package} -l
+          fi
+        '';
+      };
+
       programs.zsh = {
         enable = true;
         dotDir = "${config.xdg.configHome}/zsh";
