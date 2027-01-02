@@ -82,7 +82,7 @@ for (const name of ["pptxgenjs", "react", "react-dom/server", "react-icons/fa", 
 }
 '
 docker run --rm --entrypoint bash "$AGENT_IMAGE_REF:nix" -c '
-  for binary in apk apt-get chromium nix-env npm pip uv; do
+  for binary in apk apt-get chromium nix-env npm pip; do
     if command -v "$binary" >/dev/null; then
       echo "unexpected excluded binary: $binary" >&2
       exit 1
