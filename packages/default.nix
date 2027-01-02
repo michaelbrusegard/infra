@@ -5,6 +5,7 @@ let
   asus-proart-p16 = import ../keyboards/asus-proart-p16 { inherit pkgs qmk-firmware; };
 in
 pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+  agent-screen = pkgs.callPackage ./agent-screen { };
   ardia = pkgs.callPackage ./ardia { };
   chromium-seccomp-profile = pkgs.callPackage ./chromium-seccomp-profile { };
   folio = pkgs.callPackage ./folio { };

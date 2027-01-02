@@ -17,6 +17,7 @@
 
     desktop.imports = with inputs.self.modules.homeManager; [
       graphical
+      agent-screen
       desktop-shell
       desktop-theme
       fleet
