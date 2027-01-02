@@ -65,7 +65,7 @@ nix flake update secrets
 ```
 
 A new machine needs three things: a folder under `modules/hosts/`, a folder
-with the same name in `../infra-secrets/hosts/`, and its host key in
+with the same name in `../infra-secrets/hosts/`, and its age key in
 `../infra-secrets/.sops.yaml`.
 
 ## Keyboard firmware
@@ -182,6 +182,14 @@ Prepare these files in the repo folder (they are gitignored):
   the folders' modes, so `keys`, `persistent`, `etc` and `ssh` must be `0755`.
   A `0700` `/persistent` keeps D-Bus from reading the machine ID, and the
   machine boots without a network or a login screen.
+- The host age key in `./keys/persistent/var/lib/sops-nix/key.txt`, which
+  decrypts the machine's secrets. The folders down to `lib` must be `0755`,
+  `sops-nix` `0700` and the file `0600`.
+
+Both keys are in the machine's Vaultwarden entry. For a new machine, make the
+age key with `age-keygen -pq -o key.txt`, save it there, and add the public key
+to `../infra-secrets/.sops.yaml`. Keys without `-pq` are not safe against a
+future quantum computer.
 
 Then install. If prompted for a password, it is the temporary one from above:
 

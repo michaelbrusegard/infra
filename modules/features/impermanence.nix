@@ -86,6 +86,6 @@
         "z /etc/ssh/ssh_host_ed25519_key.pub 0644 root root -"
       ];
 
-      sops.age.sshKeyPaths = [ "${persistPath}/etc/ssh/ssh_host_ed25519_key" ];
+      sops.age.keyFile = "${persistPath}/var/lib/sops-nix/key.txt";
     };
 }

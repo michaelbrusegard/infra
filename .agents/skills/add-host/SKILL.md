@@ -20,9 +20,9 @@ CI matrix) is derived from the registry in `modules/flake/hosts.nix`.
    `nix eval .#ci.hosts --json` lists the host.
 3. **Add its secrets** in `../infra-secrets`: `hosts/<name>/default.nix`, and a
    `secrets.yaml` with a creation rule and the host's age key in `.sops.yaml`
-   when it has encrypted values. Ask the owner for the host key; never
-   generate or guess one. Done when the infra-secrets checks in its
-   `AGENTS.md` pass.
+   when it has encrypted values. Ask the owner for the host's public age key,
+   which starts with `age1pq1`; never generate or guess one. Done when the
+   infra-secrets checks in its `AGENTS.md` pass.
 4. **Evaluate the host** against the local secrets checkout:
    `nix build .#<attribute> --dry-run --override-input secrets path:../infra-secrets`,
    with `<attribute>` taken from `nix eval .#ci.hosts --json`. Done when it
