@@ -25,11 +25,23 @@ chmod 0777 "$smoke_root/browser-files"
 sudo chown 0:10000 "$smoke_root/browser-profile"
 sudo chmod 3775 "$smoke_root/browser-profile"
 docker run --rm "$AGENT_IMAGE_REF:nix" --help
-for binary in ffmpeg flux gh helm himalaya jq jupyter kubectl magick node ocrmypdf pdftoppm sed stern tar tesseract tofu yq; do
+for binary in ffmpeg filmcraft-cli find flux gh grep helm himalaya jq jupyter kubectl magick node ocrmypdf pdftoppm sed stern tar tesseract tofu uv whisper-cli yq yt-dlp; do
   docker run --rm --entrypoint "$binary" "$AGENT_IMAGE_REF:nix" --help >/dev/null
 done
 docker run --rm --entrypoint ardia "$AGENT_IMAGE_REF:nix" --version
 docker run --rm --tmpfs /tmp:rw,mode=1777 --env HOME=/tmp --entrypoint bw "$AGENT_IMAGE_REF:nix" --version
+docker run --rm --entrypoint exiftool "$AGENT_IMAGE_REF:nix" -ver
+docker run --rm --tmpfs /tmp:rw,mode=1777 --env HOME=/tmp --entrypoint bash "$AGENT_IMAGE_REF:nix" -euc '
+  cd /tmp
+  ffmpeg -v error -f lavfi -i testsrc2=s=720x1280:r=30:d=1 -f lavfi -i sine=d=1 \
+    -vf "drawtext=font=Inter:text=Hermes:fontsize=90" -pix_fmt yuv420p -c:a aac clip.mp4
+  printf "%s\n" \
+    "{\"id\":\"file.import\",\"params\":{\"paths\":[\"/tmp/clip.mp4\"]}}" \
+    "{\"id\":\"file.newSequenceFromClip\",\"params\":{\"items\":[1]}}" \
+    "{\"id\":\"file.exportMedia\",\"params\":{\"path\":\"/tmp/out.mp4\",\"format\":\"h264\"}}" |
+    filmcraft-cli run - >/dev/null
+  ffprobe -v error -show_entries stream=codec_name,width,height -of csv out.mp4 | grep "h264,720,1280"
+'
 docker run --rm --entrypoint test "$AGENT_IMAGE_REF:nix" -f /opt/hermes/skills/ardia/SKILL.md
 docker run --rm --interactive --tmpfs /tmp:rw,mode=1777 --env HOME=/tmp \
   --env MOBILECLI_HOME=/tmp/mobilecli --entrypoint bash "$AGENT_IMAGE_REF:nix" -c '

@@ -9,6 +9,17 @@ let
 
   bitwardenCli = pkgs.callPackage ./bitwarden-cli.nix { };
 
+  inherit (import ../craft-apps { inherit pkgs; }) filmcraft;
+
+  # For text burned into videos. Without this nothing in the image finds a font.
+  fontsConf = pkgs.makeFontsConf {
+    fontDirectories = with pkgs; [
+      dejavu_fonts
+      inter
+      noto-fonts-color-emoji
+    ];
+  };
+
   markitdownPptxDependencies = with pkgs.python3Packages; [
     beautifulsoup4
     charset-normalizer
@@ -74,11 +85,15 @@ let
       cacert
       coreutils
       curl
+      exiftool
       ffmpeg
       file
+      filmcraft
+      findutils
       fluxcd
       gh
       git
+      gnugrep
       gnused
       gnutar
       himalaya
@@ -100,7 +115,11 @@ let
       tesseract
       tzdata
       unzip
+      uv
+      which
+      whisper-cpp
       yq-go
+      yt-dlp
       zip
       pythonTools
     ];
@@ -144,6 +163,8 @@ dockerTools.buildLayeredImage {
       "HERMES_HOME=/opt/data"
       "PATH=/opt/data/scripts:${tools}/bin:${hermes-agent}/bin"
       "NODE_PATH=${nodeTools}/lib/node_modules"
+      "FONTCONFIG_FILE=${fontsConf}"
+      "UV_PYTHON_DOWNLOADS=never"
       "SSL_CERT_FILE=/etc/ssl/certs/ca-bundle.crt"
       "TZ=America/Los_Angeles"
       "TZDIR=${pkgs.tzdata}/share/zoneinfo"
