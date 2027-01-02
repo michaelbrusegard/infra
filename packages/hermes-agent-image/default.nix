@@ -7,6 +7,8 @@
 let
   ardiaCli = pkgs.callPackage ./ardia-cli.nix { };
 
+  bitwardenCli = pkgs.callPackage ./bitwarden-cli.nix { };
+
   markitdownPptxDependencies = with pkgs.python3Packages; [
     beautifulsoup4
     charset-normalizer
@@ -68,6 +70,7 @@ let
       ardiaCli
       bashInteractive
       bind
+      bitwardenCli
       cacert
       coreutils
       curl
