@@ -146,7 +146,7 @@ spec:
               mountPath: /bootstrap-secret
       containers:
         - name: gateway
-          image: ghcr.io/michaelbrusegard/hermes-agent:sha-cf8e9ea41f9408dfd8afa0c1dd7abd30b2e49f22@sha256:1d815e63a9018fe1771af10caebeef09ed05fedc73c0597277e363cf145dffcc
+          image: ghcr.io/michaelbrusegard/hermes-agent:sha-c3671c3e560bed3af4c1ef91ec67dd73c0e4644d@sha256:2579c2819a22c8d55608e498a65e06d68b276854ace8dfa4157f79e2bcaf458d
           args:
             - gateway
             - run
