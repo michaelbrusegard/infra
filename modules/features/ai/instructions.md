@@ -25,9 +25,11 @@ and usergroup mentions need Michael to confirm that exact notification.
 - `sudo` needs Michael's password or touch. Ask him instead of retrying.
 - Run a missing tool with `nix shell nixpkgs#<package> -c <command>`.
 - On Linux, start dev servers, long builds and anything that must outlive the
-  session with `systemd-run --user --unit=<name> -d -E PATH <command>`, not
-  `nohup` or `setsid`. Pass other variables with `-E` too, and stop it when it
-  is no longer needed.
+  session with
+  `systemd-run --user --unit=<name> -d -E PATH --expand-environment=no <command>`,
+  not `nohup` or `setsid`. Without `--expand-environment=no`, systemd replaces
+  `${VAR}` in the command before the shell sees it. Pass other variables with
+  `-E` too, and stop it when it is no longer needed.
 
 ## Models
 
